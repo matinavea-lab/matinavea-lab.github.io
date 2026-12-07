@@ -72,6 +72,9 @@
   }
   .card:hover { border-color: rgba(169,203,255,0.5); transform: translateY(-2px); }
   .card h3 { font-size: 26px; margin: 0 0 2px; }
+  .card-title { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
+  .card-title img { border-radius: 12px; flex: none; }
+  .card-title .sub { margin: 0; }
   .card .sub { font-size: 14px; color: var(--accent); margin: 0 0 14px; }
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
   .tag { font-family: "IBM Plex Mono", monospace; font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 2px 10px; }
@@ -135,14 +138,13 @@
     </div>
     <div class="grid">
       <article class="card">
-        <h3>Día</h3>
-        <p class="sub">Salud y productividad</p>
+        <div class="card-title"><img src="delta-tasks.svg" alt="" width="44" height="44"><div><h3>Delta Tasks</h3><p class="sub">Tareas, foco y hábitos</p></div></div>
         <div class="tags"><span class="tag">iPhone</span><span class="tag">Sin conexión</span></div>
-        <p>Una app para el día a día que se instala en la pantalla de inicio del teléfono y guarda los datos en el propio dispositivo.</p>
+        <p>Organiza tu día: tareas con prioridad y etiquetas, pomodoro con sonidos de concentración, hábitos y salud. Se instala en la pantalla de inicio y guarda los datos en el teléfono.</p>
         <ul>
-          <li>Tareas del día y hábitos con racha</li>
-          <li>Temporizador pomodoro con registro de foco</li>
-          <li>Agua, sueño y ánimo, con gráficos semanales</li>
+          <li>Calendario, subtareas, recurrentes y hora estimada de término</li>
+          <li>Pomodoro con mezcla de sonidos y música</li>
+          <li>Hábitos con racha, salud y resumen mensual</li>
         </ul>
         <div class="actions">
           <a href="https://matinavea.github.io/health-productivity-app/">Abrir app →</a>
