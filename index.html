@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>matinavea-lab · Apps y herramientas</title>
+<meta name="description" content="Apps y herramientas de Matías Navea para la geología, la docencia y el día a día.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d2552;
+    --card: rgba(255, 255, 255, 0.07);
+    --line: rgba(255, 255, 255, 0.16);
+    --text: #f4f6fa;
+    --muted: #b7c4dc;
+    --accent: #a9cbff;
+    --accent-2: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 17px/1.65 "IBM Plex Sans", -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Portada con el cielo a pantalla completa */
+  .sky {
+    position: relative;
+    min-height: 100vh;
+    background: url("sky.jpg") center / cover no-repeat;
+    display: flex; flex-direction: column;
+  }
+  .sky::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(13,37,82,0.25) 0%, rgba(13,37,82,0) 30%, rgba(13,37,82,0) 70%, var(--bg) 100%);
+    pointer-events: none;
+  }
+  .sky > .wrap { flex: 1; display: flex; flex-direction: column; width: 100%; }
+  .wrap { position: relative; z-index: 1; max-width: 1040px; margin: 0 auto; padding: 0 28px; }
+  a { color: inherit; }
+
+  nav.top { text-shadow: 0 1px 8px rgba(10,30,70,0.6); display: flex; justify-content: space-between; align-items: baseline; gap: 24px; padding: 34px 0; flex-wrap: wrap; }
+  .brand { font-family: "IBM Plex Mono", monospace; font-weight: 500; text-decoration: none; letter-spacing: 0.02em; }
+  .brand span { color: var(--accent); }
+  nav.top ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 26px; }
+  nav.top ul a { text-decoration: none; color: #e3ebf8; font-size: 15px; transition: color .2s; }
+  nav.top ul a:hover { color: var(--text); }
+
+  .hero { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 40px 0 120px; text-shadow: 0 1px 2px rgba(10,30,70,0.45), 0 2px 28px rgba(10,30,70,0.55); }
+  .hero .lead { margin: 0 auto; color: #fff; max-width: 46ch; }
+  .hero h1 { margin-left: auto; margin-right: auto; }
+  .eyebrow { font-family: "IBM Plex Mono", monospace; font-size: 13px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent-2); margin: 0 0 22px; opacity: .9; }
+  h1, h2, h3 { font-family: "Newsreader", Georgia, serif; font-weight: 500; letter-spacing: -0.01em; }
+  h1 { font-size: clamp(38px, 6vw, 64px); line-height: 1.08; margin: 0 0 26px; max-width: 18ch; }
+  .lead { font-size: 19px; color: var(--muted); max-width: 60ch; margin: 0; }
+
+  main section:first-child { border-top: 0; }
+  section { padding: 64px 0; border-top: 1px solid var(--line); }
+  .sec-head { display: grid; grid-template-columns: 64px 1fr; gap: 8px 20px; margin-bottom: 36px; }
+  .num { font-family: "IBM Plex Mono", monospace; color: var(--accent); font-size: 15px; padding-top: 10px; }
+  .sec-head h2 { font-size: 34px; margin: 0; }
+  .sec-head p { grid-column: 2; margin: 0; color: var(--muted); max-width: 62ch; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 26px 26px 22px;
+    backdrop-filter: blur(6px);
+    display: flex; flex-direction: column;
+    transition: border-color .2s, transform .2s;
+  }
+  .card:hover { border-color: rgba(169,203,255,0.5); transform: translateY(-2px); }
+  .card h3 { font-size: 26px; margin: 0 0 2px; }
+  .card .sub { font-size: 14px; color: var(--accent); margin: 0 0 14px; }
+  .tags { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tag { font-family: "IBM Plex Mono", monospace; font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 2px 10px; }
+  .card p { margin: 0 0 14px; color: #dfe6f2; font-size: 15.5px; }
+  .card ul { margin: 0 0 20px; padding-left: 18px; color: var(--muted); font-size: 14.5px; }
+  .card ul li { margin-bottom: 4px; }
+  .card .actions { margin-top: auto; display: flex; gap: 18px; }
+  .card .actions a { text-decoration: none; font-weight: 500; font-size: 15px; color: var(--accent); }
+  .card .actions a.secondary { color: var(--muted); }
+  .card .actions a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .card.soon { border-style: dashed; background: transparent; justify-content: center; align-items: center; text-align: center; min-height: 200px; color: var(--muted); }
+  .card.soon:hover { transform: none; border-color: var(--line); }
+
+  .areas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .area { padding: 24px; border-right: 1px solid var(--line); background: var(--card); }
+  .area:last-child { border-right: 0; }
+  .area h3 { font-size: 22px; margin: 0 0 6px; }
+  .area p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  footer { border-top: 1px solid var(--line); padding: 34px 0 48px; color: var(--muted); font-size: 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+  footer a { color: var(--muted); }
+
+  @media (max-width: 640px) {
+    .areas { grid-template-columns: 1fr; }
+    .sec-head { grid-template-columns: 1fr; }
+    .sec-head p { grid-column: 1; }
+    .num { padding-top: 0; }
+    .area { border-right: 0; border-bottom: 1px solid var(--line); }
+    .area:last-child { border-bottom: 0; }
+    nav.top ul { gap: 18px; }
+  }
+</style>
+</head>
+<body>
+<div class="sky">
+<div class="wrap">
+  <nav class="top">
+    <a class="brand" href="#">matinavea<span>-lab</span></a>
+    <ul>
+      <li><a href="#proyectos">Proyectos</a></li>
+      <li><a href="#areas">Áreas</a></li>
+      <li><a href="https://github.com/matinavea-lab">GitHub</a></li>
+    </ul>
+  </nav>
+
+  <header class="hero">
+    <p class="eyebrow">matinavea-lab</p>
+    <h1>Herramientas para la geología, la docencia y el día a día</h1>
+    <p class="lead">Laboratorio personal de Matías Navea, geólogo. Aquí reúno las aplicaciones que desarrollo: utilidades para el trabajo geológico, material para la sala de clases y apps para ordenar la rutina.</p>
+  </header>
+</div>
+</div>
+
+<div class="wrap">
+<main>
+  <section id="proyectos">
+    <div class="sec-head">
+      <span class="num">01</span>
+      <h2>Proyectos</h2>
+      <p>Aplicaciones web que corren en el navegador, en el computador o instaladas en el teléfono.</p>
+    </div>
+    <div class="grid">
+      <article class="card">
+        <h3>Día</h3>
+        <p class="sub">Salud y productividad</p>
+        <div class="tags"><span class="tag">iPhone</span><span class="tag">Sin conexión</span></div>
+        <p>Una app para el día a día que se instala en la pantalla de inicio del teléfono y guarda los datos en el propio dispositivo.</p>
+        <ul>
+          <li>Tareas del día y hábitos con racha</li>
+          <li>Temporizador pomodoro con registro de foco</li>
+          <li>Agua, sueño y ánimo, con gráficos semanales</li>
+        </ul>
+        <div class="actions">
+          <a href="https://matinavea.github.io/health-productivity-app/">Abrir app →</a>
+          <a class="secondary" href="https://github.com/MatiNavea/health-productivity-app">Código</a>
+        </div>
+      </article>
+      <div class="card soon">Próximos proyectos</div>
+    </div>
+  </section>
+
+  <section id="areas">
+    <div class="sec-head">
+      <span class="num">02</span>
+      <h2>Áreas</h2>
+      <p>Los temas que guían lo que se construye aquí.</p>
+    </div>
+    <div class="areas">
+      <div class="area"><h3>Geología y SIG</h3><p>Mapas, perfiles y flujos de trabajo en QGIS.</p></div>
+      <div class="area"><h3>Geoquímica</h3><p>Procesamiento y visualización de datos geoquímicos.</p></div>
+      <div class="area"><h3>Productividad</h3><p>Apps personales para organizar el trabajo y la rutina.</p></div>
+    </div>
+  </section>
+
+</main>
+  <footer>
+    <span>matinavea-lab · 2026</span>
+    <a href="https://github.com/matinavea-lab">github.com/matinavea-lab</a>
+  </footer>
+</div>
+</body>
+</html>
