@@ -10,12 +10,12 @@
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #0d2552;
-    --card: rgba(255, 255, 255, 0.07);
-    --line: rgba(255, 255, 255, 0.16);
+    --bg: #0a1430;
+    --card: rgba(12, 22, 48, 0.78);
+    --line: rgba(255, 255, 255, 0.12);
     --text: #f4f6fa;
-    --muted: #b7c4dc;
-    --accent: #a9cbff;
+    --muted: #a3afc6;
+    --accent: #9db7dd;
     --accent-2: #ffffff;
   }
   * { box-sizing: border-box; }
@@ -27,33 +27,28 @@
     font: 17px/1.65 "IBM Plex Sans", -apple-system, "Segoe UI", sans-serif;
     -webkit-font-smoothing: antialiased;
   }
-  /* Portada con el cielo a pantalla completa */
-  .sky {
-    position: relative;
-    min-height: 100vh;
-    background: url("sky.jpg") center / cover no-repeat;
-    display: flex; flex-direction: column;
+  /* Cielo nocturno mate, fijo de fondo; las nubes quedan al pie de la pantalla */
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background: url("sky-night.jpg") center bottom / cover no-repeat;
+    opacity: 0.6;
   }
-  .sky::after {
-    content: ""; position: absolute; inset: 0;
-    background: linear-gradient(180deg, rgba(13,37,82,0.25) 0%, rgba(13,37,82,0) 30%, rgba(13,37,82,0) 70%, var(--bg) 100%);
-    pointer-events: none;
-  }
+  .sky { position: relative; z-index: 1; min-height: 88vh; display: flex; flex-direction: column; }
   .sky > .wrap { flex: 1; display: flex; flex-direction: column; width: 100%; }
   .wrap { position: relative; z-index: 1; max-width: 1040px; margin: 0 auto; padding: 0 28px; }
   a { color: inherit; }
 
-  nav.top { text-shadow: 0 1px 8px rgba(10,30,70,0.6); display: flex; justify-content: space-between; align-items: baseline; gap: 24px; padding: 34px 0; flex-wrap: wrap; }
+  nav.top { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; padding: 34px 0; flex-wrap: wrap; }
   .brand { font-family: "IBM Plex Mono", monospace; font-weight: 500; text-decoration: none; letter-spacing: 0.02em; }
   .brand span { color: var(--accent); }
   nav.top ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 26px; }
   nav.top ul a { text-decoration: none; color: #e3ebf8; font-size: 15px; transition: color .2s; }
   nav.top ul a:hover { color: var(--text); }
 
-  .hero { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 40px 0 120px; text-shadow: 0 1px 2px rgba(10,30,70,0.45), 0 2px 28px rgba(10,30,70,0.55); }
-  .hero .lead { margin: 0 auto; color: #fff; max-width: 46ch; }
+  .hero { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 40px 0 120px; }
+  .hero .lead { margin: 0 auto; color: var(--muted); max-width: 52ch; }
   .hero h1 { margin-left: auto; margin-right: auto; }
-  .eyebrow { font-family: "IBM Plex Mono", monospace; font-size: 13px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent-2); margin: 0 0 22px; opacity: .9; }
+  .eyebrow { font-family: "IBM Plex Mono", monospace; font-size: 13px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent); margin: 0 0 22px; }
   h1, h2, h3 { font-family: "Newsreader", Georgia, serif; font-weight: 500; letter-spacing: -0.01em; }
   h1 { font-size: clamp(38px, 6vw, 64px); line-height: 1.08; margin: 0 0 26px; max-width: 18ch; }
   .lead { font-size: 19px; color: var(--muted); max-width: 60ch; margin: 0; }
@@ -91,7 +86,7 @@
   .card.soon:hover { transform: none; border-color: var(--line); }
 
   .areas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-  .area { padding: 24px; border-right: 1px solid var(--line); background: var(--card); }
+  .area { padding: 24px; border-right: 1px solid var(--line); background: var(--card); backdrop-filter: blur(6px); }
   .area:last-child { border-right: 0; }
   .area h3 { font-size: 22px; margin: 0 0 6px; }
   .area p { margin: 0; color: var(--muted); font-size: 15px; }
