@@ -59,7 +59,8 @@ h1, h2, h3 { font-family: "Bricolage Grotesque", system-ui, sans-serif; line-hei
 
 /* apps en la portada: filas alternadas */
 .apps { padding-block: 72px 24px; }
-.apps > h2, .areas > h2 { font-size: 40px; margin-bottom: 8px; }
+.apps > h2 { font-size: clamp(30px, 4vw, 40px); margin-bottom: 8px; max-width: 22ch; }
+.apps + .apps { padding-top: 24px; }
 .app-row { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 56px; align-items: center; padding-block: 48px; border-top: 1px solid var(--rule); }
 .app-row:nth-of-type(even) { grid-template-columns: 300px minmax(0, 1fr); }
 .app-row:nth-of-type(even) .app-shot { order: -1; }
@@ -164,7 +165,17 @@ dialog.auth::backdrop { background: rgba(20, 28, 31, .5); }
   .app-hero { grid-template-columns: 1fr; gap: 18px; }
   .app-hero img.icon { width: 84px; height: 84px; border-radius: 22px; }
   .site-head nav { gap: 16px; }
-  .shear text { font-size: 28px; }
-  .shear text.sub { font-size: 19px; }
+  .shear text { font-size: 34px; }
+  .shear text.sub { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+
+/* próximamente */
+.soon-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 22px; align-items: center; padding-block: 36px; border-top: 1px dashed var(--foliation); }
+.soon-row img, .soon-ic { width: 72px; height: 72px; border-radius: 20px; }
+.soon-ic { display: grid; place-items: center; background: var(--paper); color: var(--ink-soft); }
+.soon-ic svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.soon-row h3 { font-size: 30px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.soon-row p { margin: 8px 0 0; color: var(--ink-soft); max-width: var(--measure); }
+.soon-tag { font: 600 14px/1 "Atkinson Hyperlegible", sans-serif; letter-spacing: 0; padding: 7px 12px; border-radius: 999px; background: var(--paper); color: var(--ink-soft); }
+@media (max-width: 860px) { .soon-row { grid-template-columns: 56px minmax(0, 1fr); gap: 16px; } .soon-row img, .soon-ic { width: 56px; height: 56px; border-radius: 16px; } .soon-row h3 { font-size: 24px; } }
