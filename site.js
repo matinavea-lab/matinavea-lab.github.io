@@ -1,0 +1,164 @@
+// matinavea-lab: valoraciones y opiniones de las apps (cuenta de Delta Finance, servidor Supabase)
+(() => {
+  'use strict';
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const starsHtml = (n, size = '') => `<span class="stars" ${size ? `style="font-size:${size}"` : ''} aria-label="${(Math.round(n * 10) / 10).toString().replace('.', ',')} de 5 estrellas">${[1, 2, 3, 4, 5].map((i) => `<span class="${n >= i - 0.25 ? '' : 'off'}">★</span>`).join('')}</span>`;
+  const fmt = (n) => (Math.round(n * 10) / 10).toFixed(1).replace('.', ',');
+  const when = (iso) => new Date(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' });
+  function errText(e) {
+    const m = String((e && e.message) || e || '');
+    if (/Invalid login credentials/i.test(m)) return 'Correo o contraseña incorrectos.';
+    if (/already registered/i.test(m)) return 'Ese correo ya tiene cuenta: elige "Ya tengo cuenta".';
+    if (/at least 6/i.test(m)) return 'La contraseña debe tener al menos 6 caracteres.';
+    if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Sin conexión. Inténtalo de nuevo.';
+    return m || 'No se pudo completar. Inténtalo de nuevo.';
+  }
+
+  // ---------- servidor ----------
+  function makeApi() {
+    if (window.SITE_MOCK) return window.SITE_MOCK;
+    const cfg = window.DELTA_CONFIG || {};
+    if (!window.supabase || !cfg.supabaseUrl) return null;
+    // misma llave de sesión que Delta Finance: si ya entraste en la app desde este navegador, aquí también
+    const c = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'delta-finance-auth' } });
+    const chk = ({ data, error }) => { if (error) throw error; return data; };
+    const toUser = (u) => u && { id: u.id, email: u.email, name: (u.user_metadata && u.user_metadata.name) || '' };
+    return {
+      async session() { const { data } = await c.auth.getSession(); return toUser(data.session && data.session.user); },
+      async signIn(email, password) { return toUser(chk(await c.auth.signInWithPassword({ email, password })).user); },
+      async signUp(email, password, name) { const d = chk(await c.auth.signUp({ email, password, options: { data: { name } } })); return d.session ? toUser(d.user) : null; },
+      async signOut() { await c.auth.signOut(); },
+      async reviews(app) { return chk(await c.from('app_reviews').select('id,app,user_id,author_name,rating,body,created_at,updated_at').eq('app', app).order('updated_at', { ascending: false })); },
+      async ratings() { return chk(await c.from('app_reviews').select('app,rating')); },
+      async saveReview(r) { chk(await c.from('app_reviews').upsert({ ...r, updated_at: new Date().toISOString() }, { onConflict: 'app,user_id' })); },
+      async deleteReview(app, uid) { chk(await c.from('app_reviews').delete().eq('app', app).eq('user_id', uid)); },
+    };
+  }
+  const api = makeApi();
+  let user = null;
+
+  // ---------- portada: estrellas promedio de cada app ----------
+  async function loadMiniRatings() {
+    const slots = document.querySelectorAll('[data-rating-for]');
+    if (!slots.length || !api) return;
+    try {
+      const rows = await api.ratings();
+      slots.forEach((el) => {
+        const r = rows.filter((x) => x.app === el.dataset.ratingFor);
+        el.innerHTML = r.length
+          ? `${starsHtml(r.reduce((s, x) => s + x.rating, 0) / r.length)} <span>${fmt(r.reduce((s, x) => s + x.rating, 0) / r.length)} · ${r.length} ${r.length === 1 ? 'opinión' : 'opiniones'}</span>`
+          : '<span>Sin opiniones todavía</span>';
+      });
+    } catch (e) { slots.forEach((el) => { el.textContent = ''; }); }
+  }
+
+  // ---------- página de app: opiniones ----------
+  const box = $('#reviews');
+  const app = box && box.dataset.app;
+  let list = [], pick = 0;
+  function renderSummary() {
+    const n = list.length, avg = n ? list.reduce((s, r) => s + r.rating, 0) / n : 0;
+    const counts = [5, 4, 3, 2, 1].map((k) => [k, list.filter((r) => r.rating === k).length]);
+    $('#score').innerHTML = n
+      ? `<div class="big">${fmt(avg)}</div>${starsHtml(avg)}<p>${n} ${n === 1 ? 'opinión' : 'opiniones'}</p><div class="dist">${counts.map(([k, c]) => `<div><span>${k}</span><i><b style="width:${n ? c / n * 100 : 0}%"></b></i><span>${c}</span></div>`).join('')}</div>`
+      : `<div class="big">–</div>${starsHtml(0)}<p>Aún nadie ha opinado. La primera opinión puede ser la tuya.</p>`;
+  }
+  function renderList() {
+    const ul = $('#review-list');
+    if (!list.length) { ul.innerHTML = ''; return; }
+    ul.innerHTML = list.map((r) => `<li><div class="who"><b>${esc(r.author_name)}</b>${starsHtml(r.rating, '16px')}<time datetime="${esc(r.updated_at)}">${when(r.updated_at)}</time>${user && r.user_id === user.id ? '<span class="mine">tu opinión</span>' : ''}</div>${r.body ? `<p>${esc(r.body)}</p>` : ''}</li>`).join('');
+  }
+  function renderForm() {
+    const f = $('#review-form');
+    if (!api) { f.innerHTML = '<h3>Opina sobre esta app</h3><p>Las opiniones no están disponibles en este momento.</p>'; return; }
+    if (!user) {
+      f.innerHTML = `<h3>Opina sobre esta app</h3><p>Para opinar, entra con tu cuenta de Delta Finance. Es la misma cuenta para todas las apps de matinavea-lab.</p><div class="row"><button class="btn primary" data-auth="login">Entrar</button><button class="btn" data-auth="signup">Crear cuenta</button></div>`;
+      return;
+    }
+    const mine = list.find((r) => r.user_id === user.id);
+    pick = mine ? mine.rating : pick;
+    f.innerHTML = `<h3>${mine ? 'Tu opinión' : 'Opina sobre esta app'}</h3><p>Se publica con tu nombre y la puede leer cualquier persona.</p>
+      <div class="star-pick" role="radiogroup" aria-label="Valoración">${[1, 2, 3, 4, 5].map((i) => `<button type="button" role="radio" aria-checked="${i === pick}" aria-label="${i} ${i === 1 ? 'estrella' : 'estrellas'}" data-star="${i}" class="${i <= pick ? 'on' : ''}">★</button>`).join('')}</div>
+      <label for="rv-name">Tu nombre</label><input id="rv-name" maxlength="40" value="${esc(mine ? mine.author_name : user.name)}" autocomplete="name">
+      <label for="rv-body">Comentario (opcional)</label><textarea id="rv-body" maxlength="1000" placeholder="¿Qué te gusta? ¿Qué mejorarías?">${esc(mine ? mine.body : '')}</textarea>
+      <div class="row"><button class="btn primary" id="rv-save">${mine ? 'Guardar cambios' : 'Publicar opinión'}</button>${mine ? '<button class="btn" id="rv-del">Borrar mi opinión</button>' : ''}<button class="btn" id="rv-out" style="margin-left:auto">Salir</button></div>
+      <p class="msg" id="rv-msg" role="status"></p>`;
+  }
+  async function loadReviews() {
+    if (!api) { renderForm(); return; }
+    try { list = await api.reviews(app); } catch (e) { $('#review-list').innerHTML = '<li class="msg err">No se pudieron cargar las opiniones. Recarga la página.</li>'; }
+    renderSummary(); renderList(); renderForm();
+  }
+  if (box) {
+    box.addEventListener('click', async (e) => {
+      const s = e.target.closest('[data-star]');
+      if (s) { pick = +s.dataset.star; box.querySelectorAll('[data-star]').forEach((b) => { const on = +b.dataset.star <= pick; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(+b.dataset.star === pick)); }); return; }
+      const a = e.target.closest('[data-auth]'); if (a) { openAuth(a.dataset.auth); return; }
+      if (e.target.id === 'rv-save') {
+        const msg = $('#rv-msg'); msg.className = 'msg err';
+        const name = $('#rv-name').value.trim(), body = $('#rv-body').value.trim();
+        if (!pick) { msg.textContent = 'Elige de 1 a 5 estrellas.'; return; }
+        if (!name) { msg.textContent = 'Escribe tu nombre.'; $('#rv-name').focus(); return; }
+        e.target.disabled = true;
+        try {
+          await api.saveReview({ app, user_id: user.id, author_name: name, rating: pick, body });
+          await loadReviews(); $('#rv-msg').className = 'msg'; $('#rv-msg').textContent = 'Opinión publicada.';
+        } catch (err) { msg.textContent = errText(err); e.target.disabled = false; }
+      }
+      if (e.target.id === 'rv-del') {
+        if (!confirm('¿Borrar tu opinión?')) return;
+        try { await api.deleteReview(app, user.id); pick = 0; await loadReviews(); } catch (err) { $('#rv-msg').textContent = errText(err); }
+      }
+      if (e.target.id === 'rv-out') { await api.signOut(); user = null; pick = 0; renderForm(); renderList(); }
+    });
+  }
+
+  // ---------- entrar / crear cuenta ----------
+  let mode = 'login';
+  function openAuth(m) {
+    mode = m;
+    let d = $('#auth');
+    if (!d) {
+      d = document.createElement('dialog'); d.id = 'auth'; d.className = 'auth';
+      d.innerHTML = `<form method="dialog" class="auth-box"><h2>Tu cuenta</h2><p>La misma cuenta de Delta Finance.</p>
+        <div class="auth-tabs"><button type="button" data-m="login">Ya tengo cuenta</button><button type="button" data-m="signup">Crear cuenta</button></div>
+        <div id="au-name-wrap"><label for="au-name">Tu nombre</label><input id="au-name" autocomplete="given-name"></div>
+        <label for="au-email">Correo</label><input id="au-email" type="email" autocomplete="email" required>
+        <label for="au-pass">Contraseña</label><input id="au-pass" type="password" autocomplete="current-password" required minlength="6">
+        <p class="msg err" id="au-msg" role="alert"></p>
+        <div class="row"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn primary" value="ok" id="au-go">Entrar</button></div></form>`;
+      document.body.appendChild(d);
+      d.querySelector('.auth-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (b) { mode = b.dataset.m; syncAuth(); } });
+      d.querySelector('form').addEventListener('submit', async (e) => {
+        if (e.submitter && e.submitter.value !== 'ok') return;
+        e.preventDefault();
+        const email = $('#au-email').value.trim(), pass = $('#au-pass').value, name = $('#au-name').value.trim(), msg = $('#au-msg');
+        if (mode === 'signup' && !name) { msg.textContent = 'Escribe tu nombre.'; return; }
+        $('#au-go').disabled = true; msg.textContent = '';
+        try {
+          const u = mode === 'login' ? await api.signIn(email, pass) : await api.signUp(email, pass, name);
+          if (!u) { msg.textContent = 'Revisa tu correo para confirmar la cuenta y luego entra.'; return; }
+          user = u; d.close(); $('#au-pass').value = '';
+          await loadReviews();
+        } catch (err) { msg.textContent = errText(err); }
+        finally { $('#au-go').disabled = false; }
+      });
+    }
+    syncAuth();
+    d.showModal();
+  }
+  function syncAuth() {
+    document.querySelectorAll('#auth [data-m]').forEach((b) => b.classList.toggle('on', b.dataset.m === mode));
+    $('#au-name-wrap').hidden = mode !== 'signup';
+    $('#au-go').textContent = mode === 'login' ? 'Entrar' : 'Crear cuenta';
+    $('#au-pass').setAttribute('autocomplete', mode === 'login' ? 'current-password' : 'new-password');
+    $('#au-msg').textContent = '';
+  }
+
+  (async () => {
+    if (api) { try { user = await api.session(); } catch (e) { user = null; } }
+    loadMiniRatings();
+    if (box) loadReviews();
+  })();
+})();

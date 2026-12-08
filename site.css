@@ -1,0 +1,170 @@
+/* matinavea-lab — esquisto de mica: fondo gris verdoso, tinta pizarra, granate para acciones */
+:root {
+  --ground: #E8EBE6;
+  --paper: #F6F7F4;
+  --ink: #1E2A2F;
+  --ink-soft: #52605F;
+  --foliation: #A3ADA8;
+  --rule: #CDD3CE;
+  --garnet: #7E2B37;
+  --garnet-ink: #FFFFFF;
+  --star: #9A3A44;
+  --radius-lg: 22px;
+  --radius-sm: 10px;
+  --measure: 64ch;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #1A2226; --paper: #222C31; --ink: #E4E8E3; --ink-soft: #9DAAA7;
+    --foliation: #51605E; --rule: #33413F; --garnet: #C76874; --garnet-ink: #1A2226; --star: #D98A93;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--ground); color: var(--ink);
+  font: 18px/1.6 "Atkinson Hyperlegible", system-ui, sans-serif;
+}
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--garnet); outline-offset: 3px; border-radius: 6px; }
+h1, h2, h3 { font-family: "Bricolage Grotesque", system-ui, sans-serif; line-height: 1.05; margin: 0; font-weight: 700; letter-spacing: -0.02em; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+.muted { color: var(--ink-soft); }
+
+/* cabecera */
+.site-head { display: flex; align-items: center; justify-content: space-between; padding-block: 22px; }
+.site-head .brand { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 20px; text-decoration: none; letter-spacing: -0.01em; }
+.site-head nav { display: flex; gap: 22px; font-size: 16px; }
+.site-head nav a { text-decoration: none; color: var(--ink-soft); }
+.site-head nav a:hover { color: var(--ink); }
+
+/* portada */
+.hero { padding-block: 48px 12px; }
+.hero h1 { font-size: clamp(42px, 6.2vw, 84px); font-weight: 800; letter-spacing: -0.035em; max-width: 16ch; text-wrap: balance; font-variation-settings: "wdth" 85; }
+.hero p { font-size: 20px; max-width: 44ch; color: var(--ink-soft); margin: 22px 0 0; }
+
+/* banda de cizalle: la foliación fluye alrededor de los porfiroclastos */
+.shear { margin: 40px 0 8px; position: relative; }
+.shear svg { display: block; width: 100%; height: auto; }
+.shear .fol path { fill: none; stroke: var(--foliation); stroke-width: 1.6; stroke-linecap: round; }
+.shear a { cursor: pointer; }
+.shear a:focus-visible { outline: none; }
+.shear a:focus-visible .halo, .shear a:hover .halo { opacity: 1; }
+.shear .halo { opacity: 0; transition: opacity .2s; fill: none; stroke: var(--garnet); stroke-width: 2; stroke-dasharray: 3 5; }
+.shear text { font-family: "Bricolage Grotesque", sans-serif; font-size: 17px; font-weight: 600; fill: var(--ink); }
+.shear text.sub { font-family: "Atkinson Hyperlegible", sans-serif; font-size: 13px; font-weight: 400; fill: var(--ink-soft); }
+.shear-note p { font-size: 15px; color: var(--ink-soft); margin: 0; max-width: 70ch; }
+
+/* apps en la portada: filas alternadas */
+.apps { padding-block: 72px 24px; }
+.apps > h2, .areas > h2 { font-size: 40px; margin-bottom: 8px; }
+.app-row { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 56px; align-items: center; padding-block: 48px; border-top: 1px solid var(--rule); }
+.app-row:nth-of-type(even) { grid-template-columns: 300px minmax(0, 1fr); }
+.app-row:nth-of-type(even) .app-shot { order: -1; }
+.app-row .kind { font-size: 15px; color: var(--ink-soft); margin: 0 0 10px; }
+.app-row h3 { font-size: 52px; display: flex; align-items: center; gap: 16px; }
+.app-row h3 img { width: 56px; height: 56px; border-radius: 15px; }
+.app-row p.desc { max-width: var(--measure); margin: 16px 0 0; }
+.app-row ul { margin: 16px 0 0; padding-left: 20px; color: var(--ink-soft); max-width: var(--measure); }
+.app-row li { margin: 4px 0; }
+.app-shot { justify-self: center; }
+.phone { width: 270px; aspect-ratio: 390 / 844; border-radius: 38px; overflow: hidden; border: 8px solid var(--ink); background: var(--ink); box-shadow: 0 30px 60px -30px rgba(30, 42, 47, .55); }
+.phone img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; align-items: center; }
+.btn { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 999px; padding: 12px 22px; font: 600 16px/1 "Atkinson Hyperlegible", sans-serif; text-decoration: none; cursor: pointer; background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.btn.primary { background: var(--garnet); color: var(--garnet-ink); box-shadow: none; }
+.btn:disabled { opacity: .5; cursor: default; }
+.rating-mini { text-decoration: none; display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: var(--ink-soft); }
+
+/* estrellas */
+.stars { display: inline-flex; gap: 2px; color: var(--star); font-size: 18px; line-height: 1; letter-spacing: 0; }
+.stars .off { color: var(--rule); }
+
+/* áreas */
+.areas { padding-block: 56px 72px; }
+.area-list { list-style: none; padding: 0; margin: 24px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; }
+.area-list h3 { font-size: 24px; margin-bottom: 6px; }
+.area-list p { margin: 0; color: var(--ink-soft); }
+.site-foot { border-top: 1px solid var(--rule); padding: 28px 0 48px; font-size: 15px; color: var(--ink-soft); }
+.site-foot .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+/* página de app */
+.app-page { --app-bg: var(--paper); --app-ink: var(--ink); }
+.app-hero { padding-block: 28px 40px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: center; }
+.app-hero img.icon { width: 112px; height: 112px; border-radius: 28px; box-shadow: 0 18px 40px -22px rgba(30, 42, 47, .6); }
+.app-hero h1 { font-size: clamp(44px, 7vw, 80px); letter-spacing: -0.03em; }
+.app-hero p { margin: 10px 0 0; font-size: 20px; color: var(--ink-soft); max-width: 46ch; }
+.back { display: inline-block; margin-top: 8px; text-decoration: none; color: var(--ink-soft); font-size: 16px; }
+.back:hover { color: var(--ink); }
+.shots { display: flex; gap: 22px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 8px 24px 28px; margin: 0 -24px; scrollbar-width: thin; }
+.shots figure { margin: 0; scroll-snap-align: start; flex: none; }
+.shots .phone { width: 240px; }
+.shots figcaption { font-size: 15px; color: var(--ink-soft); margin-top: 12px; max-width: 240px; }
+.section { padding-block: 44px; border-top: 1px solid var(--rule); }
+.section > h2 { font-size: 36px; margin-bottom: 20px; }
+.features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 48px; list-style: none; padding: 0; margin: 0; }
+.features h3 { font-size: 21px; margin-bottom: 4px; letter-spacing: -0.01em; }
+.features p { margin: 0; color: var(--ink-soft); max-width: 52ch; }
+.install { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; }
+.install h3 { font-size: 22px; margin-bottom: 10px; }
+.install ol { margin: 0; padding-left: 22px; }
+.install li { margin: 6px 0; }
+.install .note { font-size: 15px; color: var(--ink-soft); margin-top: 14px; grid-column: 1 / -1; max-width: var(--measure); }
+
+/* opiniones */
+.reviews-top { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 40px; align-items: start; }
+.score .big { font-family: "Bricolage Grotesque", sans-serif; font-size: 72px; font-weight: 800; line-height: 1; letter-spacing: -0.04em; }
+.score .stars { font-size: 22px; margin: 8px 0 4px; }
+.score p { margin: 0; font-size: 15px; color: var(--ink-soft); }
+.dist { display: grid; gap: 6px; margin-top: 16px; font-size: 14px; color: var(--ink-soft); }
+.dist div { display: grid; grid-template-columns: 14px 1fr 28px; gap: 8px; align-items: center; }
+.dist i { display: block; height: 6px; border-radius: 6px; background: var(--rule); overflow: hidden; }
+.dist i b { display: block; height: 100%; background: var(--star); }
+.review-form { background: var(--paper); border-radius: var(--radius-lg); padding: 22px; }
+.review-form h3 { font-size: 22px; margin-bottom: 4px; }
+.review-form p { margin: 0 0 14px; color: var(--ink-soft); font-size: 16px; }
+.star-pick { display: flex; gap: 4px; margin: 6px 0 12px; }
+.star-pick button { border: 0; background: none; font-size: 32px; line-height: 1; padding: 2px; cursor: pointer; color: var(--rule); }
+.star-pick button.on { color: var(--star); }
+.review-form textarea, .review-form input, .auth-box input { width: 100%; border: 1.5px solid var(--rule); background: var(--ground); color: var(--ink); border-radius: var(--radius-sm); padding: 12px 14px; font: inherit; font-size: 16px; }
+.review-form textarea { min-height: 110px; resize: vertical; }
+.review-form label, .auth-box label { display: block; font-size: 15px; color: var(--ink-soft); margin: 10px 0 6px; }
+.review-form .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+.msg { font-size: 15px; margin: 10px 0 0; min-height: 1em; }
+.msg.err { color: var(--garnet); }
+.review-list { list-style: none; padding: 0; margin: 32px 0 0; display: grid; gap: 0; }
+.review-list li { padding: 20px 0; border-top: 1px solid var(--rule); max-width: 72ch; }
+.review-list .who { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.review-list .who b { font-family: "Bricolage Grotesque", sans-serif; font-size: 18px; }
+.review-list .who time { font-size: 14px; color: var(--ink-soft); }
+.review-list p { margin: 6px 0 0; white-space: pre-wrap; }
+.review-list .mine { font-size: 14px; color: var(--garnet); }
+.empty-reviews { color: var(--ink-soft); margin: 24px 0 0; }
+
+/* inicio de sesión */
+dialog.auth { border: 0; border-radius: var(--radius-lg); padding: 0; width: min(420px, calc(100vw - 32px)); background: var(--paper); color: var(--ink); }
+dialog.auth::backdrop { background: rgba(20, 28, 31, .5); }
+.auth-box { padding: 26px; }
+.auth-box h2 { font-size: 28px; }
+.auth-box p { color: var(--ink-soft); font-size: 16px; margin: 8px 0 4px; }
+.auth-tabs { display: flex; gap: 6px; margin: 14px 0 4px; }
+.auth-tabs button { flex: 1; border: 0; border-radius: 999px; padding: 10px; font: 600 15px "Atkinson Hyperlegible", sans-serif; background: var(--ground); color: var(--ink-soft); cursor: pointer; }
+.auth-tabs button.on { background: var(--ink); color: var(--paper); }
+.auth-box .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+
+@media (max-width: 860px) {
+  body { font-size: 17px; }
+  .app-row, .app-row:nth-of-type(even) { grid-template-columns: 1fr; gap: 28px; padding-block: 40px; }
+  .app-row:nth-of-type(even) .app-shot { order: 0; }
+  .app-row h3 { font-size: 40px; }
+  .phone { width: 230px; }
+  .area-list, .features, .install, .reviews-top { grid-template-columns: 1fr; gap: 24px; }
+  .app-hero { grid-template-columns: 1fr; gap: 18px; }
+  .app-hero img.icon { width: 84px; height: 84px; border-radius: 22px; }
+  .site-head nav { gap: 16px; }
+  .shear text { font-size: 28px; }
+  .shear text.sub { font-size: 19px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
