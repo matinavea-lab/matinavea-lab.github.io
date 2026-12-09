@@ -307,13 +307,13 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
     <div class="sheet-head"><h2 id="ai-h">Pegar desde la IA</h2><button class="btn ghost" value="close">Cerrar</button></div>
     <label class="ai-lab" id="ai-title-wrap">Tarea<input id="ai-title" maxlength="120" placeholder="Ej. Escribir el paper de la tesis" autocomplete="off"></label>
     <div class="ai-step">
-      <p class="small"><b>1.</b> Copia esta instrucción y pégala en ChatGPT, Claude u otra IA:</p>
+      <p class="small"><b>1.</b> Copia esta instrucción y pégala en ChatGPT, Claude u otra IA. Le pide que te ordene los pasos, no que haga la tarea:</p>
       <p class="ai-prompt" id="ai-prompt"></p>
       <button type="button" class="mini" id="ai-copy">Copiar instrucción</button>
     </div>
     <div class="ai-step">
       <p class="small"><b>2.</b> Pega aquí su respuesta. Cada paso de la lista será una subtarea:</p>
-      <textarea id="ai-text" rows="6" placeholder="1. Definir la pregunta de investigación&#10;2. Revisar la bibliografía&#10;3. Escribir los métodos…"></textarea>
+      <textarea id="ai-text" rows="6" placeholder="1. Reunir los datos y figuras que ya tengo&#10;2. Armar el esquema de secciones&#10;3. Agendar bloques de escritura…"></textarea>
       <button type="button" class="mini" id="ai-clip">Pegar del portapapeles</button>
     </div>
     <ul class="ai-prev" id="ai-prev"></ul>
@@ -446,7 +446,7 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
 <script src="config.js?v=1"></script>
 <script src="vendor/supabase.js?v=1"></script>
 <script src="news.js?v=2"></script>
-<script src="app.js?v=202612091400"></script>
+<script src="app.js?v=202612091440"></script>
 <script>addEventListener('load',function(){setTimeout(function(){var s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(function(){s.remove()},500)}},300)});</script>
 </body>
 </html>

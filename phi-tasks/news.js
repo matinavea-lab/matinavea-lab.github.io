@@ -5,7 +5,7 @@
   const NEWS = [
     { id: '2026-12-09b', title: 'Pega los pasos que te dio la IA', items: [
       ['Pegar pasos desde la IA', 'Bajo "Nueva tarea" toca ✦ Pegar pasos desde la IA. Pega la lista que te dio ChatGPT, Claude u otra y cada paso queda como subtarea.'],
-      ['Instrucción lista para copiar', 'Te damos el texto para pedirle a la IA los pasos en el formato justo.'],
+      ['Instrucción lista para copiar', 'Le pide a la IA que te ordene los pasos para hacer tú la tarea, no que la haga por ti.'],
       ['Elige cuáles', 'Antes de crear la tarea puedes desmarcar los pasos que no quieras.'],
       ['También en tareas existentes', 'Abre una tarea y usa "Pegar pasos desde la IA" para sumarle subtareas.'],
     ] },

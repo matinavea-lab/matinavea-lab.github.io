@@ -342,7 +342,7 @@
     return { title: title.slice(0, 120), steps: steps.slice(0, 30) };
   }
   let aiTarget = null, aiSteps = [];
-  const aiPrompt = (t) => `Divide la tarea «${t || '(escribe aquí tu tarea)'}» en pasos concretos y cortos que pueda ir tachando. Responde solo con una lista numerada, un paso por línea, sin explicaciones.`;
+  const aiPrompt = (t) => `Ayúdame a organizarme para hacer yo mismo esta tarea: «${t || '(escribe aquí tu tarea)'}». No la hagas por mí; solo ordéname los pasos que tengo que seguir, de principio a fin, como acciones cortas que pueda ir tachando. Responde solo con una lista numerada, un paso por línea, sin explicaciones.`;
   function openAi(task) {
     aiTarget = task || null; aiSteps = [];
     $('#ai-h').textContent = task ? 'Pegar pasos en esta tarea' : 'Pegar desde la IA';
