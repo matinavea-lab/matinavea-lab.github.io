@@ -850,7 +850,7 @@
     const t = timer(); unlockAudio();
     if (!t.running && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
     if (t.running) { t.remaining = remainingMs(); t.running = false; } else { t.endsAt = Date.now() + t.remaining; t.running = true; }
-    save(); renderTimer(); syncSound(); schedulePomodoroPush();
+    save(); renderTimer(); syncSound(); schedulePomodoroPush(); runningNotice();
   });
   $('#timer-reset').addEventListener('click', () => { setMode(timer().mode); syncSound(); schedulePomodoroPush(); });
   $('#focus-pick').addEventListener('change', (e) => { state.focusTask = e.target.value || null; save(); renderFocus(); });
@@ -861,6 +861,22 @@
     const body = wasFocus ? `Pomodoro completo. ${BREAK_TIPS[Math.floor(Math.random() * BREAK_TIPS.length)]}` : 'Descanso terminado. ¡A seguir con foco! 🎯';
     try { if ('Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then((r) => r.showNotification(wasFocus ? '¡Pomodoro completo!' : 'Volvamos al foco', { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'pomodoro', renotify: true, vibrate: [200, 100, 200] })); } catch (e) {}
     return body;
+  }
+  // aviso fijo mientras corre el pomodoro: se ve en la pantalla bloqueada con la hora de término
+  function runningNotice() {
+    try {
+      if (!('Notification' in window) || Notification.permission !== 'granted' || !navigator.serviceWorker) return;
+      const t = timer();
+      navigator.serviceWorker.ready.then((r) => {
+        if (!t.running) { r.getNotifications({ tag: 'pomodoro' }).then((ns) => ns.forEach((n) => { if (n.data && n.data.running) n.close(); })); return; }
+        const end = new Date(t.endsAt).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+        const task = state.tasks.find((x) => x.id === state.focusTask);
+        r.showNotification(t.mode === 'focus' ? `Foco hasta las ${end}` : `Descanso hasta las ${end}`, {
+          body: t.mode === 'focus' ? `${task ? task.title + ' · ' : ''}Te aviso cuando termine.` : 'Te aviso cuando sea hora de volver al foco.',
+          icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'pomodoro', silent: true, data: { running: true },
+        });
+      });
+    } catch (e) {}
   }
   function startPomodoroFor(t) {
     state.focusTask = t.id;
