@@ -10,9 +10,15 @@
 <meta name="apple-mobile-web-app-title" content="Sigma Fit">
 <title>Sigma Fit</title>
 <link rel="manifest" href="manifest.json">
+<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash-1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash-1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash-1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash-1284x2778.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash-1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/splash-828x1792.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=10">
 <script>
 try { var t = localStorage.getItem('sigma-fit-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
   var light = t === 'light';
@@ -21,6 +27,7 @@ try { var t = localStorage.getItem('sigma-fit-theme'); if (t === 'light' || t ==
 </script>
 </head>
 <body>
+<div id="splash" style="background:var(--bg);color:var(--text)" aria-hidden="true"><img src="icons/icon-192.png" alt=""><span>Sigma Fit</span></div>
 
 <header class="top">
   <h1 id="title">Hoy</h1>
@@ -75,5 +82,6 @@ try { var t = localStorage.getItem('sigma-fit-theme'); if (t === 'light' || t ==
 <script src="images.js?v=5"></script>
 <script src="app.js?v=9"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+<script>addEventListener('load',function(){setTimeout(function(){var s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(function(){s.remove()},500)}},300)});</script>
 </body>
 </html>

@@ -1,3 +1,7 @@
+@font-face { font-family: 'IBM Plex Sans'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/plex-400.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Sans'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fonts/plex-500.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Sans'; font-style: normal; font-weight: 600; font-display: swap; src: url('/fonts/plex-600.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Sans'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/plex-700.woff2') format('woff2'); }
 /* matinavea-lab — esquisto de mica: fondo gris verdoso, tinta pizarra, granate para acciones */
 :root {
   --ground: #E8EBE6;
@@ -25,24 +29,24 @@
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--ground); color: var(--ink);
-  font: 18px/1.6 "Atkinson Hyperlegible", system-ui, sans-serif;
+  font: 18px/1.6 "IBM Plex Sans", system-ui, sans-serif;
 }
 a { color: inherit; }
 :focus-visible { outline: 3px solid var(--garnet); outline-offset: 3px; border-radius: 6px; }
-h1, h2, h3 { font-family: "Bricolage Grotesque", system-ui, sans-serif; line-height: 1.05; margin: 0; font-weight: 700; letter-spacing: -0.02em; }
+h1, h2, h3 { font-family: "IBM Plex Sans", system-ui, sans-serif; line-height: 1.12; margin: 0; font-weight: 600; letter-spacing: -0.015em; }
 .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 .muted { color: var(--ink-soft); }
 
 /* cabecera */
 .site-head { display: flex; align-items: center; justify-content: space-between; padding-block: 22px; }
-.site-head .brand { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 20px; text-decoration: none; letter-spacing: -0.01em; }
+.site-head .brand { font-family: "IBM Plex Sans", sans-serif; font-weight: 700; font-size: 20px; text-decoration: none; letter-spacing: -0.01em; }
 .site-head nav { display: flex; gap: 22px; font-size: 16px; }
 .site-head nav a { text-decoration: none; color: var(--ink-soft); }
 .site-head nav a:hover { color: var(--ink); }
 
 /* portada */
 .hero { padding-block: 48px 12px; }
-.hero h1 { font-size: clamp(42px, 6.2vw, 84px); font-weight: 800; letter-spacing: -0.035em; max-width: 16ch; text-wrap: balance; font-variation-settings: "wdth" 85; }
+.hero h1 { font-size: clamp(38px, 5.4vw, 68px); font-weight: 600; letter-spacing: -0.025em; max-width: 18ch; text-wrap: balance; }
 .hero p { font-size: 20px; max-width: 44ch; color: var(--ink-soft); margin: 22px 0 0; }
 
 /* banda de cizalle: la foliación fluye alrededor de los porfiroclastos */
@@ -53,8 +57,8 @@ h1, h2, h3 { font-family: "Bricolage Grotesque", system-ui, sans-serif; line-hei
 .shear a:focus-visible { outline: none; }
 .shear a:focus-visible .halo, .shear a:hover .halo { opacity: 1; }
 .shear .halo { opacity: 0; transition: opacity .2s; fill: none; stroke: var(--garnet); stroke-width: 2; stroke-dasharray: 3 5; }
-.shear text { font-family: "Bricolage Grotesque", sans-serif; font-size: 17px; font-weight: 600; fill: var(--ink); }
-.shear text.sub { font-family: "Atkinson Hyperlegible", sans-serif; font-size: 13px; font-weight: 400; fill: var(--ink-soft); }
+.shear text { font-family: "IBM Plex Sans", sans-serif; font-size: 17px; font-weight: 600; fill: var(--ink); }
+.shear text.sub { font-family: "IBM Plex Sans", sans-serif; font-size: 13px; font-weight: 400; fill: var(--ink-soft); }
 .shear-note p { font-size: 15px; color: var(--ink-soft); margin: 0; max-width: 70ch; }
 
 /* apps en la portada: filas alternadas */
@@ -74,7 +78,7 @@ h1, h2, h3 { font-family: "Bricolage Grotesque", system-ui, sans-serif; line-hei
 .phone { width: 270px; aspect-ratio: 390 / 844; border-radius: 38px; overflow: hidden; border: 8px solid var(--ink); background: var(--ink); box-shadow: 0 30px 60px -30px rgba(30, 42, 47, .55); }
 .phone img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; align-items: center; }
-.btn { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 999px; padding: 12px 22px; font: 600 16px/1 "Atkinson Hyperlegible", sans-serif; text-decoration: none; cursor: pointer; background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.btn { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 999px; padding: 12px 22px; font: 600 16px/1 "IBM Plex Sans", sans-serif; text-decoration: none; cursor: pointer; background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
 .btn.primary { background: var(--garnet); color: var(--garnet-ink); box-shadow: none; }
 .btn:disabled { opacity: .5; cursor: default; }
 .rating-mini { text-decoration: none; display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: var(--ink-soft); }
@@ -95,7 +99,7 @@ h1, h2, h3 { font-family: "Bricolage Grotesque", system-ui, sans-serif; line-hei
 .app-page { --app-bg: var(--paper); --app-ink: var(--ink); }
 .app-hero { padding-block: 28px 40px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: center; }
 .app-hero img.icon { width: 112px; height: 112px; border-radius: 28px; box-shadow: 0 18px 40px -22px rgba(30, 42, 47, .6); }
-.app-hero h1 { font-size: clamp(44px, 7vw, 80px); letter-spacing: -0.03em; }
+.app-hero h1 { font-size: clamp(38px, 6vw, 64px); letter-spacing: -0.02em; }
 .app-hero p { margin: 10px 0 0; font-size: 20px; color: var(--ink-soft); max-width: 46ch; }
 .back { display: inline-block; margin-top: 8px; text-decoration: none; color: var(--ink-soft); font-size: 16px; }
 .back:hover { color: var(--ink); }
@@ -116,7 +120,7 @@ h1, h2, h3 { font-family: "Bricolage Grotesque", system-ui, sans-serif; line-hei
 
 /* opiniones */
 .reviews-top { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 40px; align-items: start; }
-.score .big { font-family: "Bricolage Grotesque", sans-serif; font-size: 72px; font-weight: 800; line-height: 1; letter-spacing: -0.04em; }
+.score .big { font-family: "IBM Plex Sans", sans-serif; font-size: 64px; font-weight: 600; line-height: 1; letter-spacing: -0.03em; }
 .score .stars { font-size: 22px; margin: 8px 0 4px; }
 .score p { margin: 0; font-size: 15px; color: var(--ink-soft); }
 .dist { display: grid; gap: 6px; margin-top: 16px; font-size: 14px; color: var(--ink-soft); }
@@ -138,7 +142,7 @@ h1, h2, h3 { font-family: "Bricolage Grotesque", system-ui, sans-serif; line-hei
 .review-list { list-style: none; padding: 0; margin: 32px 0 0; display: grid; gap: 0; }
 .review-list li { padding: 20px 0; border-top: 1px solid var(--rule); max-width: 72ch; }
 .review-list .who { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.review-list .who b { font-family: "Bricolage Grotesque", sans-serif; font-size: 18px; }
+.review-list .who b { font-family: "IBM Plex Sans", sans-serif; font-size: 18px; }
 .review-list .who time { font-size: 14px; color: var(--ink-soft); }
 .review-list p { margin: 6px 0 0; white-space: pre-wrap; }
 .review-list .mine { font-size: 14px; color: var(--garnet); }
@@ -151,7 +155,7 @@ dialog.auth::backdrop { background: rgba(20, 28, 31, .5); }
 .auth-box h2 { font-size: 28px; }
 .auth-box p { color: var(--ink-soft); font-size: 16px; margin: 8px 0 4px; }
 .auth-tabs { display: flex; gap: 6px; margin: 14px 0 4px; }
-.auth-tabs button { flex: 1; border: 0; border-radius: 999px; padding: 10px; font: 600 15px "Atkinson Hyperlegible", sans-serif; background: var(--ground); color: var(--ink-soft); cursor: pointer; }
+.auth-tabs button { flex: 1; border: 0; border-radius: 999px; padding: 10px; font: 600 15px "IBM Plex Sans", sans-serif; background: var(--ground); color: var(--ink-soft); cursor: pointer; }
 .auth-tabs button.on { background: var(--ink); color: var(--paper); }
 .auth-box .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
 
@@ -177,7 +181,7 @@ dialog.auth::backdrop { background: rgba(20, 28, 31, .5); }
 .soon-ic svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
 .soon-row h3 { font-size: 30px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .soon-row p { margin: 8px 0 0; color: var(--ink-soft); max-width: var(--measure); }
-.soon-tag { font: 600 14px/1 "Atkinson Hyperlegible", sans-serif; letter-spacing: 0; padding: 7px 12px; border-radius: 999px; background: var(--paper); color: var(--ink-soft); }
+.soon-tag { font: 600 14px/1 "IBM Plex Sans", sans-serif; letter-spacing: 0; padding: 7px 12px; border-radius: 999px; background: var(--paper); color: var(--ink-soft); }
 @media (max-width: 860px) { .soon-row { grid-template-columns: 56px minmax(0, 1fr); gap: 16px; } .soon-row img, .soon-ic { width: 56px; height: 56px; border-radius: 16px; } .soon-row h3 { font-size: 24px; } }
 
 /* ojito de contraseña */
@@ -188,7 +192,9 @@ dialog.auth::backdrop { background: rgba(20, 28, 31, .5); }
 
 /* página de confirmación */
 .confirm { padding-block: 40px 80px; max-width: 640px; }
-.confirm h1 { font-size: clamp(40px, 7vw, 68px); letter-spacing: -0.03em; }
+.confirm h1 { font-size: clamp(34px, 6vw, 56px); letter-spacing: -0.02em; }
 .confirm p { font-size: 19px; color: var(--ink-soft); margin: 18px 0 0; }
 .confirm ol { margin: 18px 0 0; padding-left: 22px; }
 .confirm li { margin: 6px 0; }
+
+body { font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
