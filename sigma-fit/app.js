@@ -1311,6 +1311,23 @@
   }
   async function loadProfile() { if (!api || !user) { profile = null; return; } try { profile = await api.getProfile(user.id); } catch (e) { profile = null; } }
 
+  // "¿Quisiste decir …@gmail.com?" para errores comunes al escribir el correo
+  const MAIL_DOMAINS = ['gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'icloud.com', 'live.com', 'me.com', 'msn.com', 'hotmail.es', 'yahoo.es', 'outlook.es', 'gmail.cl', 'udec.cl', 'ucn.cl', 'uchile.cl', 'uc.cl', 'usach.cl', 'unab.cl', 'protonmail.com', 'proton.me'];
+  function lev(a, b) {
+    const m = Array.from({ length: a.length + 1 }, (_, i) => [i].concat(Array(b.length).fill(0)));
+    for (let j = 1; j <= b.length; j++) m[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return m[a.length][b.length];
+  }
+  function emailTypo(email) {
+    const e = String(email || '').trim().toLowerCase(), at = e.lastIndexOf('@');
+    if (at < 1) return '';
+    const dom = e.slice(at + 1);
+    if (!dom || MAIL_DOMAINS.includes(dom)) return '';
+    let best = '', bd = 3;
+    MAIL_DOMAINS.forEach((d) => { const x = lev(dom, d); if (x < bd) { bd = x; best = d; } });
+    return best && bd <= 2 ? `${e.slice(0, at)}@${best}` : '';
+  }
   // ---------- Formulario de cuenta ----------
   const EYE = '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   let afterAuth = null;
@@ -1336,7 +1353,7 @@
       if (fg) fg.addEventListener('click', async () => { const em = $('#au-email', b).value.trim(), m = $('#au-msg', b); if (!em) { m.textContent = 'Escribe tu correo arriba'; return; } try { await api.resetPassword(em); m.style.color = 'var(--muted)'; m.textContent = 'Te enviamos un correo para crear una contraseña nueva.'; } catch (err) { m.textContent = errText(err); } });
       $('#au-form', b).addEventListener('submit', async (e) => {
         e.preventDefault();
-        const m = $('#au-msg', b), em = $('#au-email', b).value.trim(), pw = $('#au-pass', b).value;
+        const m = $('#au-msg', b), pw = $('#au-pass', b).value; let em = $('#au-email', b).value.trim();
         m.style.color = 'var(--danger)';
         if (!em || !pw) { m.textContent = 'Escribe tu correo y contraseña'; return; }
         const go = $('#au-go', b); go.disabled = true;
@@ -1345,9 +1362,11 @@
             const nm = $('#au-name', b).value.trim();
             if (!nm) { m.textContent = 'Escribe tu nombre'; return; }
             if (!$('#au-age', b).checked) { m.textContent = 'Confirma la casilla para continuar'; return; }
+            const sug = emailTypo(em);
+            if (sug && confirm(`¿Quisiste escribir ${sug}?\n\nAceptar: usar ${sug}\nCancelar: dejar ${em}`)) { em = sug; $('#au-email', b).value = sug; }
             const r = await api.signUp(em, pw, nm);
             if (!P().name) P().name = nm;
-            if (r.needsConfirm) { m.style.color = 'var(--accent)'; m.textContent = 'Te enviamos un correo para confirmar tu cuenta. Confírmalo y vuelve aquí a "Ya tengo cuenta".'; return; }
+            if (r.needsConfirm) { m.style.color = 'var(--accent)'; m.textContent = `Te enviamos un correo a ${em} para confirmar tu cuenta. Confírmalo y vuelve aquí a "Ya tengo cuenta". Si el correo está mal escrito, crea la cuenta de nuevo con el correcto.`; return; }
             await afterLogin(r.user, pw);
           } else {
             await afterLogin(await api.signIn(em, pw), pw);
