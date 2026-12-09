@@ -539,3 +539,35 @@ h1 { font-weight: 600; }
 .sw .list-row { border-bottom: 0; }
 .sw-in { position: relative; background: var(--card); transition: transform .2s ease; will-change: transform; }
 .sw-del { position: absolute; top: 0; right: 0; bottom: 0; width: 96px; border: 0; background: #FF5A4E; color: #fff; font: inherit; font-weight: 600; font-size: 14px; }
+
+/* v14: pictogramas de deportes, lista, calorías e info, comunidad en dos paneles */
+.sp-ic { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.sp-ic .f { fill: currentColor; stroke: none; }
+.sp-ic .d { stroke-width: 2.4; }
+.sport-list { display: flex; flex-direction: column; margin: 6px 0 12px; border: 1px solid var(--card-line); border-radius: 16px; overflow: hidden; }
+.sport-li { display: flex; align-items: center; gap: 14px; padding: 12px 14px; background: transparent; border: 0; border-top: 1px solid var(--card-line); color: var(--text); font: inherit; font-size: 15px; text-align: left; }
+.sport-li:first-child { border-top: 0; }
+.sport-li .sp-ic { color: var(--accent); }
+.sport-li span { flex: 1; }
+.sport-li i { font-style: normal; color: var(--accent); font-weight: 700; opacity: 0; }
+.sport-li.on { background: var(--accent-soft); }
+.sport-li.on i { opacity: 1; }
+.act-btn .sp-ic { width: 26px; height: 26px; color: var(--accent); }
+.act-btn.txt { align-content: center; font-size: 14px; }
+.act-thumb.emo .sp-ic { width: 24px; height: 24px; color: var(--accent); }
+.sheet-head h2 .sp-ic, .tk-chip .sp-ic, .muscle-row .sp-ic { width: 1.1em; height: 1.1em; vertical-align: -0.18em; color: var(--accent); margin-right: 4px; }
+.kcal-field { display: block; }
+.kcal-lab { display: flex; align-items: center; gap: 8px; }
+.info-btn { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--muted); background: transparent; color: var(--muted); font: italic 700 12px/1 Georgia, serif; display: inline-grid; place-items: center; padding: 0; }
+.info-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.info-box { border-left: 2px solid var(--accent); padding: 4px 0 4px 12px; margin: 0 2px 12px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+.info-box p + p { margin-top: 6px; }
+.info-box b { color: var(--text); }
+.cm-seg { margin: 10px 0 8px; }
+.cm-pager { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; align-items: flex-start; overscroll-behavior-x: contain; }
+.cm-pager::-webkit-scrollbar { display: none; }
+.cm-pane { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
+.post-ing { margin: 8px 0 4px 18px; font-size: 14px; color: var(--muted); }
+.post-ing li { margin: 2px 0; }
+.rec-ing, .rec-steps { padding: 12px 14px 12px 32px; font-size: 14px; line-height: 1.5; }
+.rec-ing li, .rec-steps li { margin: 4px 0; }

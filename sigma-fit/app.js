@@ -32,7 +32,7 @@
     custom: { kcal: 0, p: 0, c: 0, f: 0 },
     routines: [], plan: [], sessions: [], active: null,
     body: [], foodLog: [], water: {}, customFoods: [], customEx: [],
-    goals: { weight: null, weeks: 0, weeksStart: '' }, achievements: {}, activities: [], wellness: {},
+    goals: { weight: null, weeks: 0, weeksStart: '' }, achievements: {}, activities: [], wellness: {}, savedRecipes: [],
     deleted: {}, meta: { updatedAt: 0, lastSync: 0, owner: null },
   });
   function migrate(p) {
@@ -765,9 +765,14 @@
   function openRecipes(meal) {
     let filter = meal || '';
     openSheet(`<div class="sheet-head"><h2>Recetas</h2></div>
-      <div class="chips" id="rc-f"><button class="chip ${!filter ? 'on' : ''}" data-f="">Todas</button>${D.MEALS.map(([m, n]) => `<button class="chip ${filter === m ? 'on' : ''}" data-f="${m}">${n}</button>`).join('')}</div>
+      <div class="chips" id="rc-f"><button class="chip ${!filter ? 'on' : ''}" data-f="">Todas</button>${(state.savedRecipes || []).length ? `<button class="chip" data-f="guardadas">Guardadas</button>` : ''}${D.MEALS.map(([m, n]) => `<button class="chip ${filter === m ? 'on' : ''}" data-f="${m}">${n}</button>`).join('')}</div>
       <div id="rc-list"></div>`, (b) => {
       const list = () => {
+        if (filter === 'guardadas') {
+          $('#rc-list', b).innerHTML = state.savedRecipes.slice().reverse().map((r) => `<button class="sug" data-saved="${r.id}"><span class="glyph">${ICON.bowl}</span><span class="grow"><b>${esc(r.title)}</b><span>${esc([r.min ? `${r.min} min` : '', r.kcal ? `${fmt(r.kcal)} kcal aprox.` : '', r.from].filter(Boolean).join(' · '))}</span></span></button>`).join('');
+          $$('[data-saved]', b).forEach((x) => x.addEventListener('click', () => openSavedRecipe(x.dataset.saved)));
+          return;
+        }
         const items = D.RECIPES.filter((r) => !filter || r.meals.includes(filter)).map((r) => ({ r, m: recipeMacros(r) }))
           .sort((a, c) => (c.r.tags.includes(P().goal) ? 1 : 0) - (a.r.tags.includes(P().goal) ? 1 : 0));
         $('#rc-list', b).innerHTML = items.map(({ r, m }) => `<button class="sug" data-recipe="${r.id}"><span class="glyph">${ICON.bowl}</span><span class="grow"><b>${esc(r.name)}</b><span>${fmt(m.kcal)} kcal · ${fmt(m.p)} g proteína · ${r.min} min</span>${r.tags.includes(P().goal) ? '<span class="why">Buena para tu objetivo</span>' : ''}</span></button>`).join('');
@@ -776,6 +781,10 @@
       $('#rc-f', b).addEventListener('click', (e) => { const c = e.target.closest('[data-f]'); if (!c) return; filter = c.dataset.f; $$('#rc-f .chip', b).forEach((x) => x.classList.toggle('on', x === c)); list(); });
       list();
     });
+  }
+  function openSavedRecipe(id) {
+    const r = state.savedRecipes.find((x) => x.id === id); if (!r) return;
+    viewRecipeSheet(r, { action: '<button class="btn danger block" id="sr-del" style="margin-top:14px">Quitar de mis recetas</button>', mount: (b) => $('#sr-del', b).addEventListener('click', () => { if (!confirm('¿Quitar esta receta?')) return; remove('savedRecipes', id); save(); closeSheet(); toast('Receta quitada'); }) });
   }
   function openRecipe(id, meal) {
     const r = D.RECIPES.find((x) => x.id === id);
@@ -1080,18 +1089,47 @@
   // ---------- Deportes y actividad (manual, GPS e importación del reloj) ----------
   // =====================================================================
   // [id, nombre, emoji, MET suave/moderada/intensa, tipo: ruta (GPS) | cancha (mapa de calor) | ''] — MET del Compendium of Physical Activities
+// pictogramas de un color (trazo con currentColor)
+  const SP = {
+    ball: '<circle cx="12" cy="12" r="9"/><path d="M12 8.3l3.2 2.3-1.2 3.7h-4l-1.2-3.7zM12 3v5.3M15.2 10.6l5-1.6M14 14.3l2.9 4.2M10 14.3l-2.9 4.2M8.8 10.6l-5-1.6"/>',
+    goal: '<path d="M3 19V6h18v13M3 6l3 3h12l3-3M6 9v10M18 9v10M10 9v10M14 9v10M6 13h12"/>',
+    basket: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.8 5.6c2.9 3.2 2.9 9.6 0 12.8M18.2 5.6c-2.9 3.2-2.9 9.6 0 12.8"/>',
+    tennis: '<circle cx="12" cy="12" r="9"/><path d="M5.4 5.8c3.3 3.3 3.3 9.1 0 12.4M18.6 5.8c-3.3 3.3-3.3 9.1 0 12.4"/>',
+    padel: '<ellipse cx="12" cy="8.5" rx="6" ry="6.2"/><path d="M12 14.7v6.8M10.6 21.5h2.8"/><path class="d" d="M10 6.5h.01M14 6.5h.01M12 8.5h.01M10 10.5h.01M14 10.5h.01"/>',
+    volley: '<circle cx="12" cy="12" r="9"/><path d="M12 3c-1.2 4 0 7 3.2 9M12 12c-3 2.1-6 2.6-8.8 1.6M12 12c.2 3.6 2 6.5 4.8 8"/>',
+    run: '<circle class="f" cx="15" cy="4.5" r="1.9"/><path d="M13.5 8.5L10 11.5l2.8 2.6-1.6 6M13.5 8.5l2.6 3.4 3.4.6M10 11.5l-3.8-.4M12.8 14.1l3.6 1.6.9 4"/>',
+    walk: '<circle class="f" cx="12" cy="4.5" r="1.9"/><path d="M12 8.5v6l-2.2 5.8M12 14.5l2.6 5.8M12 9.5l-3.2 3.4M12 9.5l3 2.8"/>',
+    bike: '<circle cx="6" cy="16" r="3.6"/><circle cx="18" cy="16" r="3.6"/><path d="M6 16l4-7h5.5L18 16M10 9l3.2 7H6M14 6h2.4"/>',
+    hike: '<path d="M2.5 19.5l6.5-11 4 6.5 2.5-3.5 6 8z"/><path d="M8 12.5l1-1.6 1.2 2"/>',
+    swim: '<circle class="f" cx="17" cy="7" r="1.9"/><path d="M4 12.5l5-3.8 3.4 3.3M3 17c1.8 0 1.8-1.4 4.5-1.4S9.6 17 12 17s2.4-1.4 4.5-1.4S19 17 21 17M3 20.5c1.8 0 1.8-1.4 4.5-1.4s2.1 1.4 4.5 1.4 2.4-1.4 4.5-1.4 2.5 1.4 4.5 1.4"/>',
+    climb: '<rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7.5v6M10 11.5l2 2 2-2"/>',
+    yoga: '<circle class="f" cx="12" cy="4.6" r="1.9"/><path d="M12 8.3v5M6.5 10.5l5.5 2.8 5.5-2.8M4.5 18.5c3-2 5.2-3 7.5-3s4.5 1 7.5 3z"/>',
+    dance: '<path d="M9 17.5V6l10-2v11.5"/><circle cx="7" cy="17.5" r="2.2"/><circle cx="17" cy="15.5" r="2.2"/>',
+    box: '<path d="M7 10.5V7.5A4.5 4.5 0 0 1 11.5 3h2A4.5 4.5 0 0 1 18 7.5V12a5 5 0 0 1-5 5H9.5A2.5 2.5 0 0 1 7 14.5zM7 10.5h5.5M9.5 17v4h7v-5.5"/>',
+    medal: '<circle cx="12" cy="15" r="5.2"/><path d="M8.5 3l3.5 6.8L15.5 3M7 3h10"/>',
+  };
+  const spSvg = (k) => `<svg class="sp-ic" viewBox="0 0 24 24" aria-hidden="true">${SP[k] || SP.medal}</svg>`;
+  // [id, nombre, ícono, MET suave/moderada/intensa, tipo: ruta (GPS) | cancha (mapa de calor) | ''] — MET del Compendium of Physical Activities
   const SPORTS = [
-    ['futbol', 'Fútbol', '⚽', [7, 8, 10], 'cancha'], ['futbolito', 'Futbolito', '⚽', [7, 8, 10], 'cancha'],
-    ['basquet', 'Básquetbol', '🏀', [6, 6.5, 8], 'cancha'], ['tenis', 'Tenis', '🎾', [5, 7, 8], 'cancha'],
-    ['padel', 'Pádel', '🎾', [5, 6, 7], 'cancha'], ['voleibol', 'Vóleibol', '🏐', [3, 4, 6], 'cancha'],
-    ['trote', 'Trote', '🏃', [7, 9.8, 11.5], 'ruta'], ['caminata', 'Caminata', '🚶', [3, 3.5, 4.3], 'ruta'],
-    ['bicicleta', 'Bicicleta', '🚴', [4, 6.8, 10], 'ruta'], ['senderismo', 'Senderismo', '🥾', [5.3, 6, 7.8], 'ruta'],
-    ['natacion', 'Natación', '🏊', [5.8, 7, 9.8], ''], ['escalada', 'Escalada', '🧗', [5, 7, 8], ''],
-    ['yoga', 'Yoga o pilates', '🧘', [2.5, 3, 4], ''], ['baile', 'Baile', '💃', [4, 5.5, 7.3], ''],
-    ['combate', 'Boxeo o artes marciales', '🥊', [6, 7.8, 10.3], ''], ['otro', 'Otro deporte', '🏅', [4, 6, 8], ''],
-  ].map(([id, name, ic, met, kind]) => ({ id, name, ic, met, kind }));
+    ['futbol', 'Fútbol', 'ball', [7, 8, 10], 'cancha'], ['futbolito', 'Futbolito', 'goal', [7, 8, 10], 'cancha'],
+    ['basquet', 'Básquetbol', 'basket', [6, 6.5, 8], 'cancha'], ['tenis', 'Tenis', 'tennis', [5, 7, 8], 'cancha'],
+    ['padel', 'Pádel', 'padel', [5, 6, 7], 'cancha'], ['voleibol', 'Vóleibol', 'volley', [3, 4, 6], 'cancha'],
+    ['trote', 'Trote', 'run', [7, 9.8, 11.5], 'ruta'], ['caminata', 'Caminata', 'walk', [3, 3.5, 4.3], 'ruta'],
+    ['bicicleta', 'Bicicleta', 'bike', [4, 6.8, 10], 'ruta'], ['senderismo', 'Senderismo', 'hike', [5.3, 6, 7.8], 'ruta'],
+    ['natacion', 'Natación', 'swim', [5.8, 7, 9.8], ''], ['escalada', 'Escalada', 'climb', [5, 7, 8], ''],
+    ['yoga', 'Yoga o pilates', 'yoga', [2.5, 3, 4], ''], ['baile', 'Baile', 'dance', [4, 5.5, 7.3], ''],
+    ['combate', 'Boxeo o artes marciales', 'box', [6, 7.8, 10.3], ''], ['otro', 'Otro deporte', 'medal', [4, 6, 8], ''],
+  ].map(([id, name, ik, met, kind]) => ({ id, name, ic: spSvg(ik), met, kind }));
+  // lista para elegir deporte: pictograma + nombre + marca
+  const sportList = (list, sel, id) => `<div class="sport-list" ${id ? `id="${id}"` : ''}>${list.map((s) => `<button type="button" class="sport-li ${s.id === sel ? 'on' : ''}" data-s="${s.id}">${s.ic}<span>${esc(s.name)}</span><i aria-hidden="true">✓</i></button>`).join('')}</div>`;
   const sportById = (id) => SPORTS.find((s) => s.id === id) || SPORTS[SPORTS.length - 1];
   const INTENS = [['suave', 'Suave'], ['moderada', 'Moderada'], ['intensa', 'Intensa']];
+  function kcalInfo(sport, intensity) {
+    const s = sportById(sport), i = Math.max(0, INTENS.findIndex((x) => x[0] === intensity)), w = latestWeight();
+    return `<p><b>Cómo se calcula</b></p><p>Calorías = MET × tu peso × horas.</p>
+      <p>El MET indica cuánta energía gasta cada actividad comparada con estar en reposo. Los valores vienen del <i>Compendium of Physical Activities</i>, una tabla de referencia usada en investigación. ${esc(s.name)} en intensidad ${INTENS[i][1].toLowerCase()} es ${String(s.met[i]).replace('.', ',')} MET; con tu peso (${kg(w)}), una hora son unas ${fmt(Math.round(s.met[i] * w))} kcal.</p>
+      <p>En trote, caminata y bici con GPS se usa tu velocidad real. Es una estimación: un reloj o la app de salud de tu celular miden tu ritmo cardiaco y suelen ser más precisos. Si tienes ese dato, escríbelo en el campo de calorías.</p>`;
+  }
   const kcalFor = (sport, intensity, min) => Math.round(sportById(sport).met[Math.max(0, INTENS.findIndex((x) => x[0] === intensity))] * latestWeight() * (min / 60));
   // con GPS: MET según la velocidad real
   function kcalBySpeed(sport, km, min) {
@@ -1189,25 +1227,38 @@
   function openActivityForm(pre = {}) {
     let sport = pre.sport || 'futbolito', inten = pre.intensity || 'moderada';
     const draw = () => openSheet(`<div class="sheet-head"><h2>${pre.id ? 'Editar actividad' : 'Registrar actividad'}</h2></div>
-      <div class="sport-grid" id="af-sport">${SPORTS.map((s) => `<button class="sport ${s.id === sport ? 'on' : ''}" data-s="${s.id}"><span>${s.ic}</span>${esc(s.name)}</button>`).join('')}</div>
+      ${sportList(SPORTS, sport, 'af-sport')}
       <div class="two"><label class="field"><span>Fecha</span><input id="af-date" type="date" value="${pre.date || dayKey()}" max="${dayKey()}"></label><label class="field"><span>Duración (min)</span><input id="af-min" inputmode="numeric" value="${pre.min || 60}"></label></div>
       <p class="small muted" style="margin:4px 2px 8px">Intensidad</p><div class="seg" id="af-int">${INTENS.map(([v, n]) => `<button data-v="${v}" class="${v === inten ? 'on' : ''}">${n}</button>`).join('')}</div>
       ${sportById(sport).kind === 'ruta' ? `<label class="field"><span>Distancia (km, opcional)</span><input id="af-km" inputmode="decimal" value="${pre.km ? fmt(pre.km, 2) : ''}"></label>` : ''}
       <label class="field"><span>Nota (opcional)</span><input id="af-note" maxlength="120" value="${esc(pre.note || '')}" placeholder="Ej: partido con los de la pega, ganamos 5-3"></label>
-      <div class="target-box" id="af-kcal"></div>
+      <div class="field kcal-field"><span class="kcal-lab">Calorías (kcal) <button type="button" class="info-btn" id="af-info" aria-label="Cómo se calculan las calorías" aria-expanded="false">i</button></span>
+        <input id="af-kcal-in" inputmode="numeric" value="${pre.kcal || ''}"><p class="small muted" id="af-kcal-hint"></p></div>
+      <div class="info-box" id="af-info-box" hidden>${kcalInfo(sport, inten)}</div>
       <button class="btn primary block" id="af-ok">Guardar</button>`, (b) => {
-      const upd = () => { const m = num($('#af-min', b).value); $('#af-kcal', b).innerHTML = `<b class="num">≈ ${fmt(kcalFor(sport, inten, m))} kcal</b> <span class="muted small">según tu peso (${kg(latestWeight())}) y la intensidad</span>`; };
-      $('#af-sport', b).addEventListener('click', (e) => { const x = e.target.closest('[data-s]'); if (!x) return; pre = { ...pre, date: $('#af-date', b).value, min: num($('#af-min', b).value), note: $('#af-note', b).value }; sport = x.dataset.s; draw(); });
+      let kcalSet = !!pre.kcalSet || (!!pre.id && pre.source !== 'manual');
+      const upd = () => {
+        const m = num($('#af-min', b).value), est = kcalFor(sport, inten, m);
+        if (!kcalSet) $('#af-kcal-in', b).value = est || '';
+        $('#af-kcal-hint', b).innerHTML = kcalSet ? `Estimado por Sigma: ${fmt(est)} kcal · <button type="button" class="link" id="af-kcal-reset">usar estimado</button>` : 'Estimado según tu peso, el deporte y la intensidad. Si tu reloj o el celular te dio otro valor, escríbelo aquí.';
+        const rs = $('#af-kcal-reset', b); if (rs) rs.addEventListener('click', () => { kcalSet = false; upd(); });
+        $('#af-info-box', b).innerHTML = kcalInfo(sport, inten);
+      };
+      $('#af-kcal-in', b).addEventListener('input', () => { kcalSet = true; const m = num($('#af-min', b).value); $('#af-kcal-hint', b).innerHTML = `Estimado por Sigma: ${fmt(kcalFor(sport, inten, m))} kcal · <button type="button" class="link" id="af-kcal-reset">usar estimado</button>`; const rs = $('#af-kcal-reset', b); if (rs) rs.addEventListener('click', () => { kcalSet = false; upd(); }); });
+      $('#af-info', b).addEventListener('click', (e) => { const box = $('#af-info-box', b); box.hidden = !box.hidden; e.currentTarget.setAttribute('aria-expanded', String(!box.hidden)); });
+      $('#af-sport', b).addEventListener('click', (e) => { const x = e.target.closest('[data-s]'); if (!x) return; pre = { ...pre, date: $('#af-date', b).value, min: num($('#af-min', b).value), note: $('#af-note', b).value, kcal: kcalSet ? num($('#af-kcal-in', b).value) : 0, kcalSet }; sport = x.dataset.s; draw(); });
       $('#af-int', b).addEventListener('click', (e) => { const x = e.target.closest('[data-v]'); if (!x) return; inten = x.dataset.v; $$('#af-int button', b).forEach((y) => y.classList.toggle('on', y === x)); upd(); });
       $('#af-min', b).addEventListener('input', upd);
       $('#af-ok', b).addEventListener('click', () => {
         const min = num($('#af-min', b).value);
         if (!(min > 0 && min < 1440)) { toast('Revisa la duración'); return; }
         const km = $('#af-km', b) ? num($('#af-km', b).value) : 0;
-        const data = { sport, date: $('#af-date', b).value || dayKey(), min, intensity: inten, kcal: kcalFor(sport, inten, min), km: km || 0, note: $('#af-note', b).value.trim(), source: pre.source || 'manual' };
+        const kin = Math.round(num($('#af-kcal-in', b).value));
+        if (kcalSet && !(kin > 0 && kin < 10000)) { toast('Revisa las calorías'); return; }
+        const data = { sport, date: $('#af-date', b).value || dayKey(), min, intensity: inten, kcal: kcalSet ? kin : kcalFor(sport, inten, min), kcalSet, km: km || 0, note: $('#af-note', b).value.trim(), source: pre.source || 'manual' };
         if (pre.id) { const a = state.activities.find((x) => x.id === pre.id); Object.assign(a, data); touch(a); save(); }
         else saveActivity(data);
-        closeSheet(); toast(`${sportById(sport).ic} ${sportById(sport).name} registrado`); render();
+        closeSheet(); toast(`${sportById(sport).name} registrado`); render();
       });
       upd();
     });
@@ -1225,7 +1276,7 @@
     if (!('geolocation' in navigator)) { toast('Este teléfono no permite usar el GPS aquí'); return; }
     let sport = 'trote';
     openSheet(`<div class="sheet-head"><h2>Salir con GPS</h2></div>
-      <div class="sport-grid">${SPORTS.filter((s) => s.kind === 'ruta').map((s) => `<button class="sport ${s.id === sport ? 'on' : ''}" data-s="${s.id}"><span>${s.ic}</span>${esc(s.name)}</button>`).join('')}</div>
+      ${sportList(SPORTS.filter((s) => s.kind === 'ruta'), sport)}
       ${futureNote('En iPhone, el GPS registra solo con Sigma Fit abierta y la pantalla encendida: la mantendré encendida mientras dure la actividad (bájale el brillo para ahorrar batería). Si bloqueas el teléfono, esa parte de la ruta no se registra.')}
       <button class="btn primary block" id="tk-go">Empezar</button>`, (b) => {
       applySupport(b);
@@ -1398,9 +1449,9 @@
         <p class="muted small">${esc(f.name)} · ${fmtDay(dayKey(new Date(tr.start)), { weekday: 'short', day: 'numeric', month: 'short' })} · ${fmtDur(min)}${tr.distKm ? ` · ${fmt(tr.distKm, 2)} km` : ''}${hrAvg ? ` · FC media ${hrAvg}` : ''}</p>
         ${routeSvg(tr.pts, 'route-svg big')}
         <p class="small muted" style="margin:12px 2px 8px">¿Qué deporte fue?</p>
-        <div class="sport-grid" id="im-sport">${SPORTS.map((s) => `<button class="sport ${s.id === sport ? 'on' : ''}" data-s="${s.id}"><span>${s.ic}</span>${esc(s.name)}</button>`).join('')}</div>
+        ${sportList(SPORTS, sport, 'im-sport')}
         <button class="btn primary block" id="im-ok" style="margin-top:12px">Guardar actividad</button>`, (b) => {
-        $('#im-sport', b).addEventListener('click', (e) => { const x = e.target.closest('[data-s]'); if (!x) return; sport = x.dataset.s; $$('#im-sport .sport', b).forEach((y) => y.classList.toggle('on', y === x)); });
+        $('#im-sport', b).addEventListener('click', (e) => { const x = e.target.closest('[data-s]'); if (!x) return; sport = x.dataset.s; $$('#im-sport .sport-li', b).forEach((y) => y.classList.toggle('on', y === x)); });
         $('#im-ok', b).addEventListener('click', () => {
           const pts = downsample(tr.pts, 1500).map(roundPt);
           const kcal = tr.kcal ? Math.round(tr.kcal) : sportById(sport).kind === 'ruta' && tr.distKm ? kcalBySpeed(sport, tr.distKm, min) : kcalFor(sport, hrAvg > 150 ? 'intensa' : hrAvg && hrAvg < 115 ? 'suave' : 'moderada', min);
@@ -1433,10 +1484,10 @@
       ${hasRoute ? `<div class="act-map" id="act-map">${routeSvg(a.route, 'route-svg big')}</div>${cancha ? '<div class="seg" id="act-mode" style="margin-top:8px"><button data-m="heat" class="on">Mapa de calor</button><button data-m="line">Recorrido</button></div>' : ''}` : ''}
       <div class="stat-grid" style="margin-top:12px"><div class="stat"><b class="num">${fmtDur(a.min)}</b><span>duración</span></div>
         ${a.km && !cancha ? `<div class="stat"><b class="num">${fmt(a.km, 2)}</b><span>km</span></div><div class="stat"><b class="num">${a.sport === 'bicicleta' ? fmt(speed, 1) : paceStr(a.min, a.km).replace(' /km', '')}</b><span>${a.sport === 'bicicleta' ? 'km/h' : 'ritmo /km'}</span></div>` : a.km ? `<div class="stat"><b class="num">${fmt(a.km, 2)}</b><span>km recorridos</span></div>` : `<div class="stat"><b class="num">${esc((INTENS.find((x) => x[0] === a.intensity) || INTENS[1])[1])}</b><span>intensidad</span></div>`}
-        <div class="stat"><b class="num">${fmt(a.kcal)}</b><span>kcal</span></div>${a.hrAvg ? `<div class="stat"><b class="num">${a.hrAvg}</b><span>FC media</span></div><div class="stat"><b class="num">${a.hrMax}</b><span>FC máxima</span></div>` : ''}${a.gain ? `<div class="stat"><b class="num">${a.gain} m</b><span>desnivel +</span></div>` : ''}</div>
+        <div class="stat"><b class="num">${fmt(a.kcal)}</b><span>kcal${a.kcalSet ? ' (tuyas)' : ' aprox.'}</span></div>${a.hrAvg ? `<div class="stat"><b class="num">${a.hrAvg}</b><span>FC media</span></div><div class="stat"><b class="num">${a.hrMax}</b><span>FC máxima</span></div>` : ''}${a.gain ? `<div class="stat"><b class="num">${a.gain} m</b><span>desnivel +</span></div>` : ''}</div>
       ${hrPts.length ? `<h3 class="sub-h">Ritmo cardiaco</h3>${lineChart(hrPts, 'ritmo cardiaco')}` : ''}
       ${splits.length ? `<h3 class="sub-h">Por kilómetro</h3><div class="card flat">${splits.map((sp) => `<div class="list-row"><div class="grow"><b>Km ${sp.km}</b></div><div class="end num">${paceStr(sp.min, 1)}</div></div>`).join('')}</div>` : ''}
-      <div class="row-btns" style="margin-top:14px">${a.source === 'manual' ? '<button class="btn" id="ac-edit">Editar</button>' : ''}<button class="btn danger" id="ac-del">Eliminar</button></div>`, (b) => {
+      <div class="row-btns" style="margin-top:14px"><button class="btn" id="ac-edit">Editar</button><button class="btn danger" id="ac-del">Eliminar</button></div>`, (b) => {
       const ed = $('#ac-edit', b); if (ed) ed.addEventListener('click', () => openActivityForm({ ...a }));
       $('#ac-del', b).addEventListener('click', () => { if (!confirm('¿Eliminar esta actividad?')) return; remove('activities', a.id); save(); closeSheet(); render(); });
       if (hasRoute) loadLeaflet().then((L) => {
@@ -1461,7 +1512,7 @@
   function activitiesSection() {
     const list = state.activities.slice().sort((x, y) => (y.date.localeCompare(x.date)) || ((y.start || 0) - (x.start || 0)));
     return `<div class="sec"><h3>Deportes y actividad</h3><span class="small muted">${list.length} registradas</span></div>
-      <div class="act-actions"><button class="act-btn" id="ta-add"><span>⚽</span>Registrar deporte</button><button class="act-btn" id="ta-gps"><span>🏃</span>Salir con GPS</button><button class="act-btn" id="ta-imp"><span>⌚</span>Importar del reloj</button></div>
+      <div class="act-actions"><button class="act-btn txt" id="ta-add">Registrar deporte</button><button class="act-btn" id="ta-gps"><svg class="sp-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>Salir con GPS</button><button class="act-btn" id="ta-imp"><svg class="sp-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6" width="11" height="12" rx="3"/><path d="M9 6l.6-3h4.8l.6 3M9 18l.6 3h4.8l.6-3M12 9.5V12l1.8 1.2"/></svg>Importar del reloj</button></div>
       <div class="card list">${list.length ? list.slice(0, 8).map(activityRow).join('') : '<p class="empty">Fútbol, futbolito, básquet, tenis, trote o bici: todo cuenta para tu semana.</p>'}</div>
       ${list.length ? '<p class="note">Toca una actividad para ver el detalle, o deslízala hacia la izquierda para eliminarla.</p>' : ''}`;
   }
@@ -1669,7 +1720,7 @@
       },
       async follow(uid) { chk(await c.from('follows').insert({ follower: user.id, followee: uid })); },
       async unfollow(uid) { chk(await c.from('follows').delete().eq('follower', user.id).eq('followee', uid)); },
-      async feed(ids) { return chk(await c.from('posts').select(POST).in('user_id', ids).order('created_at', { ascending: false }).limit(40)); },
+      async feed(ids) { return chk(await c.from('posts').select(POST).in('user_id', ids).order('created_at', { ascending: false }).limit(60)); },
       async userPosts(uid) { return chk(await c.from('posts').select(POST).eq('user_id', uid).order('created_at', { ascending: false }).limit(30)); },
       async publish(p) { chk(await c.from('posts').insert({ ...p, user_id: user.id })); },
       async deletePost(id) { chk(await c.from('posts').delete().eq('id', id)); },
@@ -1746,7 +1797,7 @@
     const del = { ...remote.deleted, ...local.deleted };
     const out = migrate({ ...older, ...newer });
     out.deleted = del;
-    ['routines', 'sessions', 'body', 'foodLog', 'customFoods', 'customEx', 'activities'].forEach((k) => { out[k] = mergeById(local[k], remote[k], del); });
+    ['routines', 'sessions', 'body', 'foodLog', 'customFoods', 'customEx', 'activities', 'savedRecipes'].forEach((k) => { out[k] = mergeById(local[k], remote[k], del); });
     out.wellness = { ...(remote.wellness || {}) }; Object.entries(local.wellness || {}).forEach(([k, v]) => { if (!out.wellness[k] || (v.u || 0) > (out.wellness[k].u || 0)) out.wellness[k] = v; });
     out.water = { ...older.water }; Object.entries(newer.water || {}).forEach(([k, v]) => { out.water[k] = Math.max(out.water[k] || 0, v); });
     out.achievements = { ...newer.achievements }; Object.entries(older.achievements || {}).forEach(([k, v]) => { if (!out.achievements[k] || v < out.achievements[k]) out.achievements[k] = v; });
@@ -1902,7 +1953,7 @@
   // =====================================================================
   // ---------- Comunidad ----------
   // =====================================================================
-  const comm = { following: new Set(), feed: [], loaded: false, loading: false, results: null };
+  const comm = { pane: 0, following: new Set(), feed: [], loaded: false, loading: false, results: null };
   const ago = (iso) => { const s = Math.round((Date.now() - Date.parse(iso)) / 1000); if (s < 60) return 'recién'; if (s < 3600) return `hace ${Math.round(s / 60)} min`; if (s < 86400) return `hace ${Math.round(s / 3600)} h`; if (s < 7 * 86400) return `hace ${Math.round(s / 86400)} d`; return new Date(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'short' }); };
   function avatar(name, cls = 'av') { const n = String(name || '?'); let h = 0; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) % 360; return `<span class="${cls}" style="background:hsl(${h} 45% 30%)">${esc(n.replace('@', '').charAt(0).toUpperCase())}</span>`; }
   const isValidUser = (u) => /^[a-z0-9._]{3,20}$/.test(u);
@@ -1916,7 +1967,38 @@
     } catch (e) { toast(errText(e)); }
     finally { comm.loading = false; if (tab === 'community') renderCommunity(); }
   }
+  const isRecipe = (p) => !!(p && p.routine && p.routine.kind === 'receta');
+  function recipePostHtml(p) {
+    const pr = p.profiles || {}, likes = (p.post_likes || []).length, liked = (p.post_likes || []).some((l) => l.user_id === user.id);
+    const nc = (p.post_comments && p.post_comments[0] && p.post_comments[0].count) || 0, r = p.routine || {}, ing = r.ing || [];
+    const saved = (state.savedRecipes || []).some((x) => x.post === p.id);
+    const meta = [r.min ? `${r.min} min` : '', r.meal ? mealName(r.meal) : '', r.kcal ? `${fmt(r.kcal)} kcal aprox.` : ''].filter(Boolean).join(' · ');
+    return `<article class="card post" data-post="${p.id}">
+      <header class="post-h" data-prof="${p.user_id}">${avatar(pr.display_name || pr.username)}<div><b>${esc(pr.display_name || pr.username)}</b><span>@${esc(pr.username)} · ${ago(p.created_at)}</span></div></header>
+      <h3 class="post-t">${esc(p.title)}</h3>${meta ? `<p class="small muted">${esc(meta)}</p>` : ''}${p.body ? `<p class="post-b">${esc(p.body)}</p>` : ''}
+      <ul class="post-ing">${ing.slice(0, 5).map((x) => `<li>${esc(x)}</li>`).join('')}${ing.length > 5 ? `<li class="muted">y ${ing.length - 5} ingredientes más</li>` : ''}</ul>
+      <button class="link" data-rview="${p.id}">Ver receta completa</button>
+      <footer class="post-a"><button class="pa ${liked ? 'on' : ''}" data-like="${p.id}" aria-label="Me gusta">${liked ? '♥' : '♡'} ${likes || ''}</button><button class="pa" data-comm="${p.id}" aria-label="Comentarios">💬 ${nc || ''}</button><span class="grow"></span>
+        ${p.user_id === user.id ? `<button class="pa" data-delpost="${p.id}">Borrar</button>` : `<button class="pa copy" data-rsave="${p.id}" ${saved ? 'disabled' : ''}>${saved ? 'Guardada' : 'Guardar receta'}${p.copies ? ` · ${p.copies}` : ''}</button>`}</footer></article>`;
+  }
+  function viewRecipeSheet(r, opts = {}) {
+    openSheet(`<div class="sheet-head"><h2>${esc(r.title)}</h2></div>
+      <p class="muted small">${esc([r.min ? `${r.min} minutos` : '', r.meal ? mealName(r.meal) : '', r.kcal ? `${fmt(r.kcal)} kcal aprox. por porción` : '', r.from ? `de ${r.from}` : ''].filter(Boolean).join(' · '))}</p>
+      ${r.body ? `<p class="post-b" style="margin-top:8px">${esc(r.body)}</p>` : ''}
+      <div class="sec"><h3>Ingredientes</h3></div><ul class="card rec-ing">${(r.ing || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      ${(r.steps || []).length ? `<div class="sec"><h3>Preparación</h3></div><ol class="card rec-steps">${r.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
+      ${opts.action || ''}`, opts.mount);
+  }
+  function saveRecipeFromPost(p, refresh) {
+    if ((state.savedRecipes || []).some((x) => x.post === p.id)) return;
+    const r = p.routine || {};
+    state.savedRecipes.push(touch({ id: uid(), post: p.id, title: p.title, body: p.body || '', min: r.min || 0, meal: r.meal || '', kcal: r.kcal || 0, ing: r.ing || [], steps: r.steps || [], from: `@${(p.profiles || {}).username || ''}` }));
+    save();
+    api.countCopy(p.id).catch(() => {}); p.copies = (p.copies || 0) + 1; social(p.user_id, 'copy', p.id);
+    toast(`"${p.title}" quedó en tus recetas`); if (refresh) refresh();
+  }
   function postHtml(p) {
+    if (isRecipe(p)) return recipePostHtml(p);
     const pr = p.profiles || {}, likes = (p.post_likes || []).length, liked = (p.post_likes || []).some((l) => l.user_id === user.id);
     const nc = (p.post_comments && p.post_comments[0] && p.post_comments[0].count) || 0, items = (p.routine && p.routine.items) || [];
     return `<article class="card post" data-post="${p.id}">
@@ -1933,6 +2015,9 @@
     }));
     $$('[data-comm]', root).forEach((b) => b.addEventListener('click', () => openComments(list.find((x) => x.id === b.dataset.comm), refresh)));
     $$('[data-copy]', root).forEach((b) => b.addEventListener('click', () => copyRoutine(list.find((x) => x.id === b.dataset.copy), refresh)));
+    $$('[data-rsave]', root).forEach((b) => b.addEventListener('click', () => saveRecipeFromPost(list.find((x) => x.id === b.dataset.rsave), refresh)));
+    $$('[data-rview]', root).forEach((b) => b.addEventListener('click', () => { const p = list.find((x) => x.id === b.dataset.rview); const mine = p.user_id === user.id, saved = (state.savedRecipes || []).some((x) => x.post === p.id);
+      viewRecipeSheet({ ...p.routine, title: p.title, body: p.body, from: `@${(p.profiles || {}).username || ''}` }, { action: mine || saved ? '' : '<button class="btn primary block" id="rv-save" style="margin-top:14px">Guardar en mis recetas</button>', mount: (sb) => { const x = $('#rv-save', sb); if (x) x.addEventListener('click', () => { saveRecipeFromPost(p, refresh); closeSheet(); }); } }); }));
     $$('[data-delpost]', root).forEach((b) => b.addEventListener('click', async () => { if (!confirm('¿Borrar esta publicación?')) return; try { await api.deletePost(b.dataset.delpost); const i = list.findIndex((x) => x.id === b.dataset.delpost); if (i > -1) list.splice(i, 1); comm.feed = comm.feed.filter((x) => x.id !== b.dataset.delpost); refresh(); toast('Publicación borrada'); } catch (e) { toast(errText(e)); } }));
     $$('[data-prof]', root).forEach((b) => b.addEventListener('click', () => openProfile(b.dataset.prof)));
   }
@@ -2028,6 +2113,38 @@
     const [html, mount] = profileForm(profile || {}, 'Guardar', () => { closeSheet(); toast('Perfil actualizado'); render(); });
     openSheet(`<div class="sheet-head"><h2>Tu perfil</h2></div>${html}`, mount);
   }
+  function openPublishRecipe() {
+    const fromApp = (id) => { const r = D.RECIPES.find((x) => x.id === id); if (!r) return null; return { title: r.name, min: r.min, meal: r.meals[0], ing: r.ing.map(([fid, g]) => `${foodById(fid).name}: ${fmt(g)} g`), steps: r.steps.slice(), kcal: Math.round(recipeMacros(r).kcal) }; };
+    let meal = mealNow(), base = null;
+    openSheet(`<div class="sheet-head"><h2>Publicar una receta</h2></div><p class="muted small">La verán tus seguidores y quienes visiten tu perfil; podrán guardarla.</p>
+      <label class="field"><span>Partir de una receta de Sigma (opcional)</span><select id="pr-base"><option value="">Receta propia</option>${D.RECIPES.map((r) => `<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select></label>
+      <label class="field"><span>Título</span><input id="pr-t" maxlength="60" placeholder="Ej: Porotos con riendas livianos"></label>
+      <p class="small muted" style="margin:4px 2px 6px">Comida</p><div class="chips" id="pr-meal">${D.MEALS.map(([m, n]) => `<button type="button" class="chip ${m === meal ? 'on' : ''}" data-m="${m}">${n}</button>`).join('')}</div>
+      <label class="field"><span>Tiempo (min)</span><input id="pr-min" inputmode="numeric" placeholder="20"></label>
+      <label class="field"><span>Ingredientes (uno por línea)</span><textarea id="pr-ing" rows="5" placeholder="Avena: 50 g&#10;Leche descremada: 200 ml&#10;Plátano: 1"></textarea></label>
+      <label class="field"><span>Preparación (un paso por línea)</span><textarea id="pr-steps" rows="4"></textarea></label>
+      <label class="field"><span>Comentario (opcional)</span><textarea id="pr-b" maxlength="500" rows="2" placeholder="Ej: ideal después de entrenar"></textarea></label>
+      <button class="btn primary block" id="pr-ok">Publicar</button>`, (b) => {
+      $('#pr-meal', b).addEventListener('click', (e) => { const c = e.target.closest('[data-m]'); if (!c) return; meal = c.dataset.m; $$('#pr-meal .chip', b).forEach((x) => x.classList.toggle('on', x === c)); });
+      $('#pr-base', b).addEventListener('change', (e) => {
+        base = fromApp(e.target.value); if (!base) return;
+        $('#pr-t', b).value = base.title; $('#pr-min', b).value = base.min; $('#pr-ing', b).value = base.ing.join('\n'); $('#pr-steps', b).value = base.steps.join('\n');
+        meal = base.meal; $$('#pr-meal .chip', b).forEach((x) => x.classList.toggle('on', x.dataset.m === meal));
+      });
+      $('#pr-ok', b).addEventListener('click', async () => {
+        const title = $('#pr-t', b).value.trim(), lines = (id) => $(id, b).value.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 40).map((x) => x.slice(0, 200));
+        const ing = lines('#pr-ing'), steps = lines('#pr-steps');
+        if (!title) { toast('Ponle un título'); $('#pr-t', b).focus(); return; }
+        if (!ing.length) { toast('Agrega al menos un ingrediente'); $('#pr-ing', b).focus(); return; }
+        const same = base && ing.join('|') === base.ing.join('|');
+        $('#pr-ok', b).disabled = true;
+        try {
+          await api.publish({ title, body: $('#pr-b', b).value.trim(), routine: { kind: 'receta', meal, min: Math.round(num($('#pr-min', b).value)) || 0, ing, steps, kcal: same ? base.kcal : 0 } });
+          closeSheet(); toast('Receta publicada'); comm.loaded = false; comm.pane = 1; loadFeed(true);
+        } catch (e) { toast(errText(e)); $('#pr-ok', b).disabled = false; }
+      });
+    });
+  }
   function openPublish() {
     if (!state.routines.length) { toast('Primero crea una rutina en Entreno'); return; }
     let sel = state.routines[0].id;
@@ -2048,6 +2165,11 @@
       });
     });
   }
+  function feedBlock(list, what) {
+    if (!comm.loaded) return '<p class="empty">Cargando…</p>';
+    if (list.length) return list.map(postHtml).join('');
+    return `<div class="card"><p class="empty">${comm.following.size ? `Las personas que sigues aún no publican ${what}.` : `Busca a tus amigos por su @usuario y síguelos para ver sus ${what} aquí.`}</p></div>`;
+  }
   function renderCommunity() {
     const box = $('#tab-community');
     if (!api) { box.innerHTML = '<div class="card intro"><h3>Comunidad</h3><p class="muted small">La comunidad estará disponible pronto.</p></div>'; return; }
@@ -2067,14 +2189,30 @@
       <input class="search" id="cm-q" type="search" placeholder="Buscar personas por @usuario o nombre" autocomplete="off">
       <div id="cm-res"></div>
       ${pushOn() || !pushSupported() || localStorage.getItem('sigma-push-no') ? '' : '<div class="card push-ask"><div class="grow"><b>Activa los avisos</b><span>Entérate cuando alguien te siga, comente o copie tus rutinas.</span></div><button class="btn primary sm" id="cm-push">Activar</button><button class="ic-btn" id="cm-push-no" aria-label="Ahora no">' + ICON.x + '</button></div>'}
-      <button class="btn primary block" id="cm-pub" style="margin:6px 0 4px">Publicar una de mis rutinas</button>
-      <div class="sec"><h3>Rutinas de quienes sigues</h3><button class="link" id="cm-ref">Actualizar</button></div>
-      <div id="cm-feed">${!comm.loaded ? '<p class="empty">Cargando…</p>' : comm.feed.length ? comm.feed.map(postHtml).join('') : `<div class="card"><p class="empty">${comm.following.size ? 'Las personas que sigues aún no publican rutinas.' : 'Busca a tus amigos por su @usuario y síguelos para ver sus rutinas aquí.'}</p></div>`}</div>`;
+      <div class="seg cm-seg" id="cm-seg" role="tablist"><button role="tab" data-p="0" class="${comm.pane ? '' : 'on'}">Ejercicio</button><button role="tab" data-p="1" class="${comm.pane ? 'on' : ''}">Comidas</button></div>
+      <div class="cm-pager" id="cm-pager">
+        <section class="cm-pane" aria-label="Rutinas">
+          <button class="btn primary block" id="cm-pub" style="margin:2px 0 4px">Publicar una de mis rutinas</button>
+          <div class="sec"><h3>Rutinas de quienes sigues</h3><button class="link" data-ref>Actualizar</button></div>
+          <div id="cm-feed">${feedBlock(comm.feed.filter((p) => !isRecipe(p)), 'rutinas')}</div>
+        </section>
+        <section class="cm-pane" aria-label="Recetas">
+          <button class="btn primary block" id="cm-pubr" style="margin:2px 0 4px">Publicar una receta</button>
+          <div class="sec"><h3>Recetas de quienes sigues</h3><button class="link" data-ref>Actualizar</button></div>
+          <div id="cm-feed-r">${feedBlock(comm.feed.filter(isRecipe), 'recetas')}</div>
+        </section>
+      </div>`;
     $('#cm-me').addEventListener('click', () => openProfile(user.id));
     $('#cm-pub').addEventListener('click', openPublish);
+    $('#cm-pubr').addEventListener('click', openPublishRecipe);
+    const pager = $('#cm-pager'), segs = $$('#cm-seg [data-p]');
+    const setPane = (i, smooth) => { comm.pane = i; segs.forEach((x) => { const on = +x.dataset.p === i; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); }); if (smooth !== null) pager.scrollTo({ left: i * pager.clientWidth, behavior: smooth ? 'smooth' : 'auto' }); };
+    segs.forEach((x) => x.addEventListener('click', () => setPane(+x.dataset.p, true)));
+    let st = null; pager.addEventListener('scroll', () => { clearTimeout(st); st = setTimeout(() => { const i = Math.round(pager.scrollLeft / Math.max(1, pager.clientWidth)); if (i !== comm.pane) setPane(i, null); }, 80); }, { passive: true });
+    requestAnimationFrame(() => setPane(comm.pane || 0, false));
     const pa = $('#cm-push'); if (pa) pa.addEventListener('click', async () => { if (await enablePush(false)) { toast('Avisos activados'); renderCommunity(); } });
     const pn = $('#cm-push-no'); if (pn) pn.addEventListener('click', () => { localStorage.setItem('sigma-push-no', '1'); renderCommunity(); });
-    $('#cm-ref').addEventListener('click', () => { comm.loaded = false; loadFeed(true); });
+    $$('[data-ref]').forEach((x) => x.addEventListener('click', () => { comm.loaded = false; loadFeed(true); }));
     let qt = null;
     $('#cm-q').addEventListener('input', (e) => {
       clearTimeout(qt); const q = e.target.value.trim();
@@ -2088,6 +2226,7 @@
       }, 300);
     });
     bindPosts($('#cm-feed'), comm.feed, renderCommunity);
+    bindPosts($('#cm-feed-r'), comm.feed, renderCommunity);
     if (!comm.loaded) loadFeed();
   }
 
