@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#E9DA92">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="StratApp">
+<meta name="description" content="Apuntes de geología para consultar en terreno, sin señal.">
+<title>StratApp</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash-1170x2532.png?v=1">
+<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash-1179x2556.png?v=1">
+<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash-1290x2796.png?v=1">
+<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash-1284x2778.png?v=1">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash-1125x2436.png?v=1">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/splash-828x1792.png?v=1">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=1">
+<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=1">
+<script>window.goatcounter = { path: '/app/stratapp' };</script>
+<script data-goatcounter="https://matinavea.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</head>
+<body>
+<main id="view" tabindex="-1"></main>
+
+<nav class="tabs" aria-label="Secciones">
+  <a href="#/" data-tab="apuntes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>Apuntes</a>
+  <a href="#/glosario" data-tab="glosario"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>Glosario</a>
+  <a href="#/tiempo" data-tab="tiempo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18M6 6h9M6 11h12M6 16h7"/></svg>Tiempo</a>
+  <a href="#/regla" data-tab="regla"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15.5L15.5 3 21 8.5 8.5 21z"/><path d="M7 11.5l1.8 1.8M9.5 9l2.6 2.6M12 6.5l1.8 1.8"/></svg>Escala</a>
+</nav>
+
+<script src="content.js?v=1"></script>
+<script src="glosario.js?v=1"></script>
+<script src="tiempo.js?v=1"></script>
+<script src="news.js?v=1"></script>
+<script src="app.js?v=2"></script>
+</body>
+</html>

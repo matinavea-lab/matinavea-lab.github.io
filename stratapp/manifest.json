@@ -1,0 +1,15 @@
+{
+  "name": "StratApp",
+  "short_name": "StratApp",
+  "description": "Apuntes de geología para consultar en terreno, sin señal.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#EDE0A0",
+  "theme_color": "#EDE0A0",
+  "icons": [
+    { "src": "icons/icon-192.png?v=1", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png?v=1", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
