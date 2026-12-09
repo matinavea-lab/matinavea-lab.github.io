@@ -1,5 +1,5 @@
 // Sigma Fit: red primero, caché si no hay conexión.
-const CACHE = 'sigma-fit-v2';
+const CACHE = 'sigma-fit-v3';
 const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'data.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/logo.svg'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('sigma-fit') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });

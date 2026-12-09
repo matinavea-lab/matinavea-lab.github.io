@@ -387,7 +387,7 @@
       <div class="sec"><h3>Mis rutinas</h3><button class="link" id="t-new">Nueva</button></div>
       ${state.routines.length ? state.routines.map((r) => `<div class="card routine"><div class="r-head"><h3>${esc(r.name)}</h3>${nr && nr.id === r.id ? '<span class="pr-badge">Siguiente</span>' : ''}<button class="ic-btn" data-rmenu="${r.id}" aria-label="Opciones de ${esc(r.name)}">${ICON.dots}</button></div>
         <p class="r-ex">${r.items.length} ejercicios · ${r.items.map((it) => esc(exById(it.ex).name)).join(', ')}</p>
-        <button class="btn primary block" data-rstart="${r.id}">Empezar</button></div>`).join('') : '<p class="empty">Todavía no tienes rutinas. Usa una plantilla, pide una sugerencia o crea la tuya.</p>'}
+        <button class="btn ${nr && nr.id === r.id ? 'primary' : ''} block" data-rstart="${r.id}">Empezar</button></div>`).join('') : '<p class="empty">Todavía no tienes rutinas. Usa una plantilla, pide una sugerencia o crea la tuya.</p>'}
       <div class="row-btns"><button class="btn" id="t-suggest">Sugerir por objetivo</button><button class="btn" id="t-tpl">Plantillas</button></div>
       <button class="btn block" id="t-free" style="margin-top:8px">Entreno libre</button>
       <div class="sec"><h3>Historial</h3><span class="small muted">${ss.length} sesiones</span></div>
@@ -865,6 +865,15 @@
     else lines.push('<b>Siguiente paso:</b> sigue así y sube el peso apenas completes todas las repeticiones.');
     return { lines, cur, prev };
   }
+  // cuadritos de constancia: cada cuadro es un día; verde si entrenaste
+  function heatmap(weeks = 18) {
+    const trained = new Set(finished().map((s) => s.date)), today = dayKey();
+    const start = addDays(mondayOf(new Date()), -7 * (weeks - 1));
+    let cells = '';
+    for (let i = 0; i < weeks * 7; i++) { const k = dayKey(addDays(start, i)); cells += `<i class="${trained.has(k) ? 'on' : ''} ${k === today ? 'today' : ''} ${k > today ? 'fut' : ''}" title="${k}"></i>`; }
+    const n = finished().filter((s) => s.date >= dayKey(start)).length;
+    return `<div class="heat"><div class="lbls"><span>L</span><span></span><span>M</span><span></span><span>V</span><span></span><span></span></div><div class="grid">${cells}</div></div><p class="note">${n} entrenamientos en las últimas ${weeks} semanas</p>`;
+  }
   let progEx = '';
   function renderProgress() {
     const ev = evolutionText();
@@ -887,6 +896,8 @@
       <div class="card summary"><h2>Tu evolución</h2>${ev.lines.map((l) => `<p>${l}</p>`).join('')}
         <div class="stat-grid"><div class="stat"><b class="num">${ev.cur.n}</b><span>sesiones</span>${statD(ev.cur.n, ev.prev.n)}</div><div class="stat"><b class="num">${ev.cur.vol >= 1000 ? fmt(ev.cur.vol / 1000, 1) + 'k' : fmt(ev.cur.vol)}</b><span>kg de volumen</span>${statD(ev.cur.vol, ev.prev.vol)}</div><div class="stat"><b class="num">${ev.cur.prs}</b><span>récords</span></div></div>
         <p class="note">Últimas 4 semanas comparadas con las 4 anteriores.</p></div>
+      <div class="sec"><h3>Constancia</h3></div>
+      <div class="card">${heatmap()}</div>
       <div class="sec"><h3>Peso corporal</h3><button class="link" id="pg-weigh">Registrar</button></div>
       <div class="card"><b class="num" style="font-size:24px">${kg(lastW)}</b>${bw.length >= 2 ? ` <span class="small ${bw[bw.length - 1].weight - bw[0].weight > 0 ? 'up' : 'down'}">${bw[bw.length - 1].weight - bw[0].weight > 0 ? '+' : '−'}${kg(Math.abs(bw[bw.length - 1].weight - bw[0].weight))} desde ${shortDay(bw[0].date)}</span>` : ''}
         ${lineChart(bw.slice(-30).map((x) => ({ x: shortDay(x.date), y: x.weight })), 'peso corporal')}</div>
@@ -958,7 +969,7 @@
         <p class="note">Calculado con tu metabolismo basal (${fmt(a.bmr)} kcal, fórmula Mifflin-St Jeor) y tu actividad (${fmt(a.tdee)} kcal). Es una estimación: deja un campo vacío para usar el cálculo automático. Si tienes una condición de salud, sigue lo que te indique tu nutricionista o médico.</p>
       </div>
       <div class="sec"><h3>Apariencia</h3></div>
-      <div class="card"><div class="seg" id="s-theme">${[['auto', 'Automático'], ['dark', 'Oscuro'], ['light', 'Claro']].map(([v, n]) => `<button data-t="${v}" class="${(localStorage.getItem('sigma-fit-theme') || 'auto') === v ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+      <div class="card"><div class="seg" id="s-theme">${[['dark', 'Oscuro'], ['light', 'Claro']].map(([v, n]) => `<button data-t="${v}" class="${(localStorage.getItem('sigma-fit-theme') === 'light' ? 'light' : 'dark') === v ? 'on' : ''}">${n}</button>`).join('')}</div></div>
       <div class="sec"><h3>Tus datos</h3></div>
       <div class="card">
         <p class="small muted">Por ahora todo se guarda solo en este teléfono. Pronto podrás respaldarlo con tu cuenta de Delta Finance, cifrado.</p>
@@ -998,10 +1009,10 @@
     });
   }
   function setTheme(t) {
-    try { if (t === 'auto') localStorage.removeItem('sigma-fit-theme'); else localStorage.setItem('sigma-fit-theme', t); } catch (e) {}
-    if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
-    const light = t === 'light' || (t === 'auto' && matchMedia('(prefers-color-scheme: light)').matches);
-    $('meta[name=theme-color]').setAttribute('content', light ? '#E8EBE6' : '#18221E');
+    try { if (t === 'dark') localStorage.removeItem('sigma-fit-theme'); else localStorage.setItem('sigma-fit-theme', t); } catch (e) {}
+    if (t === 'dark') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+    const light = t === 'light';
+    $('meta[name=theme-color]').setAttribute('content', light ? '#FFFFFF' : '#000000');
   }
 
   // =====================================================================
