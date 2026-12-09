@@ -1,0 +1,125 @@
+-- Sigma Fit: esquema del servidor (mismo proyecto de Supabase que Delta Finance).
+-- Pegar completo en Supabase → SQL Editor → Run. Se puede volver a ejecutar sin perder datos.
+
+-- ---------- Respaldo personal cifrado, uno por app ----------
+create table if not exists public.app_backups (
+  user_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  app text not null check (app in ('sigma-fit')),
+  data jsonb not null,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, app)
+);
+alter table public.app_backups enable row level security;
+drop policy if exists app_backups_own on public.app_backups;
+create policy app_backups_own on public.app_backups for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+revoke all on public.app_backups from anon;
+grant select, insert, update, delete on public.app_backups to authenticated;
+
+-- ---------- Perfiles públicos (comunidad) ----------
+create table if not exists public.profiles (
+  user_id uuid primary key references auth.users(id) on delete cascade default auth.uid(),
+  username text not null unique check (username ~ '^[a-z0-9._]{3,20}$'),
+  display_name text not null default '' check (char_length(display_name) <= 40),
+  bio text not null default '' check (char_length(bio) <= 160),
+  show_stats boolean not null default true,
+  stats jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.profiles enable row level security;
+drop policy if exists profiles_read on public.profiles;
+create policy profiles_read on public.profiles for select to authenticated using (true);
+drop policy if exists profiles_write on public.profiles;
+create policy profiles_write on public.profiles for insert with check (user_id = auth.uid());
+drop policy if exists profiles_update on public.profiles;
+create policy profiles_update on public.profiles for update using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists profiles_delete on public.profiles;
+create policy profiles_delete on public.profiles for delete using (user_id = auth.uid());
+revoke all on public.profiles from anon;
+grant select, insert, update, delete on public.profiles to authenticated;
+
+-- ---------- Seguir personas ----------
+create table if not exists public.follows (
+  follower uuid not null references public.profiles(user_id) on delete cascade default auth.uid(),
+  followee uuid not null references public.profiles(user_id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (follower, followee),
+  check (follower <> followee)
+);
+create index if not exists follows_followee_idx on public.follows(followee);
+alter table public.follows enable row level security;
+drop policy if exists follows_read on public.follows;
+create policy follows_read on public.follows for select to authenticated using (true);
+drop policy if exists follows_insert on public.follows;
+create policy follows_insert on public.follows for insert with check (follower = auth.uid());
+drop policy if exists follows_delete on public.follows;
+create policy follows_delete on public.follows for delete using (follower = auth.uid());
+revoke all on public.follows from anon;
+grant select, insert, delete on public.follows to authenticated;
+
+-- ---------- Rutinas publicadas ----------
+create table if not exists public.posts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(user_id) on delete cascade default auth.uid(),
+  title text not null check (char_length(title) between 1 and 60),
+  body text not null default '' check (char_length(body) <= 500),
+  routine jsonb not null,
+  copies int not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists posts_user_idx on public.posts(user_id, created_at desc);
+alter table public.posts enable row level security;
+drop policy if exists posts_read on public.posts;
+create policy posts_read on public.posts for select to authenticated using (true);
+drop policy if exists posts_insert on public.posts;
+create policy posts_insert on public.posts for insert with check (user_id = auth.uid());
+drop policy if exists posts_update on public.posts;
+create policy posts_update on public.posts for update using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists posts_delete on public.posts;
+create policy posts_delete on public.posts for delete using (user_id = auth.uid());
+revoke all on public.posts from anon;
+grant select, insert, update, delete on public.posts to authenticated;
+
+create table if not exists public.post_likes (
+  post_id uuid not null references public.posts(id) on delete cascade,
+  user_id uuid not null references public.profiles(user_id) on delete cascade default auth.uid(),
+  created_at timestamptz not null default now(),
+  primary key (post_id, user_id)
+);
+alter table public.post_likes enable row level security;
+drop policy if exists likes_read on public.post_likes;
+create policy likes_read on public.post_likes for select to authenticated using (true);
+drop policy if exists likes_insert on public.post_likes;
+create policy likes_insert on public.post_likes for insert with check (user_id = auth.uid());
+drop policy if exists likes_delete on public.post_likes;
+create policy likes_delete on public.post_likes for delete using (user_id = auth.uid());
+revoke all on public.post_likes from anon;
+grant select, insert, delete on public.post_likes to authenticated;
+
+create table if not exists public.post_comments (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.posts(id) on delete cascade,
+  user_id uuid not null references public.profiles(user_id) on delete cascade default auth.uid(),
+  body text not null check (char_length(body) between 1 and 300),
+  created_at timestamptz not null default now()
+);
+create index if not exists comments_post_idx on public.post_comments(post_id, created_at);
+alter table public.post_comments enable row level security;
+drop policy if exists comments_read on public.post_comments;
+create policy comments_read on public.post_comments for select to authenticated using (true);
+drop policy if exists comments_insert on public.post_comments;
+create policy comments_insert on public.post_comments for insert with check (user_id = auth.uid());
+drop policy if exists comments_delete on public.post_comments;
+-- borra quien escribió el comentario o el dueño de la rutina
+create policy comments_delete on public.post_comments for delete using (
+  user_id = auth.uid() or exists (select 1 from public.posts p where p.id = post_id and p.user_id = auth.uid()));
+revoke all on public.post_comments from anon;
+grant select, insert, delete on public.post_comments to authenticated;
+
+-- Contar cuántas veces copiaron una rutina (sin dar permiso para editar la publicación)
+create or replace function public.count_copy(pid uuid)
+returns void language sql security definer set search_path = public as $$
+  update public.posts set copies = copies + 1 where id = pid and user_id <> auth.uid();
+$$;
+revoke all on function public.count_copy(uuid) from public, anon;
+grant execute on function public.count_copy(uuid) to authenticated;

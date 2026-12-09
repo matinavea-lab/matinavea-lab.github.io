@@ -32,11 +32,12 @@
     custom: { kcal: 0, p: 0, c: 0, f: 0 },
     routines: [], plan: [], sessions: [], active: null,
     body: [], foodLog: [], water: {}, customFoods: [], customEx: [],
-    deleted: {}, meta: { updatedAt: 0, lastSync: 0 },
+    goals: { weight: null, weeks: 0, weeksStart: '' }, achievements: {},
+    deleted: {}, meta: { updatedAt: 0, lastSync: 0, owner: null },
   });
   function migrate(p) {
     const d = defaults();
-    const out = { ...d, ...p, profile: { ...d.profile, ...(p.profile || {}) }, custom: { ...d.custom, ...(p.custom || {}) }, meta: { ...d.meta, ...(p.meta || {}) } };
+    const out = { ...d, ...p, profile: { ...d.profile, ...(p.profile || {}) }, custom: { ...d.custom, ...(p.custom || {}) }, goals: { ...d.goals, ...(p.goals || {}) }, meta: { ...d.meta, ...(p.meta || {}) } };
     out.v = DATA_VERSION;
     return out;
   }
@@ -56,9 +57,11 @@
   }
   let state = load();
   const P = () => state.profile;
-  function save() {
-    state.meta.updatedAt = Date.now();
+  let onSaved = null;
+  function save(opts = {}) {
+    if (!opts.silent) state.meta.updatedAt = Date.now();
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('No se pudo guardar: el teléfono no tiene espacio'); }
+    if (!opts.silent && onSaved) onSaved();
   }
   const touch = (o) => { o.u = Date.now(); return o; };
   function remove(list, id) { const i = state[list].findIndex((x) => x.id === id); if (i > -1) state[list].splice(i, 1); state.deleted[id] = Date.now(); }
@@ -148,7 +151,7 @@
   }
   const mealName = (id) => (D.MEALS.find((m) => m[0] === id) || [id, id])[1];
   const groupName = (id) => (D.GROUPS.find((g) => g[0] === id) || [id, id])[1];
-  function addFoodEntry(e) { state.foodLog.push(touch({ id: uid(), ...e })); save(); }
+  function addFoodEntry(e) { state.foodLog.push(touch({ id: uid(), ...e })); save(); checkAchievements(); }
 
   // Sugerencias de comida según lo que te falta hoy
   function suggestions(k = dayKey(), meal = mealNow(), n = 3) {
@@ -273,7 +276,7 @@
   }
 
   // ---------- Navegación ----------
-  const TITLES = { home: 'Hoy', train: 'Entreno', food: 'Comida', progress: 'Progreso', settings: 'Ajustes' };
+  const TITLES = { home: 'Hoy', train: 'Entreno', food: 'Comida', progress: 'Progreso', community: 'Comunidad', settings: 'Ajustes' };
   let tab = 'home';
   function go(t) {
     tab = t;
@@ -286,7 +289,7 @@
   $('#tabbar').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
   $('#btn-settings').addEventListener('click', () => go(tab === 'settings' ? 'home' : 'settings'));
   function render() {
-    ({ home: renderHome, train: renderTrain, food: renderFood, progress: renderProgress, settings: renderSettings })[tab]();
+    ({ home: renderHome, train: renderTrain, food: renderFood, progress: renderProgress, community: renderCommunity, settings: renderSettings })[tab]();
   }
 
   // ---------- Piezas visuales ----------
@@ -363,6 +366,8 @@
           : `<span class="lbl">Aún no tienes rutinas</span><span class="big">Arma tu plan</span><p class="ex-preview">Elige una plantilla o deja que Sigma te sugiera una según tu objetivo.</p><button class="btn primary block" id="h-plan">Crear mi rutina</button>`}
         <div style="margin-top:14px"><div class="small muted" style="margin-bottom:6px">Esta semana: ${weekCount} de ${p.days} entrenamientos</div>${weekDots()}</div>
       </div>
+      <div class="sec"><h3>Tus metas</h3><button class="link" id="h-goals">${state.goals.weight || state.goals.weeks ? 'Editar' : 'Agregar'}</button></div>
+      <div class="card">${goalsHtml() || '<p class="empty">Define un peso meta o una meta de constancia para ver tu avance aquí.</p>'}</div>
       <div class="sec"><h3>Comida de hoy</h3><button class="link" data-goto="food">Registrar</button></div>
       <div class="card" id="h-food">${foodSummary(k, true)}<div style="margin-top:14px">${waterRow(k)}</div></div>
       <div class="sec"><h3>${sg.done ? 'Cubriste tu meta de hoy' : `Idea para ${mealName(mealNow()).toLowerCase()}`}</h3><button class="link" id="h-recipes">Recetas</button></div>
@@ -372,6 +377,7 @@
     const pl = $('#h-plan'); if (pl) pl.addEventListener('click', () => openPlanPicker());
     $$('[data-goto]').forEach((b) => b.addEventListener('click', () => go(b.dataset.goto)));
     $('#h-recipes').addEventListener('click', () => openRecipes());
+    $('#h-goals').addEventListener('click', openGoals);
     bindWater($('#tab-home'), k, renderHome);
     $$('[data-recipe]', $('#tab-home')).forEach((b) => b.addEventListener('click', () => openRecipe(b.dataset.recipe)));
   }
@@ -386,7 +392,8 @@
       ${state.active ? `<button class="active-banner" id="t-resume"><span class="pulse"></span><span><b>${esc(state.active.name)} en curso</b>Toca para volver a tu sesión</span></button>` : ''}
       <div class="sec"><h3>Mis rutinas</h3><button class="link" id="t-new">Nueva</button></div>
       ${state.routines.length ? state.routines.map((r) => `<div class="card routine"><div class="r-head"><h3>${esc(r.name)}</h3>${nr && nr.id === r.id ? '<span class="pr-badge">Siguiente</span>' : ''}<button class="ic-btn" data-rmenu="${r.id}" aria-label="Opciones de ${esc(r.name)}">${ICON.dots}</button></div>
-        <p class="r-ex">${r.items.length} ejercicios · ${r.items.map((it) => esc(exById(it.ex).name)).join(', ')}</p>
+        <div class="r-thumbs">${r.items.slice(0, 7).map((it) => `<span data-exinfo="${it.ex}">${thumbHtml(it.ex, 'ex-thumb xs')}</span>`).join('')}</div>
+        <p class="r-ex">${r.items.length} ejercicios${r.from ? ` · copiada de ${esc(r.from)}` : ''} · ${r.items.map((it) => esc(exById(it.ex).name)).join(', ')}</p>
         <button class="btn ${nr && nr.id === r.id ? 'primary' : ''} block" data-rstart="${r.id}">Empezar</button></div>`).join('') : '<p class="empty">Todavía no tienes rutinas. Usa una plantilla, pide una sugerencia o crea la tuya.</p>'}
       <div class="row-btns"><button class="btn" id="t-suggest">Sugerir por objetivo</button><button class="btn" id="t-tpl">Plantillas</button></div>
       <button class="btn block" id="t-free" style="margin-top:8px">Entreno libre</button>
@@ -451,7 +458,7 @@
   function renderEditor() {
     openSheet(`<div class="sheet-head"><h2>${draft.id ? 'Editar rutina' : 'Nueva rutina'}</h2></div>
       <label class="field"><span>Nombre</span><input id="re-name" value="${esc(draft.name)}" placeholder="Ej: Pecho y espalda" maxlength="40"></label>
-      <div id="re-items">${draft.items.map((it, i) => { const ex = exById(it.ex); return `<div class="card flat" style="padding:12px;margin:8px 0"><div class="r-head" style="display:flex;align-items:center;gap:4px"><b style="flex:1;font-size:15px">${esc(ex.name)}</b>
+      <div id="re-items">${draft.items.map((it, i) => { const ex = exById(it.ex); return `<div class="card flat" style="padding:12px;margin:8px 0"><div class="r-head" style="display:flex;align-items:center;gap:8px"><span data-exinfo="${it.ex}">${thumbHtml(it.ex, 'ex-thumb sm')}</span><b style="flex:1;font-size:15px">${esc(ex.name)}</b>
         <button class="ic-btn" data-mv="${i}:-1" aria-label="Subir" ${i === 0 ? 'disabled' : ''}>${ICON.up}</button><button class="ic-btn" data-mv="${i}:1" aria-label="Bajar" ${i === draft.items.length - 1 ? 'disabled' : ''}>${ICON.down}</button><button class="ic-btn" data-rm="${i}" aria-label="Quitar">${ICON.x}</button></div>
         <div class="three" style="margin-top:6px"><label class="field" style="margin:0"><span>Series</span><input inputmode="numeric" data-f="sets" data-i="${i}" value="${it.sets}"></label>
         <label class="field" style="margin:0"><span>${ex.type === 'tiempo' ? 'Minutos' : 'Reps'}</span><input data-f="reps" data-i="${i}" value="${esc(it.reps)}"></label>
@@ -485,7 +492,7 @@
       const list = () => {
         const nq = q.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
         const items = allEx().filter((e) => (!mus || e.muscle === mus) && (!nq || e.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(nq)));
-        $('#px-list', b).innerHTML = items.map((e) => `<div class="list-row tap" data-ex="${e.id}"><div class="grow"><b>${esc(e.name)}</b><span>${muscleName(e.muscle)} · ${esc(e.equip || 'propio')}</span></div><span class="end">${ICON.plus}</span></div>`).join('')
+        $('#px-list', b).innerHTML = items.map((e) => `<div class="list-row tap" data-ex="${e.id}"><span data-exinfo="${e.id}">${thumbHtml(e.id)}</span><div class="grow"><b>${esc(e.name)}</b><span>${muscleName(e.muscle)} · ${esc(e.equip || 'propio')}</span></div><span class="end">${ICON.plus}</span></div>`).join('')
           + (q.trim() ? `<button class="btn block" id="px-new" style="margin-top:10px">Crear "${esc(q.trim())}"</button>` : '');
         $$('[data-ex]', b).forEach((x) => x.addEventListener('click', () => onPick(x.dataset.ex)));
         const nb = $('#px-new', b); if (nb) nb.addEventListener('click', () => createExercise(q.trim(), mus, onPick));
@@ -538,7 +545,7 @@
     $('#ses-body').innerHTML = a.items.map((it, i) => {
       const ex = exById(it.ex), last = lastFor(it.ex), hint = overloadHint(it);
       const cols = ex.type === 'tiempo' ? ['', 'Min'] : ex.type === 'corporal' ? ['+kg', 'Reps'] : ['kg', 'Reps'];
-      return `<div class="ex-card" data-item="${i}"><div class="ex-head"><div class="grow"><b>${esc(ex.name)}</b><span>${muscleName(ex.muscle)}${it.reps ? ` · objetivo ${esc(it.reps)}${ex.type === 'tiempo' ? ' min' : ' reps'}` : ''}${it.rest ? ` · descanso ${it.rest} s` : ''}</span>
+      return `<div class="ex-card" data-item="${i}"><div class="ex-head"><span data-exinfo="${it.ex}">${thumbHtml(it.ex)}</span><div class="grow"><b>${esc(ex.name)}</b><span>${muscleName(ex.muscle)}${it.reps ? ` · objetivo ${esc(it.reps)}${ex.type === 'tiempo' ? ' min' : ' reps'}` : ''}${it.rest ? ` · descanso ${it.rest} s` : ''}</span>
         <span>${esc(prevText(it))}</span>${hint ? `<span class="hint">${esc(hint)}</span>` : ''}</div><button class="ic-btn" data-exmenu="${i}" aria-label="Opciones">${ICON.dots}</button></div>
         <table class="sets"><thead><tr><th>Serie</th><th>Anterior</th>${cols[0] ? `<th>${cols[0]}</th>` : ''}<th>${cols[1]}</th><th></th></tr></thead><tbody>
         ${it.sets.map((s, j) => { const pv = last && last.sets[j]; return `<tr class="${s.done ? 'done' : ''}"><td class="n">${j + 1}</td><td class="prev">${pv ? esc(setLabel(ex, pv)) : '—'}</td>
@@ -633,6 +640,7 @@
     });
     state.sessions.push(touch(a));
     state.active = null; save(); stopRest();
+    checkAchievements();
     $('#session').classList.add('hidden'); document.body.classList.remove('locked'); clearInterval(clockT);
     go('train');
     const vol = sessionVolume(a);
@@ -896,6 +904,8 @@
       <div class="card summary"><h2>Tu evolución</h2>${ev.lines.map((l) => `<p>${l}</p>`).join('')}
         <div class="stat-grid"><div class="stat"><b class="num">${ev.cur.n}</b><span>sesiones</span>${statD(ev.cur.n, ev.prev.n)}</div><div class="stat"><b class="num">${ev.cur.vol >= 1000 ? fmt(ev.cur.vol / 1000, 1) + 'k' : fmt(ev.cur.vol)}</b><span>kg de volumen</span>${statD(ev.cur.vol, ev.prev.vol)}</div><div class="stat"><b class="num">${ev.cur.prs}</b><span>récords</span></div></div>
         <p class="note">Últimas 4 semanas comparadas con las 4 anteriores.</p></div>
+      <div class="sec"><h3>Logros</h3><span class="small muted">${Object.keys(state.achievements).length} de ${ACH.length}</span></div>
+      <div class="card">${achievementsHtml()}</div>
       <div class="sec"><h3>Constancia</h3></div>
       <div class="card">${heatmap()}</div>
       <div class="sec"><h3>Peso corporal</h3><button class="link" id="pg-weigh">Registrar</button></div>
@@ -928,7 +938,7 @@
         const ex = state.body.find((x) => x.date === d);
         if (ex) { ex.weight = w; touch(ex); } else state.body.push(touch({ id: uid(), date: d, weight: w }));
         if (d === dayKey() || d >= (state.body.map((x) => x.date).sort().pop() || '')) P().weight = w;
-        save(); closeSheet(); toast('Peso registrado'); render();
+        save(); closeSheet(); toast('Peso registrado'); checkAchievements(); render();
       });
       $$('[data-wdel]', b).forEach((x) => x.addEventListener('click', () => { remove('body', x.dataset.wdel); save(); openWeigh(); render(); }));
     });
@@ -939,7 +949,9 @@
   // =====================================================================
   function renderSettings() {
     const p = P(), t = targets(), a = t.auto;
-    $('#tab-settings').innerHTML = `
+    $('#tab-settings').innerHTML = `${accountHtml()}
+      <div class="sec"><h3>Metas</h3></div>
+      <div class="card">${goalsHtml() || '<p class="empty">Sin metas definidas.</p>'}<button class="btn block" id="s-goals" style="margin-top:10px">Editar metas</button></div>
       <div class="sec"><h3>Perfil</h3></div>
       <div class="card">
         <div class="set-row"><label for="s-name">Nombre</label><input id="s-name" value="${esc(p.name)}"></div>
@@ -972,12 +984,14 @@
       <div class="card"><div class="seg" id="s-theme">${[['dark', 'Oscuro'], ['light', 'Claro']].map(([v, n]) => `<button data-t="${v}" class="${(localStorage.getItem('sigma-fit-theme') === 'light' ? 'light' : 'dark') === v ? 'on' : ''}">${n}</button>`).join('')}</div></div>
       <div class="sec"><h3>Tus datos</h3></div>
       <div class="card">
-        <p class="small muted">Por ahora todo se guarda solo en este teléfono. Pronto podrás respaldarlo con tu cuenta de Delta Finance, cifrado.</p>
+        <p class="small muted">${user ? 'Tus datos están en este teléfono y respaldados cifrados en tu cuenta.' : 'Sin cuenta, todo se guarda solo en este teléfono. Exporta un respaldo de vez en cuando.'}</p>
         <div class="row-btns"><button class="btn" id="s-export">Exportar respaldo</button><button class="btn" id="s-import">Importar</button></div>
         <input type="file" id="s-file" accept="application/json,.json" class="hidden">
         <button class="btn block danger" id="s-wipe" style="margin-top:8px">Borrar todo de este teléfono</button>
       </div>
       <p class="note" style="text-align:center;margin:18px 0">Sigma Fit · parte de <a href="https://matinavea-lab.github.io/" style="color:var(--accent)">matinavea-lab</a></p>`;
+    bindAccount($('#tab-settings'));
+    $('#s-goals').addEventListener('click', openGoals);
     $('#s-name').addEventListener('change', (e) => { p.name = e.target.value.trim(); save(); });
     $$('[data-p]').forEach((x) => x.addEventListener('change', () => {
       const k = x.dataset.p, v = x.value;
@@ -1016,63 +1030,684 @@
   }
 
   // =====================================================================
+  // ---------- Fotos de ejercicios (wger.de, CC BY-SA) ----------
+  // =====================================================================
+  const IMG = window.SIGMA_IMG || { base: '', ex: {} };
+  const exThumb = (id) => (IMG.ex[id] ? IMG.base + IMG.ex[id].t : '');
+  function thumbHtml(id, cls = 'ex-thumb') {
+    const u = exThumb(id), ex = exById(id);
+    return u ? `<img class="${cls}" src="${u}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'${cls} ph',textContent:'${esc(muscleName(ex.muscle)).charAt(0)}'}))">`
+      : `<span class="${cls} ph">${esc(muscleName(ex.muscle)).charAt(0)}</span>`;
+  }
+  function openExercise(id) {
+    const ex = exById(id), im = IMG.ex[id];
+    openSheet(`<div class="sheet-head"><h2>${esc(ex.name)}</h2></div><p class="muted small">${muscleName(ex.muscle)} · ${esc(ex.equip || 'propio')}</p>
+      ${im ? `<div class="ex-gallery">${im.i.map((f) => `<img src="${IMG.base + f}" alt="${esc(ex.name)}" loading="lazy">`).join('')}</div><p class="note">Imagen: ${im.a ? esc(im.a) + ' · ' : ''}wger.de · licencia CC BY-SA</p>` : '<p class="empty">Este ejercicio aún no tiene imagen de referencia.</p>'}`);
+  }
+  document.addEventListener('click', (e) => { const t = e.target.closest('[data-exinfo]'); if (t) { e.stopPropagation(); openExercise(t.dataset.exinfo); } }, true);
+
+  // =====================================================================
+  // ---------- Logros ----------
+  // =====================================================================
+  function weekStats() {
+    const byWeek = {};
+    finished().forEach((s) => { const k = dayKey(mondayOf(parseKey(s.date))); byWeek[k] = (byWeek[k] || 0) + 1; });
+    const days = P().days || 3, met = Object.entries(byWeek).filter(([, n]) => n >= days).map(([k]) => k).sort();
+    let best = 0, run = 0, prev = null;
+    met.forEach((k) => { run = prev && dayKey(addDays(parseKey(prev), 7)) === k ? run + 1 : 1; best = Math.max(best, run); prev = k; });
+    // racha actual: semanas seguidas cumplidas hasta la semana pasada (o la actual si ya se cumplió)
+    let cur = 0, w = mondayOf(new Date());
+    if (!(byWeek[dayKey(w)] >= days)) w = addDays(w, -7);
+    while (byWeek[dayKey(w)] >= days) { cur++; w = addDays(w, -7); }
+    return { met: met.length, best, cur, byWeek };
+  }
+  const totalVolume = () => finished().reduce((a, s) => a + sessionVolume(s), 0);
+  const totalPRs = () => finished().reduce((a, s) => a + (s.prs || []).length, 0);
+  const latestWeight = () => { const b = state.body.slice().sort((a, c) => a.date.localeCompare(c.date)); return b.length ? b[b.length - 1].weight : P().weight; };
+  function weightGoalReached() {
+    const g = state.goals.weight; if (!g || !g.target) return false;
+    const w = latestWeight();
+    return g.start >= g.target ? w <= g.target : w >= g.target;
+  }
+  const ACH = [
+    ['primera', '🥇', 'Primera sesión', 'Terminaste tu primer entrenamiento', () => finished().length >= 1],
+    ['s10', '🔟', '10 sesiones', 'Diez entrenamientos registrados', () => finished().length >= 10],
+    ['s50', '💪', '50 sesiones', 'Cincuenta entrenamientos', () => finished().length >= 50],
+    ['s100', '🏛️', '100 sesiones', 'Cien entrenamientos: esto ya es un hábito', () => finished().length >= 100],
+    ['semana', '📅', 'Semana cumplida', 'Entrenaste todos los días que te propusiste en una semana', () => weekStats().met >= 1],
+    ['racha4', '🔥', 'Constancia de hierro', '4 semanas seguidas cumpliendo tu meta', () => weekStats().best >= 4],
+    ['racha12', '⛰️', 'Roca firme', '12 semanas seguidas cumpliendo tu meta', () => weekStats().best >= 12],
+    ['pr1', '📈', 'Primer récord', 'Superaste tu mejor marca en un ejercicio', () => totalPRs() >= 1],
+    ['pr10', '🚀', '10 récords', 'Diez veces superaste tu mejor marca', () => totalPRs() >= 10],
+    ['ton10', '🏋️', '10 toneladas', 'Levantaste 10.000 kg en total', () => totalVolume() >= 10000],
+    ['ton100', '🦍', '100 toneladas', 'Levantaste 100.000 kg en total', () => totalVolume() >= 100000],
+    ['comida7', '🥗', 'Buen registro', '7 días registrando tus comidas', () => new Set(state.foodLog.map((e) => e.date)).size >= 7],
+    ['meta', '🎯', 'Meta de peso', 'Llegaste a tu peso meta', weightGoalReached],
+  ];
+  function checkAchievements(quiet) {
+    const fresh = [];
+    ACH.forEach(([id, ic, name, , test]) => { if (!state.achievements[id]) { try { if (test()) { state.achievements[id] = dayKey(); fresh.push(`${ic} ${name}`); } } catch (e) {} } });
+    if (fresh.length) { save(); if (!quiet) setTimeout(() => toast(`Logro nuevo: ${fresh.join(', ')}`), 900); }
+    return fresh;
+  }
+  function achievementsHtml(ids) {
+    const got = ids || Object.keys(state.achievements);
+    return `<div class="ach-grid">${ACH.map(([id, ic, name, desc]) => `<div class="ach ${got.includes(id) ? 'on' : ''}" title="${esc(desc)}"><span>${ic}</span><b>${esc(name)}</b>${!ids && state.achievements[id] ? `<small>${shortDay(state.achievements[id])}</small>` : `<small>${got.includes(id) ? 'logrado' : esc(desc)}</small>`}</div>`).join('')}</div>`;
+  }
+
+  // ---------- Metas (peso y constancia) ----------
+  function goalsHtml() {
+    const g = state.goals, out = [];
+    if (g.weight && g.weight.target) {
+      const w = latestWeight(), st = g.weight.start, tg = g.weight.target;
+      const pct = st === tg ? 100 : clamp(((st - w) / (st - tg)) * 100, 0, 100);
+      const left = Math.abs(tg - w);
+      out.push(`<div class="goal"><div class="goal-top"><span>Peso meta</span><b class="num">${kg(w)} → ${kg(tg)}</b></div><div class="bar"><i style="width:${pct}%"></i></div>
+        <p class="small muted">${weightGoalReached() ? '¡Meta lograda! 🎯' : `Te faltan ${kg(left)}`}${g.weight.date ? ` · para el ${fmtDay(g.weight.date, { day: 'numeric', month: 'long' })}` : ''}</p></div>`);
+    }
+    if (g.weeks) {
+      const start = parseKey(g.weeksStart || dayKey());
+      const wk = Math.min(g.weeks, Math.floor((Date.now() - mondayOf(start).getTime()) / (7 * 864e5)) + 1);
+      const ws = weekStats(), mon = dayKey(mondayOf(new Date()));
+      const metSince = Object.entries(ws.byWeek).filter(([k, n]) => k >= dayKey(mondayOf(start)) && n >= P().days).length;
+      out.push(`<div class="goal"><div class="goal-top"><span>Constancia</span><b class="num">semana ${wk} de ${g.weeks}</b></div><div class="bar"><i style="width:${(metSince / g.weeks) * 100}%"></i></div>
+        <p class="small muted">${metSince} semana${metSince === 1 ? '' : 's'} cumplida${metSince === 1 ? '' : 's'} · esta semana ${ws.byWeek[mon] || 0} de ${P().days} días</p></div>`);
+    }
+    return out.join('');
+  }
+  function openGoals() {
+    const g = state.goals;
+    openSheet(`<div class="sheet-head"><h2>Tus metas</h2></div>
+      <label class="field"><span>Peso meta (kg) · déjalo vacío si no tienes</span><input id="gl-w" inputmode="decimal" value="${g.weight && g.weight.target ? fmt(g.weight.target, 1) : ''}" placeholder="Ej: ${fmt(Math.round(latestWeight() - 3), 0)}"></label>
+      <label class="field"><span>Para cuándo (opcional)</span><input id="gl-d" type="date" value="${g.weight && g.weight.date ? g.weight.date : ''}" min="${dayKey()}"></label>
+      <p class="small muted" style="margin:14px 2px 8px">Constancia: entrenar ${P().days} días por semana durante…</p>
+      <div class="seg" id="gl-wk">${[[0, 'Sin plazo'], [4, '4 sem'], [8, '8 sem'], [12, '12 sem']].map(([v, n]) => `<button data-v="${v}" class="${(g.weeks || 0) === v ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <p class="note">Una meta de peso saludable suele ser de 0,25 a 1 kg por semana. Si tienes una condición de salud, consulta con un profesional.</p>
+      <button class="btn primary block" id="gl-ok" style="margin-top:12px">Guardar metas</button>`, (b) => {
+      let weeks = g.weeks || 0;
+      $('#gl-wk', b).addEventListener('click', (e) => { const x = e.target.closest('[data-v]'); if (!x) return; weeks = +x.dataset.v; $$('#gl-wk button', b).forEach((y) => y.classList.toggle('on', y === x)); });
+      $('#gl-ok', b).addEventListener('click', () => { saveGoals(num($('#gl-w', b).value), $('#gl-d', b).value, weeks); closeSheet(); toast('Metas guardadas'); render(); });
+    });
+  }
+  function saveGoals(target, date, weeks) {
+    const g = state.goals;
+    if (target >= 30 && target <= 300) {
+      if (!g.weight || g.weight.target !== target) g.weight = { target, start: latestWeight(), startDate: dayKey(), date: date || '' };
+      else g.weight.date = date || '';
+    } else g.weight = null;
+    if (weeks !== g.weeks) { g.weeks = weeks; g.weeksStart = dayKey(); }
+    save(); checkAchievements(true);
+  }
+
+  // =====================================================================
+  // ---------- Cuenta (la misma de Delta Finance) ----------
+  // =====================================================================
+  const CFG = window.DELTA_CONFIG || {};
+  let api = null, user = null, profile = null;
+  function errText(e) {
+    const m = String((e && e.message) || e || '');
+    if (/Invalid login credentials/i.test(m)) return 'Correo o contraseña incorrectos';
+    if (/already registered|already been registered/i.test(m)) return 'Ese correo ya tiene cuenta: inicia sesión';
+    if (/Password should be at least/i.test(m)) return 'La contraseña debe tener al menos 6 caracteres';
+    if (/Email not confirmed/i.test(m)) return 'Confirma tu correo (revisa tu bandeja y spam) y vuelve a intentar';
+    if (/valid email|invalid email|Unable to validate email/i.test(m)) return 'Revisa el correo, parece que no es válido';
+    if (/duplicate key.*username|profiles_username_key/i.test(m)) return 'Ese @usuario ya está ocupado';
+    if (/rate limit|too many/i.test(m)) return 'Demasiados intentos; espera un momento';
+    if (/Failed to fetch|NetworkError|network|Load failed/i.test(m)) return 'Sin conexión; inténtalo de nuevo';
+    if (/relation .* does not exist|schema cache/i.test(m)) return 'La comunidad aún no está activada en el servidor';
+    return m || 'Algo salió mal';
+  }
+  function makeApi() {
+    if (window.SIGMA_MOCK) return window.SIGMA_MOCK;
+    if (!(CFG.supabaseUrl && CFG.supabaseKey && window.supabase)) return null;
+    const c = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'delta-finance-auth' } });
+    const chk = ({ data, error }) => { if (error) throw new Error(errText(error)); return data; };
+    const toUser = (u) => u && { id: u.id, email: u.email, name: (u.user_metadata && u.user_metadata.name) || '' };
+    const clean = (q) => q.replace(/[^a-z0-9._ áéíóúñü]/gi, '').trim();
+    const POST = '*, profiles(username, display_name), post_likes(user_id), post_comments(count)';
+    return {
+      async session() { const { data } = await c.auth.getSession(); return toUser(data.session && data.session.user); },
+      async signUp(email, password, name) { const d = chk(await c.auth.signUp({ email, password, options: { data: { name }, emailRedirectTo: 'https://matinavea-lab.github.io/confirmado/' } })); return { user: d.session ? toUser(d.user) : null, needsConfirm: !d.session }; },
+      async signIn(email, password) { return toUser(chk(await c.auth.signInWithPassword({ email, password })).user); },
+      async signOut() { await c.auth.signOut(); },
+      async resetPassword(email) { chk(await c.auth.resetPasswordForEmail(email, { redirectTo: 'https://matinavea-lab.github.io/delta-finance/' })); },
+      async getBackup() { return chk(await c.from('app_backups').select('data, updated_at').eq('app', 'sigma-fit').maybeSingle()); },
+      async putBackup(data) { chk(await c.from('app_backups').upsert({ user_id: user.id, app: 'sigma-fit', data, updated_at: new Date().toISOString() })); },
+      async getDeltaBackup() { return chk(await c.from('backups').select('data').maybeSingle()); },
+      async getProfile(uid) { return chk(await c.from('profiles').select('*').eq('user_id', uid).maybeSingle()); },
+      async saveProfile(p) { return chk(await c.from('profiles').upsert({ ...p, user_id: user.id, updated_at: new Date().toISOString() }).select('*').single()); },
+      async usernameFree(u) { const r = chk(await c.from('profiles').select('user_id').eq('username', u).maybeSingle()); return !r || r.user_id === user.id; },
+      async search(q) { q = clean(q); if (!q) return []; return chk(await c.from('profiles').select('user_id, username, display_name').or(`username.ilike.%${q}%,display_name.ilike.%${q}%`).limit(20)); },
+      async following() { return chk(await c.from('follows').select('followee').eq('follower', user.id)).map((r) => r.followee); },
+      async counts(uid) {
+        const a = await c.from('follows').select('*', { count: 'exact', head: true }).eq('followee', uid);
+        const b = await c.from('follows').select('*', { count: 'exact', head: true }).eq('follower', uid);
+        return { followers: a.count || 0, following: b.count || 0 };
+      },
+      async follow(uid) { chk(await c.from('follows').insert({ follower: user.id, followee: uid })); },
+      async unfollow(uid) { chk(await c.from('follows').delete().eq('follower', user.id).eq('followee', uid)); },
+      async feed(ids) { return chk(await c.from('posts').select(POST).in('user_id', ids).order('created_at', { ascending: false }).limit(40)); },
+      async userPosts(uid) { return chk(await c.from('posts').select(POST).eq('user_id', uid).order('created_at', { ascending: false }).limit(30)); },
+      async publish(p) { chk(await c.from('posts').insert({ ...p, user_id: user.id })); },
+      async deletePost(id) { chk(await c.from('posts').delete().eq('id', id)); },
+      async like(pid) { chk(await c.from('post_likes').insert({ post_id: pid, user_id: user.id })); },
+      async unlike(pid) { chk(await c.from('post_likes').delete().eq('post_id', pid).eq('user_id', user.id)); },
+      async comments(pid) { return chk(await c.from('post_comments').select('*, profiles(username, display_name)').eq('post_id', pid).order('created_at')); },
+      async comment(pid, body) { chk(await c.from('post_comments').insert({ post_id: pid, user_id: user.id, body })); },
+      async deleteComment(id) { chk(await c.from('post_comments').delete().eq('id', id)); },
+      async countCopy(pid) { await c.rpc('count_copy', { pid }); },
+      async deleteAccount() { chk(await c.rpc('delete_account')); await c.auth.signOut(); },
+    };
+  }
+
+  // ---------- Cifrado del respaldo: misma llave que Delta Finance ----------
+  const b64 = (buf) => { const a = new Uint8Array(buf); let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
+  const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const vaultKey = () => `delta-finance-v1-llave-${user.id}`;
+  let vault = null, needsUnlock = false;
+  async function kekFrom(password, salt) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 310000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function loadVault() {
+    let raw = null; try { raw = localStorage.getItem(vaultKey()); } catch (e) {}
+    if (!raw) return null;
+    const v = JSON.parse(raw);
+    v.dek = await crypto.subtle.importKey('raw', unb64(v.dekRaw), 'AES-GCM', false, ['encrypt', 'decrypt']);
+    return v;
+  }
+  async function storeVault(v) { localStorage.setItem(vaultKey(), JSON.stringify({ dekRaw: v.dekRaw, wrapped: v.wrapped, wiv: v.wiv, salt: v.salt })); vault = await loadVault(); needsUnlock = false; }
+  async function unwrapFrom(password, d) {
+    let dekRaw;
+    try { dekRaw = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(d.wiv) }, await kekFrom(password, unb64(d.salt)), unb64(d.wrapped)); }
+    catch (e) { throw new Error('Esa contraseña no abre tu respaldo. ¿La cambiaste hace poco?'); }
+    await storeVault({ dekRaw: b64(dekRaw), wrapped: d.wrapped, wiv: d.wiv, salt: d.salt });
+  }
+  async function unlockVault(password) {
+    vault = await loadVault();
+    if (vault) return;
+    const mine = await api.getBackup().catch(() => null);
+    if (mine && mine.data && mine.data.enc) return unwrapFrom(password, mine.data);
+    const delta = await api.getDeltaBackup().catch(() => null);
+    if (delta && delta.data && delta.data.enc) return unwrapFrom(password, delta.data);
+    const salt = crypto.getRandomValues(new Uint8Array(16)), wiv = crypto.getRandomValues(new Uint8Array(12)), dekRaw = crypto.getRandomValues(new Uint8Array(32));
+    const wrapped = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: wiv }, await kekFrom(password, salt), dekRaw);
+    await storeVault({ dekRaw: b64(dekRaw), wrapped: b64(wrapped), wiv: b64(wiv), salt: b64(salt) });
+  }
+  async function sealBackup(obj) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, vault.dek, new TextEncoder().encode(JSON.stringify(obj)));
+    return { enc: 1, v: 1, salt: vault.salt, wiv: vault.wiv, wrapped: vault.wrapped, iv: b64(iv), ct: b64(ct) };
+  }
+  async function openBackup(d) {
+    if (!d || !d.enc) return d;
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(d.iv) }, vault.dek, unb64(d.ct));
+    return JSON.parse(new TextDecoder().decode(pt));
+  }
+
+  // ---------- Sincronización ----------
+  let syncTimer = null, syncing = false;
+  onSaved = () => { if (user && api) { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(), 2500); } };
+  function personal() { const { active, ...rest } = state; return rest; }
+  function mergeById(a, b, del) {
+    const m = new Map();
+    (a || []).concat(b || []).forEach((x) => { if (!x || !x.id || del[x.id]) return; const cur = m.get(x.id); if (!cur || (x.u || 0) > (cur.u || 0)) m.set(x.id, x); });
+    return [...m.values()];
+  }
+  function mergeState(local, remote) {
+    const newer = !local.meta.lastSync || (remote.meta.updatedAt || 0) > (local.meta.updatedAt || 0) ? remote : local;
+    const older = newer === local ? remote : local;
+    const del = { ...remote.deleted, ...local.deleted };
+    const out = migrate({ ...older, ...newer });
+    out.deleted = del;
+    ['routines', 'sessions', 'body', 'foodLog', 'customFoods', 'customEx'].forEach((k) => { out[k] = mergeById(local[k], remote[k], del); });
+    out.water = { ...older.water }; Object.entries(newer.water || {}).forEach(([k, v]) => { out.water[k] = Math.max(out.water[k] || 0, v); });
+    out.achievements = { ...newer.achievements }; Object.entries(older.achievements || {}).forEach(([k, v]) => { if (!out.achievements[k] || v < out.achievements[k]) out.achievements[k] = v; });
+    out.active = local.active;
+    out.meta = { ...local.meta, updatedAt: Math.max(local.meta.updatedAt || 0, remote.meta.updatedAt || 0), owner: local.meta.owner };
+    return out;
+  }
+  async function syncNow(loud) {
+    if (!api || !user) return;
+    if (syncing) { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(), 1500); return; }
+    syncing = true;
+    try {
+      if (state.meta.owner && state.meta.owner !== user.id) {
+        try { localStorage.setItem(`${KEY}-otra-cuenta-${Date.now()}`, JSON.stringify(state)); } catch (e) {}
+        const keep = state.profile; state = defaults(); state.profile = { ...keep };
+      }
+      state.meta.owner = user.id;
+      if (!vault) vault = await loadVault();
+      if (!vault) { needsUnlock = true; if (tab === 'settings') renderSettings(); return; }
+      const remote = await api.getBackup();
+      if (remote && remote.data) {
+        let data;
+        try { data = await openBackup(remote.data); } catch (e) { try { localStorage.removeItem(vaultKey()); } catch (er) {} vault = null; needsUnlock = true; return; }
+        state = mergeState(state, migrate(data));
+      }
+      state.meta.lastSync = Date.now();
+      save({ silent: true });
+      await api.putBackup(await sealBackup(personal()));
+      publishStats();
+      if ($('#onboard').classList.contains('hidden') && !sheet.open && !state.active) render();
+    } catch (e) { if (loud) toast(errText(e)); }
+    finally { syncing = false; }
+  }
+  // lo que otros ven en tu perfil (si lo permites)
+  function publicStats() {
+    const recs = {};
+    finished().forEach((s) => s.items.forEach((it) => { if (exById(it.ex).type === 'peso') recs[it.ex] = Math.max(recs[it.ex] || 0, itemBest(it)); }));
+    const top = Object.entries(recs).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, v]) => ({ name: exById(id).name, kg: Math.round(v) }));
+    const ws = weekStats();
+    return { sessions: finished().length, prs: totalPRs(), streak: ws.cur, bestStreak: ws.best, achievements: Object.keys(state.achievements), top };
+  }
+  let lastStats = '';
+  async function publishStats() {
+    if (!profile) return;
+    const stats = profile.show_stats ? publicStats() : {};
+    const j = JSON.stringify(stats);
+    if (j === lastStats || j === JSON.stringify(profile.stats || {})) { lastStats = j; return; }
+    try { profile = await api.saveProfile({ username: profile.username, display_name: profile.display_name, bio: profile.bio, show_stats: profile.show_stats, stats }); lastStats = j; } catch (e) {}
+  }
+  async function loadProfile() { if (!api || !user) { profile = null; return; } try { profile = await api.getProfile(user.id); } catch (e) { profile = null; } }
+
+  // ---------- Formulario de cuenta ----------
+  const EYE = '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  let afterAuth = null;
+  function openAuth(mode = 'signup', then) {
+    if (!api) { toast('Las cuentas aún no están disponibles'); return; }
+    afterAuth = then || null;
+    openSheet(`<div class="sheet-head"><h2>${mode === 'signup' ? 'Crear cuenta' : 'Iniciar sesión'}</h2></div>
+      <p class="muted small">Es la misma cuenta de Delta Finance: si ya tienes una, inicia sesión.</p>
+      <div class="seg" id="au-mode" style="margin-top:12px"><button data-m="signup" class="${mode === 'signup' ? 'on' : ''}">Crear cuenta</button><button data-m="login" class="${mode === 'login' ? 'on' : ''}">Ya tengo cuenta</button></div>
+      <form id="au-form" autocomplete="on">
+        ${mode === 'signup' ? `<label class="field"><span>Tu nombre</span><input id="au-name" value="${esc(P().name)}" autocomplete="given-name"></label>` : ''}
+        <label class="field"><span>Correo</span><input id="au-email" type="email" autocomplete="email" inputmode="email"></label>
+        <label class="field"><span>Contraseña</span><span class="pw"><input id="au-pass" type="password" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}"><button type="button" class="eye" id="au-eye" aria-label="Mostrar contraseña">${EYE}</button></span></label>
+        ${mode === 'signup' ? '<label class="check"><input type="checkbox" id="au-age"><span>Tengo 14 años o más y entiendo que mi @usuario, las rutinas que publique y mis logros (si lo permito) serán visibles para otras personas con cuenta.</span></label>' : ''}
+        <p class="small" id="au-msg" style="min-height:18px;margin:8px 2px;color:var(--danger)"></p>
+        <button class="btn primary block" id="au-go">${mode === 'signup' ? 'Crear cuenta' : 'Entrar'}</button>
+        ${mode === 'login' ? '<button type="button" class="link" id="au-forgot" style="margin-top:8px">Olvidé mi contraseña</button>' : ''}
+      </form>
+      <p class="note">Tus entrenamientos y comidas se respaldan cifrados: solo tú puedes leerlos.</p>`, (b) => {
+      $('#au-mode', b).addEventListener('click', (e) => { const x = e.target.closest('[data-m]'); if (x) openAuth(x.dataset.m, afterAuth); });
+      $('#au-eye', b).addEventListener('click', () => { const i = $('#au-pass', b); i.type = i.type === 'password' ? 'text' : 'password'; });
+      const fg = $('#au-forgot', b);
+      if (fg) fg.addEventListener('click', async () => { const em = $('#au-email', b).value.trim(), m = $('#au-msg', b); if (!em) { m.textContent = 'Escribe tu correo arriba'; return; } try { await api.resetPassword(em); m.style.color = 'var(--muted)'; m.textContent = 'Te enviamos un correo para crear una contraseña nueva.'; } catch (err) { m.textContent = errText(err); } });
+      $('#au-form', b).addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const m = $('#au-msg', b), em = $('#au-email', b).value.trim(), pw = $('#au-pass', b).value;
+        m.style.color = 'var(--danger)';
+        if (!em || !pw) { m.textContent = 'Escribe tu correo y contraseña'; return; }
+        const go = $('#au-go', b); go.disabled = true;
+        try {
+          if (mode === 'signup') {
+            const nm = $('#au-name', b).value.trim();
+            if (!nm) { m.textContent = 'Escribe tu nombre'; return; }
+            if (!$('#au-age', b).checked) { m.textContent = 'Confirma la casilla para continuar'; return; }
+            const r = await api.signUp(em, pw, nm);
+            if (!P().name) P().name = nm;
+            if (r.needsConfirm) { m.style.color = 'var(--accent)'; m.textContent = 'Te enviamos un correo para confirmar tu cuenta. Confírmalo y vuelve aquí a "Ya tengo cuenta".'; return; }
+            await afterLogin(r.user, pw);
+          } else {
+            await afterLogin(await api.signIn(em, pw), pw);
+          }
+        } catch (err) { m.textContent = errText(err); }
+        finally { go.disabled = false; }
+      });
+    });
+  }
+  async function afterLogin(u, password) {
+    user = u;
+    closeSheet();
+    try { await unlockVault(password); } catch (err) { toast(errText(err)); needsUnlock = true; }
+    if (!P().name && u.name) P().name = u.name;
+    save({ silent: true });
+    await syncNow(true);
+    await loadProfile();
+    toast('Sesión iniciada');
+    const f = afterAuth; afterAuth = null;
+    if (f) f(); else render();
+  }
+
+  // =====================================================================
+  // ---------- Comunidad ----------
+  // =====================================================================
+  const comm = { following: new Set(), feed: [], loaded: false, loading: false, results: null };
+  const ago = (iso) => { const s = Math.round((Date.now() - Date.parse(iso)) / 1000); if (s < 60) return 'recién'; if (s < 3600) return `hace ${Math.round(s / 60)} min`; if (s < 86400) return `hace ${Math.round(s / 3600)} h`; if (s < 7 * 86400) return `hace ${Math.round(s / 86400)} d`; return new Date(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'short' }); };
+  function avatar(name, cls = 'av') { const n = String(name || '?'); let h = 0; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) % 360; return `<span class="${cls}" style="background:hsl(${h} 45% 30%)">${esc(n.replace('@', '').charAt(0).toUpperCase())}</span>`; }
+  const isValidUser = (u) => /^[a-z0-9._]{3,20}$/.test(u);
+  async function loadFeed(force) {
+    if (!api || !user || !profile || comm.loading || (comm.loaded && !force)) return;
+    comm.loading = true;
+    try {
+      comm.following = new Set(await api.following());
+      comm.feed = await api.feed([user.id, ...comm.following]);
+      comm.loaded = true;
+    } catch (e) { toast(errText(e)); }
+    finally { comm.loading = false; if (tab === 'community') renderCommunity(); }
+  }
+  function postHtml(p) {
+    const pr = p.profiles || {}, likes = (p.post_likes || []).length, liked = (p.post_likes || []).some((l) => l.user_id === user.id);
+    const nc = (p.post_comments && p.post_comments[0] && p.post_comments[0].count) || 0, items = (p.routine && p.routine.items) || [];
+    return `<article class="card post" data-post="${p.id}">
+      <header class="post-h" data-prof="${p.user_id}">${avatar(pr.display_name || pr.username)}<div><b>${esc(pr.display_name || pr.username)}</b><span>@${esc(pr.username)} · ${ago(p.created_at)}</span></div></header>
+      <h3 class="post-t">${esc(p.title)}</h3>${p.body ? `<p class="post-b">${esc(p.body)}</p>` : ''}
+      <div class="post-ex">${items.slice(0, 6).map((it) => `<div class="pe">${thumbHtml(it.ex, 'pe-img')}<span>${esc(it.name || exById(it.ex).name)}</span><small>${it.sets}×${esc(it.reps)}</small></div>`).join('')}${items.length > 6 ? `<p class="small muted">y ${items.length - 6} ejercicios más</p>` : ''}</div>
+      <footer class="post-a"><button class="pa ${liked ? 'on' : ''}" data-like="${p.id}" aria-label="Me gusta">${liked ? '♥' : '♡'} ${likes || ''}</button><button class="pa" data-comm="${p.id}" aria-label="Comentarios">💬 ${nc || ''}</button><span class="grow"></span>
+        ${p.user_id === user.id ? `<button class="pa" data-delpost="${p.id}">Borrar</button>` : `<button class="pa copy" data-copy="${p.id}">Copiar rutina${p.copies ? ` · ${p.copies}` : ''}</button>`}</footer></article>`;
+  }
+  function bindPosts(root, list, refresh) {
+    $$('[data-like]', root).forEach((b) => b.addEventListener('click', async () => {
+      const p = list.find((x) => x.id === b.dataset.like); const liked = p.post_likes.some((l) => l.user_id === user.id);
+      try { if (liked) { await api.unlike(p.id); p.post_likes = p.post_likes.filter((l) => l.user_id !== user.id); } else { await api.like(p.id); p.post_likes.push({ user_id: user.id }); } refresh(); } catch (e) { toast(errText(e)); }
+    }));
+    $$('[data-comm]', root).forEach((b) => b.addEventListener('click', () => openComments(list.find((x) => x.id === b.dataset.comm), refresh)));
+    $$('[data-copy]', root).forEach((b) => b.addEventListener('click', () => copyRoutine(list.find((x) => x.id === b.dataset.copy), refresh)));
+    $$('[data-delpost]', root).forEach((b) => b.addEventListener('click', async () => { if (!confirm('¿Borrar esta publicación?')) return; try { await api.deletePost(b.dataset.delpost); const i = list.findIndex((x) => x.id === b.dataset.delpost); if (i > -1) list.splice(i, 1); comm.feed = comm.feed.filter((x) => x.id !== b.dataset.delpost); refresh(); toast('Publicación borrada'); } catch (e) { toast(errText(e)); } }));
+    $$('[data-prof]', root).forEach((b) => b.addEventListener('click', () => openProfile(b.dataset.prof)));
+  }
+  function copyRoutine(p, refresh) {
+    const r = p.routine || {};
+    const items = (r.items || []).map((it) => {
+      let ex = it.ex;
+      if (!allEx().some((e) => e.id === ex)) { // ejercicio propio de otra persona: se crea igual aquí
+        const c = touch({ id: `c-${uid()}`, name: it.name || 'Ejercicio', muscle: it.muscle || 'core', equip: 'propio', type: it.type || 'peso' });
+        state.customEx.push(c); ex = c.id;
+      }
+      return { ex, sets: it.sets || 3, reps: it.reps || '10', rest: it.rest || 90 };
+    });
+    if (!items.length) return;
+    state.routines.push(touch({ id: uid(), name: p.title.slice(0, 40), items, from: `@${(p.profiles || {}).username || ''}` }));
+    save();
+    api.countCopy(p.id).catch(() => {}); p.copies = (p.copies || 0) + 1;
+    toast(`"${p.title}" quedó en tus rutinas`); if (refresh) refresh();
+  }
+  function openComments(p, refresh) {
+    const draw = async (b) => {
+      const box = $('#cm-list', b); box.innerHTML = '<p class="empty">Cargando…</p>';
+      try {
+        const cs = await api.comments(p.id);
+        box.innerHTML = cs.length ? cs.map((c) => `<div class="cm">${avatar((c.profiles || {}).display_name || (c.profiles || {}).username, 'av sm')}<div class="grow"><b>${esc((c.profiles || {}).display_name || '')}</b> <span class="muted small">@${esc((c.profiles || {}).username || '')} · ${ago(c.created_at)}</span><p>${esc(c.body)}</p></div>${c.user_id === user.id || p.user_id === user.id ? `<button class="ic-btn" data-cdel="${c.id}" aria-label="Borrar comentario">${ICON.x}</button>` : ''}</div>`).join('') : '<p class="empty">Sé el primero en comentar.</p>';
+        p.post_comments = [{ count: cs.length }];
+        $$('[data-cdel]', b).forEach((x) => x.addEventListener('click', async () => { try { await api.deleteComment(x.dataset.cdel); draw(b); } catch (e) { toast(errText(e)); } }));
+      } catch (e) { box.innerHTML = `<p class="empty">${esc(errText(e))}</p>`; }
+    };
+    sheetClose = () => { if (refresh) refresh(); };
+    openSheet(`<div class="sheet-head"><h2>${esc(p.title)}</h2></div><div id="cm-list"></div>
+      <form id="cm-form" class="cm-form"><input id="cm-in" maxlength="300" placeholder="Escribe un comentario" autocomplete="off"><button class="btn primary sm">Enviar</button></form>`, (b) => {
+      draw(b);
+      $('#cm-form', b).addEventListener('submit', async (e) => { e.preventDefault(); const v = $('#cm-in', b).value.trim(); if (!v) return; try { await api.comment(p.id, v); $('#cm-in', b).value = ''; draw(b); } catch (err) { toast(errText(err)); } });
+    });
+  }
+  async function openProfile(uid) {
+    openSheet('<p class="empty">Cargando perfil…</p>');
+    try {
+      const [pr, cnt, posts] = await Promise.all([api.getProfile(uid), api.counts(uid), api.userPosts(uid)]);
+      if (!pr) { openSheet('<p class="empty">Este perfil ya no existe.</p>'); return; }
+      const me = uid === user.id, st = pr.stats || {}, follows = comm.following.has(uid);
+      const draw = () => openSheet(`<div class="prof-h">${avatar(pr.display_name || pr.username, 'av lg')}<div><h2>${esc(pr.display_name || pr.username)}</h2><span class="muted">@${esc(pr.username)}</span></div></div>
+        ${pr.bio ? `<p class="post-b">${esc(pr.bio)}</p>` : ''}
+        <div class="stat-grid"><div class="stat"><b class="num">${cnt.followers}</b><span>seguidores</span></div><div class="stat"><b class="num">${cnt.following}</b><span>siguiendo</span></div><div class="stat"><b class="num">${posts.length}</b><span>rutinas</span></div></div>
+        ${me ? '<button class="btn block" id="pf-edit" style="margin-top:12px">Editar perfil</button>' : `<button class="btn ${comm.following.has(uid) ? '' : 'primary'} block" id="pf-follow" style="margin-top:12px">${comm.following.has(uid) ? 'Siguiendo' : 'Seguir'}</button>`}
+        ${pr.show_stats && st.sessions !== undefined ? `<h3 class="sub-h">Logros</h3><div class="stat-grid"><div class="stat"><b class="num">${st.sessions}</b><span>sesiones</span></div><div class="stat"><b class="num">${st.prs}</b><span>récords</span></div><div class="stat"><b class="num">${st.streak}</b><span>semanas seguidas</span></div></div>
+          ${(st.top || []).length ? `<div class="card flat">${st.top.map((t) => `<div class="list-row"><div class="grow"><b>${esc(t.name)}</b></div><div class="end num">${t.kg} kg</div></div>`).join('')}</div>` : ''}${achievementsHtml(st.achievements || [])}` : `<p class="note">${me ? 'Tus logros están ocultos. Puedes mostrarlos en "Editar perfil".' : 'Esta persona mantiene sus logros privados.'}</p>`}
+        <h3 class="sub-h">Rutinas publicadas</h3><div id="pf-posts">${posts.length ? posts.map(postHtml).join('') : '<p class="empty">Aún no publica rutinas.</p>'}</div>`, (b) => {
+        const fb = $('#pf-follow', b);
+        if (fb) fb.addEventListener('click', async () => {
+          fb.disabled = true;
+          try { if (comm.following.has(uid)) { await api.unfollow(uid); comm.following.delete(uid); cnt.followers--; } else { await api.follow(uid); comm.following.add(uid); cnt.followers++; } comm.loaded = false; draw(); } catch (e) { toast(errText(e)); fb.disabled = false; }
+        });
+        const eb = $('#pf-edit', b); if (eb) eb.addEventListener('click', () => editProfile());
+        bindPosts($('#pf-posts', b), posts, draw);
+      });
+      void follows; draw();
+    } catch (e) { openSheet(`<p class="empty">${esc(errText(e))}</p>`); }
+  }
+  function profileForm(pre, submitLabel, onDone) {
+    return [`<label class="field"><span>Nombre de usuario</span><span class="at"><i>@</i><input id="pr-user" value="${esc(pre.username || '')}" maxlength="20" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="tu.usuario"></span></label>
+      <p class="small muted" id="pr-hint" style="margin:-4px 2px 6px">3 a 20 caracteres: letras, números, punto o guion bajo.</p>
+      <label class="field"><span>Nombre visible</span><input id="pr-name" value="${esc(pre.display_name || P().name || '')}" maxlength="40"></label>
+      <label class="field"><span>Sobre ti (opcional)</span><input id="pr-bio" value="${esc(pre.bio || '')}" maxlength="160" placeholder="Ej: Geólogo, entreno 4 días, busco ganar fuerza"></label>
+      <label class="check"><input type="checkbox" id="pr-stats" ${pre.show_stats === false ? '' : 'checked'}><span>Mostrar mis logros y récords en mi perfil</span></label>
+      <p class="small" id="pr-msg" style="min-height:18px;margin:8px 2px;color:var(--danger)"></p>
+      <button class="btn primary block" id="pr-ok">${submitLabel}</button>`, (b) => {
+      const u = $('#pr-user', b), hint = $('#pr-hint', b);
+      let t = null;
+      u.addEventListener('input', () => {
+        u.value = u.value.toLowerCase().replace(/[^a-z0-9._]/g, '');
+        clearTimeout(t);
+        if (!isValidUser(u.value)) { hint.textContent = '3 a 20 caracteres: letras, números, punto o guion bajo.'; hint.style.color = ''; return; }
+        t = setTimeout(async () => { try { const ok = await api.usernameFree(u.value); hint.textContent = ok ? `@${u.value} está disponible` : `@${u.value} ya está ocupado`; hint.style.color = ok ? 'var(--accent)' : 'var(--danger)'; } catch (e) {} }, 350);
+      });
+      $('#pr-ok', b).addEventListener('click', async () => {
+        const m = $('#pr-msg', b), username = u.value.trim();
+        if (!isValidUser(username)) { m.textContent = 'Elige un @usuario válido'; u.focus(); return; }
+        $('#pr-ok', b).disabled = true;
+        try {
+          if (!(await api.usernameFree(username))) { m.textContent = 'Ese @usuario ya está ocupado'; return; }
+          const show = $('#pr-stats', b).checked;
+          profile = await api.saveProfile({ username, display_name: $('#pr-name', b).value.trim(), bio: $('#pr-bio', b).value.trim(), show_stats: show, stats: show ? publicStats() : {} });
+          lastStats = JSON.stringify(profile.stats || {});
+          onDone();
+        } catch (e) { m.textContent = errText(e); }
+        finally { const x = $('#pr-ok', b); if (x) x.disabled = false; }
+      });
+    }];
+  }
+  function editProfile() {
+    const [html, mount] = profileForm(profile || {}, 'Guardar', () => { closeSheet(); toast('Perfil actualizado'); render(); });
+    openSheet(`<div class="sheet-head"><h2>Tu perfil</h2></div>${html}`, mount);
+  }
+  function openPublish() {
+    if (!state.routines.length) { toast('Primero crea una rutina en Entreno'); return; }
+    let sel = state.routines[0].id;
+    openSheet(`<div class="sheet-head"><h2>Publicar una rutina</h2></div><p class="muted small">La verán tus seguidores y quienes visiten tu perfil; podrán copiarla.</p>
+      <label class="field"><span>Rutina</span><select id="pb-r">${state.routines.map((r) => `<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select></label>
+      <label class="field"><span>Título</span><input id="pb-t" maxlength="60" value="${esc(state.routines[0].name)}"></label>
+      <label class="field"><span>Descripción (opcional)</span><textarea id="pb-b" maxlength="500" rows="3" placeholder="Ej: la hago lunes y jueves; subo peso cada 2 semanas"></textarea></label>
+      <button class="btn primary block" id="pb-ok">Publicar</button>`, (b) => {
+      $('#pb-r', b).addEventListener('change', (e) => { sel = e.target.value; $('#pb-t', b).value = state.routines.find((r) => r.id === sel).name; });
+      $('#pb-ok', b).addEventListener('click', async () => {
+        const r = state.routines.find((x) => x.id === sel), title = $('#pb-t', b).value.trim();
+        if (!title) { $('#pb-t', b).focus(); return; }
+        $('#pb-ok', b).disabled = true;
+        try {
+          await api.publish({ title, body: $('#pb-b', b).value.trim(), routine: { name: r.name, items: r.items.map((it) => { const ex = exById(it.ex); return { ex: it.ex, name: ex.name, muscle: ex.muscle, type: ex.type, sets: it.sets, reps: it.reps, rest: it.rest }; }) } });
+          closeSheet(); toast('Rutina publicada'); comm.loaded = false; loadFeed(true);
+        } catch (e) { toast(errText(e)); $('#pb-ok', b).disabled = false; }
+      });
+    });
+  }
+  function renderCommunity() {
+    const box = $('#tab-community');
+    if (!api) { box.innerHTML = '<div class="card intro"><h3>Comunidad</h3><p class="muted small">La comunidad estará disponible pronto.</p></div>'; return; }
+    if (!user) {
+      box.innerHTML = `<div class="card intro hero-texture"><h2>Entrena acompañado</h2><p class="muted">Crea tu cuenta para respaldar tus entrenamientos, seguir a otras personas, ver sus rutinas, copiarlas y mostrar tus logros.</p>
+        <div class="row-btns"><button class="btn primary" data-au="signup">Crear cuenta</button><button class="btn" data-au="login">Iniciar sesión</button></div><p class="note">Es la misma cuenta de Delta Finance.</p></div>`;
+      $$('[data-au]', box).forEach((b) => b.addEventListener('click', () => openAuth(b.dataset.au)));
+      return;
+    }
+    if (!profile) {
+      const [html, mount] = profileForm({}, 'Crear mi perfil', () => { toast('¡Perfil creado!'); comm.loaded = false; renderCommunity(); });
+      box.innerHTML = `<div class="card"><h2>Elige tu @usuario</h2><p class="muted small" style="margin-bottom:6px">Así te encuentran otras personas para seguirte.</p>${html}</div>`;
+      mount(box);
+      return;
+    }
+    box.innerHTML = `<div class="card me-row tap" id="cm-me">${avatar(profile.display_name || profile.username, 'av')}<div class="grow"><b>${esc(profile.display_name || profile.username)}</b><span>@${esc(profile.username)} · ${comm.following.size} siguiendo</span></div><span class="muted">›</span></div>
+      <input class="search" id="cm-q" type="search" placeholder="Buscar personas por @usuario o nombre" autocomplete="off">
+      <div id="cm-res"></div>
+      <button class="btn primary block" id="cm-pub" style="margin:6px 0 4px">Publicar una de mis rutinas</button>
+      <div class="sec"><h3>Rutinas de quienes sigues</h3><button class="link" id="cm-ref">Actualizar</button></div>
+      <div id="cm-feed">${!comm.loaded ? '<p class="empty">Cargando…</p>' : comm.feed.length ? comm.feed.map(postHtml).join('') : `<div class="card"><p class="empty">${comm.following.size ? 'Las personas que sigues aún no publican rutinas.' : 'Busca a tus amigos por su @usuario y síguelos para ver sus rutinas aquí.'}</p></div>`}</div>`;
+    $('#cm-me').addEventListener('click', () => openProfile(user.id));
+    $('#cm-pub').addEventListener('click', openPublish);
+    $('#cm-ref').addEventListener('click', () => { comm.loaded = false; loadFeed(true); });
+    let qt = null;
+    $('#cm-q').addEventListener('input', (e) => {
+      clearTimeout(qt); const q = e.target.value.trim();
+      if (q.length < 2) { $('#cm-res').innerHTML = ''; return; }
+      qt = setTimeout(async () => {
+        try {
+          const rs = (await api.search(q.replace(/^@/, ''))).filter((r) => r.user_id !== user.id);
+          $('#cm-res').innerHTML = `<div class="card list">${rs.length ? rs.map((r) => `<div class="list-row tap" data-prof="${r.user_id}">${avatar(r.display_name || r.username, 'av sm')}<div class="grow"><b>${esc(r.display_name || r.username)}</b><span>@${esc(r.username)}</span></div><span class="small ${comm.following.has(r.user_id) ? 'muted' : 'up'}">${comm.following.has(r.user_id) ? 'Siguiendo' : 'Ver'}</span></div>`).join('') : '<p class="empty">No encontré a nadie con ese nombre.</p>'}</div>`;
+          $$('[data-prof]', $('#cm-res')).forEach((x) => x.addEventListener('click', () => openProfile(x.dataset.prof)));
+        } catch (err) { $('#cm-res').innerHTML = `<p class="empty">${esc(errText(err))}</p>`; }
+      }, 300);
+    });
+    bindPosts($('#cm-feed'), comm.feed, renderCommunity);
+    if (!comm.loaded) loadFeed();
+  }
+
+  // ---------- Cuenta en Ajustes ----------
+  function accountHtml() {
+    if (!api) return '';
+    if (!user) return `<div class="sec"><h3>Cuenta</h3></div><div class="card"><p class="small muted">Respalda tus datos cifrados, úsalos en otro teléfono y únete a la comunidad. Es la misma cuenta de Delta Finance.</p><div class="row-btns"><button class="btn primary" data-au="signup">Crear cuenta</button><button class="btn" data-au="login">Iniciar sesión</button></div></div>`;
+    return `<div class="sec"><h3>Cuenta</h3></div><div class="card">
+      <div class="set-row"><label>Correo</label><span class="muted small">${esc(user.email)}</span></div>
+      ${profile ? `<div class="set-row"><label>Usuario</label><button class="link" id="ac-prof">@${esc(profile.username)}</button></div>` : ''}
+      ${needsUnlock ? `<div class="unlock"><p class="small">Confirma tu contraseña para proteger y respaldar tus datos.</p><div class="pw" style="margin-top:6px"><input id="ac-pass" type="password" autocomplete="current-password" placeholder="Tu contraseña"></div><button class="btn primary block" id="ac-unlock" style="margin-top:8px">Confirmar</button></div>`
+        : `<div class="set-row"><label>Respaldo cifrado</label><span class="muted small">${state.meta.lastSync ? ago(new Date(state.meta.lastSync).toISOString()) : 'pendiente'}</span></div>`}
+      <div class="row-btns"><button class="btn" id="ac-sync">Sincronizar</button><button class="btn danger" id="ac-out">Cerrar sesión</button></div>
+      <button class="link" id="ac-del" style="margin-top:10px;color:var(--danger)">Borrar mi cuenta</button></div>`;
+  }
+  function bindAccount(root) {
+    $$('[data-au]', root).forEach((b) => b.addEventListener('click', () => openAuth(b.dataset.au)));
+    const pb = $('#ac-prof', root); if (pb) pb.addEventListener('click', () => editProfile());
+    const ub = $('#ac-unlock', root);
+    if (ub) ub.addEventListener('click', async () => { const pw = $('#ac-pass', root).value; if (!pw) return; ub.disabled = true; try { await api.signIn(user.email, pw); await unlockVault(pw); await syncNow(true); toast('Respaldo protegido'); renderSettings(); } catch (e) { toast(errText(e)); ub.disabled = false; } });
+    const sb = $('#ac-sync', root); if (sb) sb.addEventListener('click', async () => { await syncNow(true); toast('Todo al día'); renderSettings(); });
+    const ob = $('#ac-out', root);
+    if (ob) ob.addEventListener('click', async () => {
+      if (!confirm('¿Cerrar sesión? Tus datos quedan en este teléfono y respaldados en tu cuenta.')) return;
+      await syncNow(); try { localStorage.removeItem(vaultKey()); } catch (e) {}
+      vault = null; try { await api.signOut(); } catch (e) {}
+      user = null; profile = null; comm.loaded = false; render(); toast('Sesión cerrada');
+    });
+    const db = $('#ac-del', root);
+    if (db) db.addEventListener('click', async () => {
+      if (!confirm('¿Borrar tu cuenta? Se borra para Sigma Fit y Delta Finance: tu perfil, publicaciones, comentarios y respaldos en la nube. Los datos de este teléfono se mantienen.')) return;
+      if (!confirm('No se puede deshacer. ¿Borrar definitivamente?')) return;
+      try { await api.deleteAccount(); try { localStorage.removeItem(vaultKey()); } catch (e) {} user = null; profile = null; vault = null; state.meta.owner = null; save({ silent: true }); render(); toast('Tu cuenta fue borrada'); } catch (e) { toast(errText(e)); }
+    });
+  }
+
+  // =====================================================================
   // ---------- Bienvenida ----------
   // =====================================================================
-  let obStep = 0, obTpl = true;
-  function openOnboarding() { obStep = 0; $('#onboard').classList.remove('hidden'); document.body.classList.add('locked'); renderOnboarding(); }
+  let obCur = null, obTpl = true, obSkipAcc = false, obSkipUser = false, obWeeks = 8;
+  function obList() {
+    const l = [];
+    if (api && !user && !obSkipAcc) l.push('cuenta');
+    if (api && user && !profile && !obSkipUser) l.push('usuario');
+    return l.concat(['nombre', 'sobre', 'objetivo', 'entreno', 'metas', 'comida']);
+  }
+  function openOnboarding() { obCur = obList()[0]; $('#onboard').classList.remove('hidden'); document.body.classList.add('locked'); renderOnboarding(); }
+  function obGo(d) { const l = obList(); let i = l.indexOf(obCur); if (i < 0) i = 0; obCur = l[clamp(i + d, 0, l.length - 1)]; renderOnboarding(); $('#onboard').scrollTop = 0; }
+  function finishOnboarding() {
+    const p = P();
+    p.onboarded = true;
+    if (!state.body.length) state.body.push(touch({ id: uid(), date: dayKey(), weight: p.weight }));
+    if (obTpl && !state.routines.length) buildFromTemplate(suggestTemplate());
+    save();
+    $('#onboard').classList.add('hidden'); document.body.classList.remove('locked');
+    go('home'); toast(p.name ? `¡Listo, ${p.name}! Tu plan está armado` : '¡Listo! Tu plan está armado');
+  }
   function renderOnboarding() {
-    const p = P(), steps = 5;
-    const bar = `<div class="ob-steps">${Array.from({ length: steps }, (_, i) => `<i class="${i <= obStep ? 'on' : ''}"></i>`).join('')}</div>`;
-    const back = obStep ? '<button class="btn" id="ob-back">Atrás</button>' : '';
-    let body = '';
-    if (obStep === 0) body = `<img class="ob-logo" src="icons/logo.svg" alt=""><h2>Bienvenido a Sigma Fit</h2>
-      <p class="muted">Tus rutinas del gym, tus pesos y repeticiones, y lo que comes, en un solo lugar. Te haré unas preguntas para armar tu plan.</p>
+    const p = P(), list = obList();
+    if (!list.includes(obCur)) obCur = list[0];
+    const idx = list.indexOf(obCur), last = idx === list.length - 1;
+    const bar = `<div class="ob-steps">${list.map((_, i) => `<i class="${i <= idx ? 'on' : ''}"></i>`).join('')}</div>`;
+    const back = idx > 0 && obCur !== 'usuario' ? '<button class="btn" id="ob-back">Atrás</button>' : '';
+    let body = '', next = last ? 'Empezar' : 'Continuar';
+    if (obCur === 'cuenta') {
+      body = `<div class="hero-texture ob-hero"><img class="ob-logo" src="icons/logo.svg" alt=""></div><h2>Bienvenido a Sigma Fit</h2>
+        <p class="muted">Tus rutinas del gym, tus pesos y repeticiones, tu evolución y lo que comes. Con una cuenta respaldas todo cifrado y te unes a la comunidad: sigue a otras personas, copia sus rutinas y muestra tus logros.</p>
+        <div class="opt-list" style="margin-top:20px"><button class="opt" id="ob-signup"><b>Crear cuenta</b><span>Con tu correo; es la misma de Delta Finance</span></button>
+        <button class="opt" id="ob-login"><b>Ya tengo cuenta</b><span>Inicia sesión y recupera tus datos</span></button></div>
+        <button class="link" id="ob-skip" style="margin-top:14px">Seguir sin cuenta por ahora</button>`;
+      next = null;
+    }
+    if (obCur === 'usuario') {
+      const [html] = profileForm({}, 'Continuar', () => {});
+      body = `<h2>Elige tu @usuario</h2><p class="muted">Así te encuentran otras personas para seguirte en la comunidad.</p>${html}<button class="link" id="ob-skipu" style="margin-top:12px">Ahora no</button>`;
+      next = null;
+    }
+    if (obCur === 'nombre') body = `${user ? '' : '<div class="hero-texture ob-hero"><img class="ob-logo" src="icons/logo.svg" alt=""></div>'}<h2>${user ? 'Armemos tu plan' : 'Bienvenido a Sigma Fit'}</h2>
+      <p class="muted">Te haré unas preguntas para armar tus rutinas y tus metas.</p>
       <label class="field" style="margin-top:20px"><span>¿Cómo te llamas?</span><input id="ob-name" value="${esc(p.name)}" placeholder="Tu nombre" autocomplete="given-name"></label>`;
-    if (obStep === 1) body = `<h2>Sobre ti</h2><p class="muted">Sirve para estimar cuánta energía necesitas.</p>
+    if (obCur === 'sobre') body = `<h2>Sobre ti</h2><p class="muted">Sirve para estimar cuánta energía necesitas. Se guarda solo para ti.</p>
       <div class="seg" id="ob-sex" style="margin-top:16px"><button data-v="m" class="${p.sex === 'm' ? 'on' : ''}">Hombre</button><button data-v="f" class="${p.sex === 'f' ? 'on' : ''}">Mujer</button></div>
       <div class="three" style="margin-top:4px"><label class="field"><span>Edad</span><input id="ob-age" inputmode="numeric" value="${p.age}"></label><label class="field"><span>Estatura (cm)</span><input id="ob-h" inputmode="numeric" value="${p.height}"></label><label class="field"><span>Peso (kg)</span><input id="ob-w" inputmode="decimal" value="${fmt(p.weight, 1)}"></label></div>
       <p class="small muted" style="margin:6px 2px 8px">Tu actividad diaria</p><div class="opt-list" id="ob-act">${ACTIVITY.map(([v, n, d]) => `<button class="opt ${p.activity === v ? 'on' : ''}" data-v="${v}"><b>${n}</b><span>${d}</span></button>`).join('')}</div>`;
-    if (obStep === 2) body = `<h2>¿Cuál es tu objetivo?</h2><p class="muted">Ajusta tus rutinas y tus sugerencias de comida. Puedes cambiarlo cuando quieras.</p>
+    if (obCur === 'objetivo') body = `<h2>¿Cuál es tu objetivo?</h2><p class="muted">Ajusta tus rutinas y tus sugerencias de comida. Puedes cambiarlo cuando quieras.</p>
       <div class="opt-list" id="ob-goal" style="margin-top:16px">${D.GOALS.map(([v, n, d]) => `<button class="opt ${p.goal === v ? 'on' : ''}" data-v="${v}"><b>${n}</b><span>${d}</span></button>`).join('')}</div>`;
-    if (obStep === 3) body = `<h2>Tu entrenamiento</h2>
+    if (obCur === 'entreno') body = `<h2>Tu entrenamiento</h2>
       <p class="small muted" style="margin:16px 2px 8px">¿Cuántos días por semana puedes entrenar?</p><div class="seg" id="ob-days">${[2, 3, 4, 5, 6].map((v) => `<button data-v="${v}" class="${p.days === v ? 'on' : ''}">${v}</button>`).join('')}</div>
       <p class="small muted" style="margin:16px 2px 8px">¿Dónde entrenas?</p><div class="seg" id="ob-place"><button data-v="gym" class="${p.place === 'gym' ? 'on' : ''}">Gimnasio</button><button data-v="casa" class="${p.place === 'casa' ? 'on' : ''}">Casa</button></div>
       <p class="small muted" style="margin:16px 2px 8px">¿Tu experiencia?</p><div class="seg" id="ob-level">${[['nuevo', 'Empezando'], ['intermedio', 'Intermedio'], ['avanzado', 'Avanzado']].map(([v, n]) => `<button data-v="${v}" class="${p.level === v ? 'on' : ''}">${n}</button>`).join('')}</div>`;
-    if (obStep === 4) {
+    if (obCur === 'metas') {
+      const sug = p.goal === 'grasa' ? Math.round(p.weight - 4) : p.goal === 'musculo' ? Math.round(p.weight + 3) : '';
+      body = `<h2>Tus metas</h2><p class="muted">Te mostraré tu avance en la pantalla Hoy. Todo es opcional.</p>
+        <label class="field" style="margin-top:16px"><span>Peso meta (kg) · hoy pesas ${kg(p.weight)}</span><input id="ob-gw" inputmode="decimal" value="${state.goals.weight ? fmt(state.goals.weight.target, 1) : ''}" placeholder="${sug ? `Ej: ${sug}` : 'Opcional'}"></label>
+        <label class="field"><span>Para cuándo (opcional)</span><input id="ob-gd" type="date" min="${dayKey()}" value="${state.goals.weight && state.goals.weight.date ? state.goals.weight.date : ''}"></label>
+        <p class="small muted" style="margin:16px 2px 8px">Constancia: entrenar ${p.days} días por semana durante…</p>
+        <div class="seg" id="ob-wk">${[[0, 'Sin plazo'], [4, '4 sem'], [8, '8 sem'], [12, '12 sem']].map(([v, n]) => `<button data-v="${v}" class="${obWeeks === v ? 'on' : ''}">${n}</button>`).join('')}</div>
+        <p class="note">Una meta de peso saludable suele ser de 0,25 a 1 kg por semana.</p>`;
+    }
+    if (obCur === 'comida') {
       const t = autoTargets(), tpl = D.TEMPLATES.find((x) => x.id === suggestTemplate());
       body = `<h2>Tu alimentación</h2><p class="muted">¿Cómo prefieres registrar lo que comes?</p>
       <div class="opt-list" id="ob-mode" style="margin-top:16px"><button class="opt ${p.foodMode === 'simple' ? 'on' : ''}" data-v="simple"><b>Porciones simples</b><span>Marcas proteínas, verduras, frutas… sin contar calorías</span></button><button class="opt ${p.foodMode === 'macros' ? 'on' : ''}" data-v="macros"><b>Macros y calorías</b><span>Más preciso: gramos, calorías, proteína, carbos y grasas</span></button></div>
       <div class="target-box"><b>Tu meta estimada: ${fmt(t.kcal)} kcal al día</b><div class="macro-line"><span>Proteína <b>${t.p} g</b></span><span>Carbos <b>${t.c} g</b></span><span>Grasas <b>${t.f} g</b></span></div><p class="note" style="margin-top:6px">Es una estimación; puedes ajustarla en Ajustes.</p></div>
-      <button class="opt ${obTpl ? 'on' : ''}" id="ob-tpl"><b>${obTpl ? '✓ ' : ''}Crear mi plan: ${esc(tpl.name)}</b><span>${tpl.routines.length} rutinas listas para usar, adaptadas a tu objetivo</span></button>`;
+      ${state.routines.length ? '' : `<button class="opt ${obTpl ? 'on' : ''}" id="ob-tpl"><b>${obTpl ? '✓ ' : ''}Crear mi plan: ${esc(tpl.name)}</b><span>${tpl.routines.length} rutinas listas para usar, adaptadas a tu objetivo</span></button>`}`;
     }
-    $('#ob-body').innerHTML = `${bar}${body}<div class="row-btns" style="margin-top:22px">${back}<button class="btn primary" id="ob-next">${obStep === steps - 1 ? 'Empezar' : 'Continuar'}</button></div>`;
+    $('#ob-body').innerHTML = `${bar}${body}${next ? `<div class="row-btns" style="margin-top:22px">${back}<button class="btn primary" id="ob-next">${next}</button></div>` : back ? `<div class="row-btns" style="margin-top:22px">${back}</div>` : ''}`;
     const pick = (sel, key, cast = (v) => v) => { const el = $(sel); if (el) el.addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; p[key] = cast(b.dataset.v); $$(`${sel} [data-v]`).forEach((x) => x.classList.toggle('on', x === b)); }); };
     pick('#ob-sex', 'sex'); pick('#ob-act', 'activity', Number); pick('#ob-goal', 'goal'); pick('#ob-days', 'days', Number); pick('#ob-place', 'place'); pick('#ob-level', 'level'); pick('#ob-mode', 'foodMode');
+    const wk = $('#ob-wk'); if (wk) wk.addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; obWeeks = +b.dataset.v; $$('#ob-wk button').forEach((x) => x.classList.toggle('on', x === b)); });
     const tb = $('#ob-tpl'); if (tb) tb.addEventListener('click', () => { obTpl = !obTpl; renderOnboarding(); });
-    const bk = $('#ob-back'); if (bk) bk.addEventListener('click', () => { obStep--; renderOnboarding(); });
-    $('#ob-next').addEventListener('click', () => {
-      if (obStep === 0) p.name = $('#ob-name').value.trim();
-      if (obStep === 1) {
+    const bk = $('#ob-back'); if (bk) bk.addEventListener('click', () => obGo(-1));
+    // cuenta
+    const afterOb = () => { if (P().onboarded) { $('#onboard').classList.add('hidden'); document.body.classList.remove('locked'); go('home'); return; } renderOnboarding(); };
+    const su = $('#ob-signup'); if (su) su.addEventListener('click', () => openAuth('signup', afterOb));
+    const li = $('#ob-login'); if (li) li.addEventListener('click', () => openAuth('login', afterOb));
+    const sk = $('#ob-skip'); if (sk) sk.addEventListener('click', () => { obSkipAcc = true; obCur = 'nombre'; renderOnboarding(); });
+    if (obCur === 'usuario') {
+      const [, mount] = profileForm({}, 'Continuar', () => { toast(`¡Hola, @${profile.username}!`); obCur = 'nombre'; renderOnboarding(); });
+      mount($('#ob-body'));
+      $('#ob-skipu').addEventListener('click', () => { obSkipUser = true; obCur = 'nombre'; renderOnboarding(); });
+    }
+    const nx = $('#ob-next');
+    if (nx) nx.addEventListener('click', () => {
+      if (obCur === 'nombre') p.name = $('#ob-name').value.trim();
+      if (obCur === 'sobre') {
         const age = parseInt($('#ob-age').value, 10), h = parseInt($('#ob-h').value, 10), w = num($('#ob-w').value);
         if (!(age >= 14 && age <= 100)) { toast('Revisa tu edad'); return; }
         if (!(h >= 120 && h <= 230)) { toast('Revisa tu estatura en centímetros'); return; }
         if (!(w >= 30 && w <= 300)) { toast('Revisa tu peso en kilos'); return; }
         p.age = age; p.height = h; p.weight = w;
+        if (!state.body.length) state.body.push(touch({ id: uid(), date: dayKey(), weight: w }));
       }
-      if (obStep < steps - 1) { obStep++; save(); renderOnboarding(); $('#onboard').scrollTop = 0; return; }
-      p.onboarded = true;
-      if (!state.body.length) state.body.push(touch({ id: uid(), date: dayKey(), weight: p.weight }));
-      if (obTpl && !state.routines.length) buildFromTemplate(suggestTemplate());
+      if (obCur === 'metas') saveGoals(num($('#ob-gw').value), $('#ob-gd').value, obWeeks);
       save();
-      $('#onboard').classList.add('hidden'); document.body.classList.remove('locked');
-      go('home'); toast(p.name ? `¡Listo, ${p.name}! Tu plan está armado` : '¡Listo! Tu plan está armado');
+      if (last) finishOnboarding(); else obGo(1);
     });
   }
 
   // ---------- Inicio ----------
-  if (!P().onboarded) openOnboarding();
-  render();
-  if (state.active) showSession();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#onboard').classList.contains('hidden') && !sheet.open) render(); });
+  (async () => {
+    api = makeApi();
+    if (api) {
+      try { user = await api.session(); } catch (e) { user = null; }
+      if (user) { vault = await loadVault().catch(() => null); await loadProfile(); }
+    }
+    if (!P().onboarded) openOnboarding();
+    checkAchievements(true);
+    render();
+    if (state.active) showSession();
+    if (user) syncNow();
+  })();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#onboard').classList.contains('hidden') && !sheet.open) { if (user) syncNow(); render(); } });
   window.SIGMA = { get state() { return state; } }; // para pruebas
 })();
