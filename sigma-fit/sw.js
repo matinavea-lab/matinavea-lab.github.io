@@ -1,5 +1,5 @@
 // Sigma Fit: red primero, caché si no hay conexión.
-const CACHE = 'sigma-fit-v15';
+const CACHE = 'sigma-fit-v16';
 const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'news.js', 'data.js', 'images.js', 'config.js', 'vendor/supabase.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/logo.svg', 'fonts/plex-400.woff2', 'fonts/plex-500.woff2', 'fonts/plex-600.woff2', 'fonts/plex-700.woff2'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('sigma-fit') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
