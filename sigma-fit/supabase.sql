@@ -123,3 +123,25 @@ returns void language sql security definer set search_path = public as $$
 $$;
 revoke all on function public.count_copy(uuid) from public, anon;
 grant execute on function public.count_copy(uuid) to authenticated;
+
+-- ---------- Avisos push de la comunidad ----------
+-- Usa la tabla push_subscriptions de Delta Finance, marcando cada teléfono con su app.
+alter table public.push_subscriptions add column if not exists app text not null default 'delta';
+
+-- Teléfonos (de Sigma Fit) a los que avisar, solo si quien llama de verdad hizo la acción:
+-- follow: te siguió · like: le dio me gusta a tu rutina · comment: comentó tu rutina · copy: copió tu rutina
+create or replace function public.social_targets(target uuid, kind text, ref uuid)
+returns table (sub_id uuid, endpoint text, p256dh text, auth_key text)
+language sql stable security definer set search_path = public as $$
+  select s.id, s.endpoint, s.p256dh, s.auth
+  from public.push_subscriptions s
+  where s.user_id = target and s.app = 'sigma' and target <> auth.uid()
+    and case kind
+      when 'follow' then exists (select 1 from public.follows f where f.follower = auth.uid() and f.followee = target)
+      when 'like' then exists (select 1 from public.post_likes l join public.posts p on p.id = l.post_id where l.user_id = auth.uid() and p.id = ref and p.user_id = target)
+      when 'comment' then exists (select 1 from public.post_comments c join public.posts p on p.id = c.post_id where c.user_id = auth.uid() and p.id = ref and p.user_id = target)
+      when 'copy' then exists (select 1 from public.posts p where p.id = ref and p.user_id = target)
+      else false end;
+$$;
+revoke all on function public.social_targets(uuid, text, uuid) from public, anon;
+grant execute on function public.social_targets(uuid, text, uuid) to authenticated;

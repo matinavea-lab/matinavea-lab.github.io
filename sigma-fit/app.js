@@ -1197,6 +1197,9 @@
       async deleteComment(id) { chk(await c.from('post_comments').delete().eq('id', id)); },
       async countCopy(pid) { await c.rpc('count_copy', { pid }); },
       async deleteAccount() { chk(await c.rpc('delete_account')); await c.auth.signOut(); },
+      async notify(body) { await c.functions.invoke(CFG.notifyFunction || 'notify', { body }); },
+      async savePush(sub) { chk(await c.from('push_subscriptions').upsert({ user_id: user.id, app: 'sigma', ...sub }, { onConflict: 'endpoint' })); },
+      async deletePush(endpoint) { await c.from('push_subscriptions').delete().eq('endpoint', endpoint); },
     };
   }
 
@@ -1389,6 +1392,29 @@
     if (f) f(); else render();
   }
 
+  // ---------- Avisos push de la comunidad ----------
+  function social(target, kind, ref, text) { if (api && api.notify && user && target && target !== user.id) api.notify({ type: 'social', target, kind, ref: ref || null, text: text || '' }).catch(() => {}); }
+  const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const pushOn = () => !!(user && localStorage.getItem('sigma-push') === user.id && 'Notification' in window && Notification.permission === 'granted');
+  const urlB64 = (b) => { const pd = '='.repeat((4 - (b.length % 4)) % 4); const r = atob((b + pd).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, (ch) => ch.charCodeAt(0)); };
+  async function enablePush(quiet) {
+    if (!api || !api.savePush || !user || !CFG.vapidPublicKey || !pushSupported()) { if (!quiet) toast('En iPhone, agrega Sigma Fit a tu pantalla de inicio para recibir avisos'); return false; }
+    if (Notification.permission !== 'granted') { if (quiet) return false; if ((await Notification.requestPermission()) !== 'granted') { toast('Avisos no permitidos'); return false; } }
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(CFG.vapidPublicKey) });
+      const j = sub.toJSON();
+      await api.savePush({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
+      localStorage.setItem('sigma-push', user.id);
+      return true;
+    } catch (e) { if (!quiet) toast('No se pudieron activar los avisos'); return false; }
+  }
+  async function disablePush() {
+    try { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) { if (api && api.deletePush) await api.deletePush(sub.endpoint); await sub.unsubscribe(); } } catch (e) {}
+    localStorage.removeItem('sigma-push');
+  }
+
   // =====================================================================
   // ---------- Comunidad ----------
   // =====================================================================
@@ -1419,7 +1445,7 @@
   function bindPosts(root, list, refresh) {
     $$('[data-like]', root).forEach((b) => b.addEventListener('click', async () => {
       const p = list.find((x) => x.id === b.dataset.like); const liked = p.post_likes.some((l) => l.user_id === user.id);
-      try { if (liked) { await api.unlike(p.id); p.post_likes = p.post_likes.filter((l) => l.user_id !== user.id); } else { await api.like(p.id); p.post_likes.push({ user_id: user.id }); } refresh(); } catch (e) { toast(errText(e)); }
+      try { if (liked) { await api.unlike(p.id); p.post_likes = p.post_likes.filter((l) => l.user_id !== user.id); } else { await api.like(p.id); p.post_likes.push({ user_id: user.id }); social(p.user_id, 'like', p.id); } refresh(); } catch (e) { toast(errText(e)); }
     }));
     $$('[data-comm]', root).forEach((b) => b.addEventListener('click', () => openComments(list.find((x) => x.id === b.dataset.comm), refresh)));
     $$('[data-copy]', root).forEach((b) => b.addEventListener('click', () => copyRoutine(list.find((x) => x.id === b.dataset.copy), refresh)));
@@ -1439,7 +1465,7 @@
     if (!items.length) return;
     state.routines.push(touch({ id: uid(), name: p.title.slice(0, 40), items, from: `@${(p.profiles || {}).username || ''}` }));
     save();
-    api.countCopy(p.id).catch(() => {}); p.copies = (p.copies || 0) + 1;
+    api.countCopy(p.id).catch(() => {}); p.copies = (p.copies || 0) + 1; social(p.user_id, 'copy', p.id);
     toast(`"${p.title}" quedó en tus rutinas`); if (refresh) refresh();
   }
   function openComments(p, refresh) {
@@ -1456,7 +1482,7 @@
     openSheet(`<div class="sheet-head"><h2>${esc(p.title)}</h2></div><div id="cm-list"></div>
       <form id="cm-form" class="cm-form"><input id="cm-in" maxlength="300" placeholder="Escribe un comentario" autocomplete="off"><button class="btn primary sm">Enviar</button></form>`, (b) => {
       draw(b);
-      $('#cm-form', b).addEventListener('submit', async (e) => { e.preventDefault(); const v = $('#cm-in', b).value.trim(); if (!v) return; try { await api.comment(p.id, v); $('#cm-in', b).value = ''; draw(b); } catch (err) { toast(errText(err)); } });
+      $('#cm-form', b).addEventListener('submit', async (e) => { e.preventDefault(); const v = $('#cm-in', b).value.trim(); if (!v) return; try { await api.comment(p.id, v); social(p.user_id, 'comment', p.id, v); $('#cm-in', b).value = ''; draw(b); } catch (err) { toast(errText(err)); } });
     });
   }
   async function openProfile(uid) {
@@ -1475,7 +1501,7 @@
         const fb = $('#pf-follow', b);
         if (fb) fb.addEventListener('click', async () => {
           fb.disabled = true;
-          try { if (comm.following.has(uid)) { await api.unfollow(uid); comm.following.delete(uid); cnt.followers--; } else { await api.follow(uid); comm.following.add(uid); cnt.followers++; } comm.loaded = false; draw(); } catch (e) { toast(errText(e)); fb.disabled = false; }
+          try { if (comm.following.has(uid)) { await api.unfollow(uid); comm.following.delete(uid); cnt.followers--; } else { await api.follow(uid); comm.following.add(uid); cnt.followers++; social(uid, 'follow'); } comm.loaded = false; draw(); } catch (e) { toast(errText(e)); fb.disabled = false; }
         });
         const eb = $('#pf-edit', b); if (eb) eb.addEventListener('click', () => editProfile());
         bindPosts($('#pf-posts', b), posts, draw);
@@ -1556,11 +1582,14 @@
     box.innerHTML = `<div class="card me-row tap" id="cm-me">${avatar(profile.display_name || profile.username, 'av')}<div class="grow"><b>${esc(profile.display_name || profile.username)}</b><span>@${esc(profile.username)} · ${comm.following.size} siguiendo</span></div><span class="muted">›</span></div>
       <input class="search" id="cm-q" type="search" placeholder="Buscar personas por @usuario o nombre" autocomplete="off">
       <div id="cm-res"></div>
+      ${pushOn() || !pushSupported() || localStorage.getItem('sigma-push-no') ? '' : '<div class="card push-ask"><div class="grow"><b>Activa los avisos</b><span>Entérate cuando alguien te siga, comente o copie tus rutinas.</span></div><button class="btn primary sm" id="cm-push">Activar</button><button class="ic-btn" id="cm-push-no" aria-label="Ahora no">' + ICON.x + '</button></div>'}
       <button class="btn primary block" id="cm-pub" style="margin:6px 0 4px">Publicar una de mis rutinas</button>
       <div class="sec"><h3>Rutinas de quienes sigues</h3><button class="link" id="cm-ref">Actualizar</button></div>
       <div id="cm-feed">${!comm.loaded ? '<p class="empty">Cargando…</p>' : comm.feed.length ? comm.feed.map(postHtml).join('') : `<div class="card"><p class="empty">${comm.following.size ? 'Las personas que sigues aún no publican rutinas.' : 'Busca a tus amigos por su @usuario y síguelos para ver sus rutinas aquí.'}</p></div>`}</div>`;
     $('#cm-me').addEventListener('click', () => openProfile(user.id));
     $('#cm-pub').addEventListener('click', openPublish);
+    const pa = $('#cm-push'); if (pa) pa.addEventListener('click', async () => { if (await enablePush(false)) { toast('Avisos activados'); renderCommunity(); } });
+    const pn = $('#cm-push-no'); if (pn) pn.addEventListener('click', () => { localStorage.setItem('sigma-push-no', '1'); renderCommunity(); });
     $('#cm-ref').addEventListener('click', () => { comm.loaded = false; loadFeed(true); });
     let qt = null;
     $('#cm-q').addEventListener('input', (e) => {
@@ -1584,7 +1613,8 @@
     if (!user) return `<div class="sec"><h3>Cuenta</h3></div><div class="card"><p class="small muted">Respalda tus datos cifrados, úsalos en otro teléfono y únete a la comunidad. Es la misma cuenta de Delta Finance.</p><div class="row-btns"><button class="btn primary" data-au="signup">Crear cuenta</button><button class="btn" data-au="login">Iniciar sesión</button></div></div>`;
     return `<div class="sec"><h3>Cuenta</h3></div><div class="card">
       <div class="set-row"><label>Correo</label><span class="muted small">${esc(user.email)}</span></div>
-      ${profile ? `<div class="set-row"><label>Usuario</label><button class="link" id="ac-prof">@${esc(profile.username)}</button></div>` : ''}
+      ${profile ? `<div class="set-row"><label>Usuario</label><button class="link" id="ac-prof">@${esc(profile.username)}</button></div>
+        <div class="set-row"><label>Avisos de la comunidad</label><button class="btn sm" id="ac-push">${pushOn() ? 'Desactivar' : 'Activar'}</button></div>` : ''}
       ${needsUnlock ? `<div class="unlock"><p class="small">Confirma tu contraseña para proteger y respaldar tus datos.</p><div class="pw" style="margin-top:6px"><input id="ac-pass" type="password" autocomplete="current-password" placeholder="Tu contraseña"></div><button class="btn primary block" id="ac-unlock" style="margin-top:8px">Confirmar</button></div>`
         : `<div class="set-row"><label>Respaldo cifrado</label><span class="muted small">${state.meta.lastSync ? ago(new Date(state.meta.lastSync).toISOString()) : 'pendiente'}</span></div>`}
       <div class="row-btns"><button class="btn" id="ac-sync">Sincronizar</button><button class="btn danger" id="ac-out">Cerrar sesión</button></div>
@@ -1593,13 +1623,14 @@
   function bindAccount(root) {
     $$('[data-au]', root).forEach((b) => b.addEventListener('click', () => openAuth(b.dataset.au)));
     const pb = $('#ac-prof', root); if (pb) pb.addEventListener('click', () => editProfile());
+    const pu = $('#ac-push', root); if (pu) pu.addEventListener('click', async () => { if (pushOn()) { await disablePush(); toast('Avisos desactivados en este teléfono'); } else if (await enablePush(false)) toast('Avisos activados'); renderSettings(); });
     const ub = $('#ac-unlock', root);
     if (ub) ub.addEventListener('click', async () => { const pw = $('#ac-pass', root).value; if (!pw) return; ub.disabled = true; try { await api.signIn(user.email, pw); await unlockVault(pw); await syncNow(true); toast('Respaldo protegido'); renderSettings(); } catch (e) { toast(errText(e)); ub.disabled = false; } });
     const sb = $('#ac-sync', root); if (sb) sb.addEventListener('click', async () => { await syncNow(true); toast('Todo al día'); renderSettings(); });
     const ob = $('#ac-out', root);
     if (ob) ob.addEventListener('click', async () => {
       if (!confirm('¿Cerrar sesión? Tus datos quedan en este teléfono y respaldados en tu cuenta.')) return;
-      await syncNow(); try { localStorage.removeItem(vaultKey()); } catch (e) {}
+      await syncNow(); await disablePush(); try { localStorage.removeItem(vaultKey()); } catch (e) {}
       vault = null; try { await api.signOut(); } catch (e) {}
       user = null; profile = null; comm.loaded = false; render(); toast('Sesión cerrada');
     });
@@ -1725,7 +1756,12 @@
     checkAchievements(true);
     render();
     if (state.active) showSession();
-    if (user) syncNow();
+    if (user) { syncNow(); enablePush(true); }
+    const q = new URLSearchParams(location.search);
+    if (q.has('perfil') || q.has('comunidad')) {
+      history.replaceState(null, '', location.pathname);
+      if (P().onboarded && user) { go('community'); if (q.get('perfil')) openProfile(q.get('perfil')); }
+    }
   })();
   document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#onboard').classList.contains('hidden') && !sheet.open) { if (user) syncNow(); render(); } });
   window.SIGMA = { get state() { return state; } }; // para pruebas
