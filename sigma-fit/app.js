@@ -1142,8 +1142,10 @@
   }
   function baseMap(el, opts = {}) {
     const L = window.L, light = document.documentElement.dataset.theme === 'light';
+    el.classList.toggle('dark-tiles', !light);
     const map = L.map(el, { zoomControl: false, attributionControl: true, ...opts });
-    L.tileLayer(`https://{s}.basemaps.cartocdn.com/${light ? 'light_all' : 'dark_all'}/{z}/{x}/{y}{r}.png`, { maxZoom: 20, subdomains: 'abcd', attribution: '© OpenStreetMap · © CARTO' }).addTo(map);
+    map.attributionControl.setPrefix(false);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
     return map;
   }
   const accentColor = () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#3EDC97';
@@ -1205,32 +1207,51 @@
     if (!ov) { ov = document.createElement('div'); ov.id = 'tracker'; ov.className = 'tracker'; document.body.appendChild(ov); }
     const s = sportById(trk.sport);
     ov.innerHTML = `<div class="tk-map" id="tk-map">${routeSvg(trk.pts, 'route-svg big')}</div>
-      <div class="tk-panel"><div class="tk-sport">${s.ic} ${esc(s.name)} <span id="tk-gps" class="tk-gps">buscando GPS…</span></div>
-        <div class="tk-time num" id="tk-time">0:00</div>
-        <div class="tk-stats"><div><b class="num" id="tk-km">0,00</b><span>km</span></div><div><b class="num" id="tk-pace">—</b><span>${trk.sport === 'bicicleta' ? 'km/h' : 'ritmo /km'}</span></div><div><b class="num" id="tk-kcal">0</b><span>kcal</span></div></div>
-        <div class="tk-btns"><button class="btn" id="tk-pause">${trk.paused ? 'Seguir' : 'Pausa'}</button><button class="btn primary" id="tk-end">Terminar</button></div></div>`;
+      <div class="tk-top"><span class="tk-chip">${s.ic} ${esc(s.name)}</span><span id="tk-gps" class="tk-chip tk-gps">Buscando GPS…</span></div>
+      <button class="tk-center" id="tk-center" aria-label="Centrar en mi ubicación"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7.5"/></svg></button>
+      <div class="tk-panel">
+        <div class="tk-status" id="tk-status">${trk.paused ? 'En pausa' : 'Registrando'}</div>
+        <div class="tk-main"><div><b class="num" id="tk-time">0:00</b><span>tiempo</span></div><div><b class="num" id="tk-km">0,00</b><span>kilómetros</span></div></div>
+        <div class="tk-stats"><div><b class="num" id="tk-pace">—</b><span>${trk.sport === 'bicicleta' ? 'km/h' : 'ritmo /km'}</span></div><div><b class="num" id="tk-kcal">0</b><span>kcal</span></div></div>
+        <div class="tk-btns"><button class="tk-btn" id="tk-pause" aria-label="Pausa">${trk.paused ? '▶' : '❚❚'}<span>${trk.paused ? 'Seguir' : 'Pausa'}</span></button><button class="tk-btn end" id="tk-end" aria-label="Terminar">■<span>Terminar</span></button></div>
+        <p class="tk-hint">Mantén Sigma Fit abierta; bloquear el teléfono pausa el registro.</p>
+      </div>`;
     document.body.classList.add('locked');
     $('#tk-pause').addEventListener('click', () => {
       if (trk.paused) { trk.pausedMs += Date.now() - trk.pausedAt; trk.paused = false; trk.gap = true; keepAwake(); }
       else { trk.paused = true; trk.pausedAt = Date.now(); }
-      $('#tk-pause').textContent = trk.paused ? 'Seguir' : 'Pausa'; trkSave(); tickTracker();
+      $('#tk-pause').innerHTML = `${trk.paused ? '▶' : '❚❚'}<span>${trk.paused ? 'Seguir' : 'Pausa'}</span>`; $('#tk-status').textContent = trk.paused ? 'En pausa' : 'Registrando'; $('#tracker').classList.toggle('paused', trk.paused); trkSave(); tickTracker();
     });
     $('#tk-end').addEventListener('click', finishTracking);
+    $('#tk-center').addEventListener('click', () => { follow = true; if (trkHere) placeMe(trkHere); });
+    if (trk.paused) ov.classList.add('paused');
     keepAwake();
     clearInterval(trkTimer); trkTimer = setInterval(tickTracker, 1000);
     if (trkWatch == null) trkWatch = navigator.geolocation.watchPosition(onPos, (e) => { $('#tk-gps').textContent = e.code === 1 ? 'sin permiso de ubicación' : 'sin señal GPS'; $('#tk-gps').classList.add('bad'); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
     loadLeaflet().then(() => {
       const el = $('#tk-map'); if (!el || !trk) return; el.innerHTML = '';
-      trkMap = baseMap(el); trkLine = window.L.polyline(trk.pts.map((p) => [p[0], p[1]]), { color: accentColor(), weight: 5 }).addTo(trkMap);
-      const last = trk.pts[trk.pts.length - 1];
-      if (last) trkMap.setView([last[0], last[1]], 16); else trkMap.setView([-33.45, -70.66], 12);
+      trkMap = baseMap(el); trkLine = window.L.polyline(trk.pts.map((p) => [p[0], p[1]]), { color: accentColor(), weight: 6, lineCap: 'round' }).addTo(trkMap);
+      const last = trk.pts[trk.pts.length - 1] || trkHere;
+      if (last) trkMap.setView([last[0], last[1]], 17); else trkMap.setView([-33.45, -70.66], 13);
+      if (trkHere) placeMe(trkHere);
+      trkMap.on('dragstart', () => { follow = false; });
     }).catch(() => {});
     tickTracker();
+  }
+  // punto azul de "aquí estás", aunque todavía no se registre ruta
+  let trkHere = null, meDot = null, meRing = null, follow = true;
+  function placeMe(h) {
+    if (!trkMap || !window.L) return;
+    const L = window.L, ll = [h[0], h[1]];
+    if (!meDot) { meRing = L.circle(ll, { radius: h[2] || 10, color: accentColor(), weight: 0, fillOpacity: 0.15 }).addTo(trkMap); meDot = L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: accentColor(), fillOpacity: 1 }).addTo(trkMap); }
+    else { meDot.setLatLng(ll); meRing.setLatLng(ll); meRing.setRadius(h[2] || 10); }
+    if (follow) trkMap.setView(ll, Math.max(trkMap.getZoom(), 17), { animate: false });
   }
   function onPos(pos) {
     if (!trk) return;
     const c = pos.coords, el = $('#tk-gps');
-    if (el) { el.textContent = c.accuracy <= 25 ? 'GPS bien' : `GPS ±${Math.round(c.accuracy)} m`; el.classList.toggle('bad', c.accuracy > 35); }
+    trkHere = [c.latitude, c.longitude, c.accuracy]; placeMe(trkHere);
+    if (el) { el.textContent = c.accuracy <= 25 ? 'GPS listo' : `GPS ±${Math.round(c.accuracy)} m`; el.classList.toggle('bad', c.accuracy > 35); }
     if (trk.paused || c.accuracy > 35) return;
     const p = [c.latitude, c.longitude, Date.now(), c.altitude != null ? c.altitude : null, trk.gap ? 1 : 0];
     const last = trk.pts[trk.pts.length - 1];
@@ -1241,7 +1262,7 @@
       if (dt > 0 && (dKm * 1000) / dt > maxMs) return;
     }
     trk.gap = false; trk.pts.push(p); trkSave();
-    if (trkLine) { trkLine.addLatLng([p[0], p[1]]); trkMap.panTo([p[0], p[1]], { animate: false }); }
+    if (trkLine) trkLine.addLatLng([p[0], p[1]]);
     else { const m = $('#tk-map'); if (m && !trkMap) m.innerHTML = routeSvg(trk.pts, 'route-svg big'); }
     tickTracker();
   }
@@ -1249,7 +1270,7 @@
     if (!trk || !$('#tk-time')) return;
     const min = trkElapsed() / 60000, km = routeKm(trk.pts);
     $('#tk-time').textContent = clock(trkElapsed() / 1000);
-    $('#tk-km').textContent = fmt(km, 2);
+    $('#tk-km').textContent = km.toFixed(2).replace('.', ',');
     $('#tk-pace').textContent = trk.sport === 'bicicleta' ? (min ? fmt(km / (min / 60), 1) : '—') : km > 0.05 ? paceStr(min, km).replace(' /km', '') : '—';
     $('#tk-kcal').textContent = fmt(kcalBySpeed(trk.sport, km, min));
   }
@@ -1257,7 +1278,7 @@
     if (trkWatch != null) { navigator.geolocation.clearWatch(trkWatch); trkWatch = null; }
     clearInterval(trkTimer); trkTimer = null;
     try { if (wakeLock) wakeLock.release(); } catch (e) {} wakeLock = null;
-    if (trkMap) { trkMap.remove(); trkMap = null; trkLine = null; }
+    if (trkMap) { trkMap.remove(); trkMap = null; trkLine = null; meDot = null; meRing = null; }
     const ov = $('#tracker'); if (ov) ov.remove();
     document.body.classList.remove('locked');
   }

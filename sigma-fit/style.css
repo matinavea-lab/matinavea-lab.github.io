@@ -502,3 +502,29 @@ h1 { font-weight: 600; }
 .leaflet-container { background: var(--surface-2); font-family: inherit; }
 .leaflet-control-attribution { font-size: 9px; background: rgba(0,0,0,.4) !important; color: #ccc; }
 .leaflet-control-attribution a { color: #ddd; }
+
+/* ===== Seguimiento con GPS (v2) ===== */
+.dark-tiles .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.85) saturate(.35); }
+.tracker { background: #000; }
+.tk-map { position: absolute; inset: 0; min-height: 0; }
+.tk-top { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: 14px; right: 14px; display: flex; justify-content: space-between; z-index: 500; pointer-events: none; }
+.tk-chip { background: rgba(10,11,11,.82); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 600; color: var(--text); }
+.tk-chip.tk-gps { color: var(--accent); }
+.tk-chip.tk-gps.bad { color: var(--warn); }
+.tk-center { position: absolute; right: 14px; bottom: calc(330px + env(safe-area-inset-bottom)); z-index: 500; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: rgba(10,11,11,.85); color: var(--text); display: grid; place-items: center; }
+.tk-center svg { width: 22px; height: 22px; }
+.tk-panel { position: absolute; left: 0; right: 0; bottom: 0; z-index: 600; background: #0B0C0C; border-top: 1px solid var(--line); border-radius: 26px 26px 0 0; padding: 14px 20px calc(16px + env(safe-area-inset-bottom)); }
+.tk-status { text-align: center; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--accent); margin-bottom: 6px; }
+.tracker.paused .tk-status { color: var(--warn); }
+.tk-main { display: grid; grid-template-columns: 1fr 1fr; text-align: center; }
+.tk-main b { display: block; font-size: 46px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; }
+.tk-main span, .tk-stats span { font-size: 12px; color: var(--muted); }
+.tk-stats { display: grid; grid-template-columns: 1fr 1fr; text-align: center; margin: 12px 0 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.tk-stats b { display: block; font-size: 24px; font-weight: 600; }
+.tk-btns { display: flex; justify-content: center; gap: 28px; }
+.tk-btn { width: 76px; height: 76px; border-radius: 50%; border: 0; background: var(--surface-3); color: var(--text); font-size: 22px; display: grid; place-content: center; justify-items: center; gap: 2px; font-family: inherit; }
+.tk-btn span { font-size: 11px; font-weight: 600; }
+.tk-btn.end { background: #FF7A6E; color: #1a0b09; }
+.tracker.paused .tk-btn#tk-pause { background: var(--accent); color: var(--on-accent); }
+.tk-hint { text-align: center; font-size: 11.5px; color: var(--faint); margin-top: 12px; }
+.tracker .leaflet-control-attribution { margin-bottom: 300px !important; }

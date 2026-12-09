@@ -27,6 +27,7 @@ grant select, insert, update, delete on public.scheduled_pushes to authenticated
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
 create table if not exists private.cron_secret (id int primary key default 1 check (id = 1), secret text not null);
+alter table private.cron_secret enable row level security;
 insert into private.cron_secret (secret) values (replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')) on conflict (id) do nothing;
 
 -- Entrega los avisos vencidos (con los teléfonos donde enviarlos) y los marca como enviados
