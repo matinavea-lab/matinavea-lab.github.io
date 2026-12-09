@@ -145,3 +145,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.social_targets(uuid, text, uuid) from public, anon;
 grant execute on function public.social_targets(uuid, text, uuid) to authenticated;
+
+-- Opiniones: Sigma Fit también puede recibir reseñas
+alter table public.app_reviews drop constraint if exists app_reviews_app_check;
+alter table public.app_reviews add constraint app_reviews_app_check check (app in ('delta-finance', 'phi-tasks', 'sigma-fit'));

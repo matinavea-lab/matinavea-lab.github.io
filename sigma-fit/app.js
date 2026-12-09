@@ -989,8 +989,12 @@
         <input type="file" id="s-file" accept="application/json,.json" class="hidden">
         <button class="btn block danger" id="s-wipe" style="margin-top:8px">Borrar todo de este teléfono</button>
       </div>
+      <div class="sec"><h3>Apoya el proyecto</h3></div>
+      <div class="card"><p class="small muted">Sigma Fit es gratis y sin publicidad. Si te sirve, cuéntalo en una opinión o ayuda a mantenerla.</p>
+        <div class="row-btns"><a class="btn" href="https://matinavea-lab.github.io/apps/sigma-fit/#opiniones" target="_blank" rel="noopener">Dejar una opinión</a><a class="btn primary hidden" data-donate target="_blank" rel="noopener">Aportar</a></div></div>
       <p class="note" style="text-align:center;margin:18px 0">Sigma Fit · parte de <a href="https://matinavea-lab.github.io/" style="color:var(--accent)">matinavea-lab</a></p>`;
     bindAccount($('#tab-settings'));
+    applySupport($('#tab-settings'));
     $('#s-goals').addEventListener('click', openGoals);
     $('#s-name').addEventListener('change', (e) => { p.name = e.target.value.trim(); save(); });
     $$('[data-p]').forEach((x) => x.addEventListener('change', () => {
@@ -1640,6 +1644,15 @@
       if (!confirm('No se puede deshacer. ¿Borrar definitivamente?')) return;
       try { await api.deleteAccount(); try { localStorage.removeItem(vaultKey()); } catch (e) {} user = null; profile = null; vault = null; state.meta.owner = null; save({ silent: true }); render(); toast('Tu cuenta fue borrada'); } catch (e) { toast(errText(e)); }
     });
+  }
+
+
+  // Apoya el proyecto: opinión pública y aporte voluntario (el link de aporte vive en matinavea-lab.github.io/apoyo.json)
+  let supportCfg = null;
+  function applySupport(root = document) {
+    const put = (j) => $$('[data-donate]', root).forEach((a) => { if (j && j.donateUrl) { a.href = j.donateUrl; a.classList.remove('hidden'); if (j.label) a.textContent = j.label; } });
+    if (supportCfg) { put(supportCfg); return; }
+    fetch('https://matinavea-lab.github.io/apoyo.json', { cache: 'no-cache' }).then((r) => r.json()).then((j) => { supportCfg = j; put(j); }).catch(() => {});
   }
 
   // =====================================================================

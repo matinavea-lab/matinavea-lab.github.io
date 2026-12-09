@@ -424,3 +424,4 @@ body::before { content: ''; position: fixed; left: 0; right: 0; top: 0; height: 
 .push-ask { display: flex; align-items: center; gap: 10px; }
 .push-ask .grow { flex: 1; min-width: 0; display: grid; }
 .push-ask .grow span { font-size: 13px; color: var(--muted); }
+a.btn { display: inline-block; text-align: center; text-decoration: none; }
