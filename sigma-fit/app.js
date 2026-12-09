@@ -1164,7 +1164,7 @@
     const chk = ({ data, error }) => { if (error) throw new Error(errText(error)); return data; };
     const toUser = (u) => u && { id: u.id, email: u.email, name: (u.user_metadata && u.user_metadata.name) || '' };
     const clean = (q) => q.replace(/[^a-z0-9._ áéíóúñü]/gi, '').trim();
-    const POST = '*, profiles(username, display_name), post_likes(user_id), post_comments(count)';
+    const POST = '*, profiles!posts_user_id_fkey(username, display_name), post_likes(user_id), post_comments(count)';
     return {
       async session() { const { data } = await c.auth.getSession(); return toUser(data.session && data.session.user); },
       async signUp(email, password, name) { const d = chk(await c.auth.signUp({ email, password, options: { data: { name }, emailRedirectTo: 'https://matinavea-lab.github.io/confirmado/' } })); return { user: d.session ? toUser(d.user) : null, needsConfirm: !d.session }; },
@@ -1192,7 +1192,7 @@
       async deletePost(id) { chk(await c.from('posts').delete().eq('id', id)); },
       async like(pid) { chk(await c.from('post_likes').insert({ post_id: pid, user_id: user.id })); },
       async unlike(pid) { chk(await c.from('post_likes').delete().eq('post_id', pid).eq('user_id', user.id)); },
-      async comments(pid) { return chk(await c.from('post_comments').select('*, profiles(username, display_name)').eq('post_id', pid).order('created_at')); },
+      async comments(pid) { return chk(await c.from('post_comments').select('*, profiles!post_comments_user_id_fkey(username, display_name)').eq('post_id', pid).order('created_at')); },
       async comment(pid, body) { chk(await c.from('post_comments').insert({ post_id: pid, user_id: user.id, body })); },
       async deleteComment(id) { chk(await c.from('post_comments').delete().eq('id', id)); },
       async countCopy(pid) { await c.rpc('count_copy', { pid }); },
