@@ -341,3 +341,4 @@ dialog.sheet { background: #0B0C0C; border-top: 1px solid var(--line); }
 .heat .grid i.on { background: var(--accent); }
 .heat .grid i.today { box-shadow: 0 0 0 1px var(--text) inset; }
 .heat .grid i.fut { background: transparent; }
+.chart text { stroke: none; font-weight: 500; }
