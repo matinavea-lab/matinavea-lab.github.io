@@ -1,4 +1,4 @@
--- Phi Tasks: cuenta, respaldo cifrado y avisos programados del pomodoro.
+-- Deltask: cuenta, respaldo cifrado y avisos programados del pomodoro.
 -- Pegar completo en Supabase → SQL Editor → Run. Se puede volver a ejecutar sin perder datos.
 
 -- Respaldo cifrado (misma tabla que Sigma Fit)

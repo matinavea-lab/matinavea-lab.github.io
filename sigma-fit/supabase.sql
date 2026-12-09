@@ -1,4 +1,4 @@
--- Sigma Fit: esquema del servidor (mismo proyecto de Supabase que Delta Finance).
+-- Sigma Fit: esquema del servidor (mismo proyecto de Supabase que Phinance).
 -- Pegar completo en Supabase → SQL Editor → Run. Se puede volver a ejecutar sin perder datos.
 
 -- ---------- Respaldo personal cifrado, uno por app ----------
@@ -125,7 +125,7 @@ revoke all on function public.count_copy(uuid) from public, anon;
 grant execute on function public.count_copy(uuid) to authenticated;
 
 -- ---------- Avisos push de la comunidad ----------
--- Usa la tabla push_subscriptions de Delta Finance, marcando cada teléfono con su app.
+-- Usa la tabla push_subscriptions de Phinance, marcando cada teléfono con su app.
 alter table public.push_subscriptions add column if not exists app text not null default 'delta';
 
 -- Teléfonos (de Sigma Fit) a los que avisar, solo si quien llama de verdad hizo la acción:

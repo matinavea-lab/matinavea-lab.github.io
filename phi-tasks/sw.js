@@ -1,6 +1,6 @@
 // Service worker: guarda la app en caché para que funcione sin conexión.
 // Sube el número de versión cuando cambies archivos, para que el iPhone baje la nueva.
-const CACHE = 'phi-v29';
+const CACHE = 'phi-v30';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'news.js', 'config.js', 'vendor/supabase.js', 'manifest.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/logo.svg'];
 
@@ -26,7 +26,7 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Phi Tasks', { body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: d.tag || 'pomodoro', renotify: true, vibrate: [200, 100, 200], data: { url: d.url || './' } }));
+  e.waitUntil(self.registration.showNotification(d.title || 'Deltask', { body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: d.tag || 'pomodoro', renotify: true, vibrate: [200, 100, 200], data: { url: d.url || './' } }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

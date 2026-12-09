@@ -1,4 +1,4 @@
-// Phi Tasks — app de salud y productividad (PWA). Datos guardados en localStorage.
+// Deltask — app de salud y productividad (PWA). Datos guardados en localStorage.
 (() => {
   'use strict';
   const KEY = 'dia-app-v1';
@@ -886,9 +886,9 @@
     const stamp = (d) => `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}T${z(d.getHours())}${z(d.getMinutes())}00`;
     const end = new Date(start.getTime() + 10 * 60000);
     const icsText = (s) => s.replace(/[\\;,]/g, (c) => '\\' + c);
-    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Phi Tasks//ES', 'BEGIN:VEVENT',
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Deltask//ES', 'BEGIN:VEVENT',
       `UID:${uid()}@delta-tasks`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(start)}`, `DTEND:${stamp(end)}`, rrule,
-      `SUMMARY:${icsText('Hábito: ' + h.name)}`, 'DESCRIPTION:Recordatorio de Phi Tasks',
+      `SUMMARY:${icsText('Hábito: ' + h.name)}`, 'DESCRIPTION:Recordatorio de Deltask',
       'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsText(h.name)}`, 'TRIGGER:PT0M', 'END:VALARM',
       'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
     const a = document.createElement('a');
@@ -908,7 +908,7 @@
       const late = (now - atTime(k, h.remind)) / 60000; if (late > 90) return;
       state.reminded[key] = true; save();
       toast(`⏰ ${h.name}`);
-      try { if ('Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then((r) => r.showNotification('Phi Tasks', { body: `Recordatorio: ${h.name}`, icon: 'icons/icon-192.png', tag: key })); } catch (e) {}
+      try { if ('Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then((r) => r.showNotification('Deltask', { body: `Recordatorio: ${h.name}`, icon: 'icons/icon-192.png', tag: key })); } catch (e) {}
     });
     Object.keys(state.reminded).forEach((key) => { if (!key.endsWith(k)) delete state.reminded[key]; });
   }
@@ -987,7 +987,7 @@
     $('#ring').style.strokeDashoffset = RING * (1 - ms / durationOf(timer().mode));
     $('#timer-start').textContent = timer().running ? 'Pausar' : (ms < durationOf(timer().mode) ? 'Seguir' : 'Iniciar');
     $$('#mode-seg button').forEach((b) => b.classList.toggle('on', b.dataset.mode === timer().mode));
-    document.title = timer().running ? `${$('#timer').textContent} · Phi` : 'Phi Tasks';
+    document.title = timer().running ? `${$('#timer').textContent} · Deltask` : 'Deltask';
     clearInterval(tick);
     if (timer().running) tick = setInterval(renderTimer, 500);
   }
@@ -1559,11 +1559,11 @@
     let body = '';
     if (step === 'welcome') body = `
       <div class="ob-hero"><svg class="ob-fol" viewBox="0 0 400 130" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1"><path d="M0 22 C80 14 140 44 200 36 S320 8 400 20"/><path d="M0 46 C70 38 150 68 210 60 S330 30 400 44"/><path d="M0 70 C90 62 140 94 200 86 S310 56 400 68"/><path d="M0 94 C60 88 160 114 220 104 S340 80 400 92"/><path d="M0 118 C80 112 150 130 210 126 S320 104 400 114"/></g></svg><img src="icons/icon-192.png" alt=""></div>
-      <h2>${ob.editing ? 'Tu perfil' : 'Bienvenido a Phi Tasks'}</h2>
+      <h2>${ob.editing ? 'Tu perfil' : 'Bienvenido a Deltask'}</h2>
       <p class="ob-sub">${ob.editing ? 'Ajusta la app a cómo trabajas.' : 'Organiza tus tareas, tu foco y tu salud en un solo lugar. Te haré unas preguntas rápidas para adaptarla a ti.'}</p>
       <label class="ob-label">¿Cómo te llamas?</label>
       <input id="ob-name" class="ob-input" placeholder="Tu nombre" maxlength="30" value="${esc(ob.name)}" autocomplete="given-name">
-      ${ob.editing ? '' : '<button type="button" class="link-btn" id="ob-import" style="margin-top:14px">¿Usabas Phi en la dirección anterior? Importa tu respaldo</button>'}`;
+      ${ob.editing ? '' : '<button type="button" class="link-btn" id="ob-import" style="margin-top:14px">¿Usabas esta app en la dirección anterior? Importa tu respaldo</button>'}`;
     if (step === 'occupation') body = `
       <h2>¿A qué te dedicas?</h2>
       <p class="ob-sub">Así te sugiero etiquetas para clasificar tus tareas.</p>
@@ -1905,7 +1905,7 @@
 
 
   // =====================================================================
-  // ---------- Cuenta (la misma de Delta Finance y Sigma Fit) ----------
+  // ---------- Cuenta (la misma de Phinance y Sigma Fit) ----------
   // =====================================================================
   const CFG = window.DELTA_CONFIG || {};
   let api = null, user = null, vault = null, needsUnlock = false, syncing = false, syncTimer = null, pendingTip = '';
@@ -1939,7 +1939,7 @@
       async schedule(row) { chk(await c.from('scheduled_pushes').insert({ user_id: user.id, app: 'phi', ...row })); },
     };
   }
-  // cifrado: misma llave que Delta Finance y Sigma Fit
+  // cifrado: misma llave que Phinance y Sigma Fit
   const b64 = (buf) => { const a = new Uint8Array(buf); let x = ''; for (let i = 0; i < a.length; i += 0x8000) x += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(x); };
   const unb64 = (x) => Uint8Array.from(atob(x), (ch) => ch.charCodeAt(0));
   const vaultKey = () => `delta-finance-v1-llave-${user.id}`;
@@ -1994,7 +1994,7 @@
   const pushOn = () => !!(user && localStorage.getItem('phi-push') === user.id && 'Notification' in window && Notification.permission === 'granted');
   const urlB64 = (b) => { const pd = '='.repeat((4 - (b.length % 4)) % 4); const r = atob((b + pd).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, (ch) => ch.charCodeAt(0)); };
   async function enablePush(quiet) {
-    if (!api || !user || !CFG.vapidPublicKey || !pushSupported()) { if (!quiet) toast('En iPhone, agrega Phi Tasks a tu pantalla de inicio para recibir avisos'); return false; }
+    if (!api || !user || !CFG.vapidPublicKey || !pushSupported()) { if (!quiet) toast('En iPhone, agrega Deltask a tu pantalla de inicio para recibir avisos'); return false; }
     if (Notification.permission !== 'granted') { if (quiet) return false; if ((await Notification.requestPermission()) !== 'granted') return false; }
     try {
       const reg = await navigator.serviceWorker.ready;
@@ -2023,7 +2023,7 @@
     let d = $('#auth-dlg');
     if (!d) { d = document.createElement('dialog'); d.id = 'auth-dlg'; document.body.appendChild(d); }
     d.innerHTML = `<form class="settings" id="au-form"><h2>${mode === 'signup' ? 'Crear cuenta' : 'Iniciar sesión'}</h2>
-      <p class="small muted">Es la misma cuenta de Delta Finance y Sigma Fit.</p>
+      <p class="small muted">Es la misma cuenta de Phinance y Sigma Fit.</p>
       <div class="ob-seg" id="au-mode" style="margin:10px 0"><button type="button" data-m="signup" class="${mode === 'signup' ? 'on' : ''}">Crear cuenta</button><button type="button" data-m="login" class="${mode === 'login' ? 'on' : ''}">Ya tengo cuenta</button></div>
       ${mode === 'signup' ? `<label>Tu nombre <input id="au-name" value="${esc(state.profile.name || '')}" autocomplete="given-name"></label>` : ''}
       <label>Correo <input id="au-email" type="email" autocomplete="email"></label>
@@ -2067,7 +2067,7 @@
     const box = $('#account-box'); if (!box) return;
     if (!api) { box.innerHTML = ''; return; }
     if (!user) {
-      box.innerHTML = `<h3>Cuenta</h3><p class="small muted">Respalda tus tareas cifradas, úsalas en otro teléfono y recibe el aviso del pomodoro con el teléfono bloqueado. Es la misma cuenta de Delta Finance y Sigma Fit.</p>
+      box.innerHTML = `<h3>Cuenta</h3><p class="small muted">Respalda tus tareas cifradas, úsalas en otro teléfono y recibe el aviso del pomodoro con el teléfono bloqueado. Es la misma cuenta de Phinance y Sigma Fit.</p>
         <div class="row-center"><button type="button" class="btn" id="ac-signup">Crear cuenta</button><button type="button" class="btn ghost" id="ac-login">Iniciar sesión</button></div><hr>`;
       $('#ac-signup', box).addEventListener('click', () => authDialog('signup'));
       $('#ac-login', box).addEventListener('click', () => authDialog('login'));

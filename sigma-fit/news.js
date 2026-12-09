@@ -37,7 +37,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const getSeen = () => { try { return localStorage.getItem(SEEN) || ''; } catch (e) { return ''; } };
   const setSeen = (id) => { try { localStorage.setItem(SEEN, id); } catch (e) {} };
-  const fmt = (id) => { const [y, m, d] = id.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('es-CL', { day: 'numeric', month: 'long' }); };
+  const fmt = (id) => { const [y, m, d] = id.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('es-CL', { day: 'numeric', month: 'long' }); };
   function open(list, actions, all) {
     if (!document.getElementById('news-css')) { const st = document.createElement('style'); st.id = 'news-css'; st.textContent = CSS; document.head.appendChild(st); }
     let dlg = document.getElementById('news-dlg');

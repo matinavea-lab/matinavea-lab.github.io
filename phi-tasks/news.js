@@ -1,8 +1,12 @@
 // Novedades de cada actualización. Para agregar una: poner la nueva arriba de la lista, con fecha (id) más reciente.
 (() => {
-  const APP = 'Novedades de Phi Tasks';
+  const APP = 'Novedades de Deltask';
   const SEEN = 'phi-news-seen';
   const NEWS = [
+    { id: '2026-12-09c', title: 'Phi Tasks ahora se llama Deltask', items: [
+      ['Nuevo nombre, misma app', 'Tus tareas, tu cuenta y tu link siguen iguales. Solo cambian el nombre y el ícono, ahora con el clasto δ.'],
+      ['Ícono en tu pantalla de inicio', 'Para ver el nombre y el ícono nuevos, borra el ícono antiguo (no se borran tus datos) y vuelve a agregarlo desde Safari: Compartir → Agregar a Inicio.'],
+    ] },
     { id: '2026-12-09b', title: 'Pega los pasos que te dio la IA', items: [
       ['Pegar pasos desde la IA', 'Bajo "Nueva tarea" toca ✦ Pegar pasos desde la IA. Pega la lista que te dio ChatGPT, Claude u otra y cada paso queda como subtarea.'],
       ['Instrucción lista para copiar', 'Le pide a la IA que te ordene los pasos para hacer tú la tarea, no que la haga por ti.'],
@@ -37,7 +41,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const getSeen = () => { try { return localStorage.getItem(SEEN) || ''; } catch (e) { return ''; } };
   const setSeen = (id) => { try { localStorage.setItem(SEEN, id); } catch (e) {} };
-  const fmt = (id) => { const [y, m, d] = id.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('es-CL', { day: 'numeric', month: 'long' }); };
+  const fmt = (id) => { const [y, m, d] = id.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('es-CL', { day: 'numeric', month: 'long' }); };
   function open(list, actions, all) {
     if (!document.getElementById('news-css')) { const st = document.createElement('style'); st.id = 'news-css'; st.textContent = CSS; document.head.appendChild(st); }
     let dlg = document.getElementById('news-dlg');

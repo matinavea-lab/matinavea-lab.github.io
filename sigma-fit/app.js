@@ -1031,7 +1031,7 @@
         <p class="small muted">${user ? 'Tus datos están en este teléfono y respaldados cifrados en tu cuenta.' : 'Sin cuenta, todo se guarda solo en este teléfono. Exporta un respaldo de vez en cuando.'}</p>
         <div class="row-btns"><button class="btn" id="s-export">Exportar respaldo</button><button class="btn" id="s-import">Importar</button></div>
         <input type="file" id="s-file" accept="application/json,.json" class="hidden">
-        <button class="btn block" id="s-phi" style="margin-top:8px">Traer agua, sueño y ánimo desde Phi Tasks</button>
+        <button class="btn block" id="s-phi" style="margin-top:8px">Traer agua, sueño y ánimo desde Deltask</button>
         <button class="btn block" id="s-news" style="margin-top:8px">Ver novedades de la app</button>
         <button class="btn block danger" id="s-wipe" style="margin-top:8px">Borrar todo de este teléfono</button>
       </div>
@@ -1549,7 +1549,7 @@
     $$('[data-act]', root).forEach((x) => x.addEventListener('click', () => openActivity(x.dataset.act)));
   }
 
-  // ---------- Bienestar: sueño y ánimo (antes en Phi Tasks) ----------
+  // ---------- Bienestar: sueño y ánimo (antes en Deltask) ----------
   const MOODS = ['', '😞', '😕', '😐', '🙂', '😄'], MOOD_N = ['', 'Mal', 'Bajo', 'Normal', 'Bien', 'Muy bien'];
   const W = (k = dayKey()) => state.wellness[k] || {};
   function setWell(k, patch) { state.wellness[k] = { ...W(k), ...patch, u: Date.now() }; save(); }
@@ -1572,7 +1572,7 @@
       <p class="small muted">Sueño (horas)</p>${barChart(sl)}
       <p class="small muted" style="margin-top:10px">Ánimo</p><div class="mood-week">${days.map((k, i) => `<div><span>${md[i] ? MOODS[md[i]] : '·'}</span><small>${sl[i].x}</small></div>`).join('')}</div></div>`;
   }
-  // traspaso desde Phi Tasks (archivo de respaldo o "exportar salud")
+  // traspaso desde Deltask (archivo de respaldo o "exportar salud")
   function importFromPhi() {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json,.json';
     inp.addEventListener('change', async () => {
@@ -1590,8 +1590,8 @@
           if (v.mood && !cur.mood) patch.mood = v.mood;
           if (Object.keys(patch).length || v.water) { state.wellness[k] = { ...cur, ...patch, u: Date.now() }; n++; }
         });
-        save(); toast(`Listo: ${n} días de agua, sueño y ánimo traídos desde Phi`); render();
-      } catch (e) { toast('Ese archivo no tiene datos de salud de Phi Tasks'); }
+        save(); toast(`Listo: ${n} días de agua, sueño y ánimo traídos desde Deltask`); render();
+      } catch (e) { toast('Ese archivo no tiene datos de salud de Deltask'); }
     });
     inp.click();
   }
@@ -1692,7 +1692,7 @@
   }
 
   // =====================================================================
-  // ---------- Cuenta (la misma de Delta Finance) ----------
+  // ---------- Cuenta (la misma de Phinance) ----------
   // =====================================================================
   const CFG = window.DELTA_CONFIG || {};
   let api = null, user = null, profile = null;
@@ -1761,7 +1761,7 @@
     };
   }
 
-  // ---------- Cifrado del respaldo: misma llave que Delta Finance ----------
+  // ---------- Cifrado del respaldo: misma llave que Phinance ----------
   const b64 = (buf) => { const a = new Uint8Array(buf); let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
   const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const vaultKey = () => `delta-finance-v1-llave-${user.id}`;
@@ -1897,7 +1897,7 @@
     if (!api) { toast('Las cuentas aún no están disponibles'); return; }
     afterAuth = then || null;
     openSheet(`<div class="sheet-head"><h2>${mode === 'signup' ? 'Crear cuenta' : 'Iniciar sesión'}</h2></div>
-      <p class="muted small">Es la misma cuenta de Delta Finance: si ya tienes una, inicia sesión.</p>
+      <p class="muted small">Es la misma cuenta de Phinance: si ya tienes una, inicia sesión.</p>
       <div class="seg" id="au-mode" style="margin-top:12px"><button data-m="signup" class="${mode === 'signup' ? 'on' : ''}">Crear cuenta</button><button data-m="login" class="${mode === 'login' ? 'on' : ''}">Ya tengo cuenta</button></div>
       <form id="au-form" autocomplete="on">
         ${mode === 'signup' ? `<label class="field"><span>Tu nombre</span><input id="au-name" value="${esc(P().name)}" autocomplete="given-name"></label>` : ''}
@@ -2237,7 +2237,7 @@
     if (!api) { box.innerHTML = '<div class="card intro"><h3>Comunidad</h3><p class="muted small">La comunidad estará disponible pronto.</p></div>'; return; }
     if (!user) {
       box.innerHTML = `<div class="card intro hero-texture"><h2>Entrena acompañado</h2><p class="muted">Crea tu cuenta para respaldar tus entrenamientos, seguir a otras personas, ver sus rutinas, copiarlas y mostrar tus logros.</p>
-        <div class="row-btns"><button class="btn primary" data-au="signup">Crear cuenta</button><button class="btn" data-au="login">Iniciar sesión</button></div><p class="note">Es la misma cuenta de Delta Finance.</p></div>`;
+        <div class="row-btns"><button class="btn primary" data-au="signup">Crear cuenta</button><button class="btn" data-au="login">Iniciar sesión</button></div><p class="note">Es la misma cuenta de Phinance.</p></div>`;
       $$('[data-au]', box).forEach((b) => b.addEventListener('click', () => openAuth(b.dataset.au)));
       return;
     }
@@ -2294,7 +2294,7 @@
   // ---------- Cuenta en Ajustes ----------
   function accountHtml() {
     if (!api) return '';
-    if (!user) return `<div class="sec"><h3>Cuenta</h3></div><div class="card"><p class="small muted">Respalda tus datos cifrados, úsalos en otro teléfono y únete a la comunidad. Es la misma cuenta de Delta Finance.</p><div class="row-btns"><button class="btn primary" data-au="signup">Crear cuenta</button><button class="btn" data-au="login">Iniciar sesión</button></div></div>`;
+    if (!user) return `<div class="sec"><h3>Cuenta</h3></div><div class="card"><p class="small muted">Respalda tus datos cifrados, úsalos en otro teléfono y únete a la comunidad. Es la misma cuenta de Phinance.</p><div class="row-btns"><button class="btn primary" data-au="signup">Crear cuenta</button><button class="btn" data-au="login">Iniciar sesión</button></div></div>`;
     return `<div class="sec"><h3>Cuenta</h3></div><div class="card">
       <div class="set-row"><label>Correo</label><span class="muted small">${esc(user.email)}</span></div>
       ${profile ? `<div class="set-row"><label>Usuario</label><button class="link" id="ac-prof">@${esc(profile.username)}</button></div>
@@ -2320,7 +2320,7 @@
     });
     const db = $('#ac-del', root);
     if (db) db.addEventListener('click', async () => {
-      if (!confirm('¿Borrar tu cuenta? Se borra para Sigma Fit y Delta Finance: tu perfil, publicaciones, comentarios y respaldos en la nube. Los datos de este teléfono se mantienen.')) return;
+      if (!confirm('¿Borrar tu cuenta? Se borra para Sigma Fit y Phinance: tu perfil, publicaciones, comentarios y respaldos en la nube. Los datos de este teléfono se mantienen.')) return;
       if (!confirm('No se puede deshacer. ¿Borrar definitivamente?')) return;
       try { await api.deleteAccount(); try { localStorage.removeItem(vaultKey()); } catch (e) {} user = null; profile = null; vault = null; state.meta.owner = null; save({ silent: true }); render(); toast('Tu cuenta fue borrada'); } catch (e) { toast(errText(e)); }
     });
@@ -2366,7 +2366,7 @@
     if (obCur === 'cuenta') {
       body = `<div class="hero-texture ob-hero"><img class="ob-logo" src="icons/logo.svg" alt=""></div><h2>Bienvenido a Sigma Fit</h2>
         <p class="muted">Tus rutinas del gym, tus pesos y repeticiones, tu evolución y lo que comes. Con una cuenta respaldas todo cifrado y te unes a la comunidad: sigue a otras personas, copia sus rutinas y muestra tus logros.</p>
-        <div class="opt-list" style="margin-top:20px"><button class="opt" id="ob-signup"><b>Crear cuenta</b><span>Con tu correo; es la misma de Delta Finance</span></button>
+        <div class="opt-list" style="margin-top:20px"><button class="opt" id="ob-signup"><b>Crear cuenta</b><span>Con tu correo; es la misma de Phinance</span></button>
         <button class="opt" id="ob-login"><b>Ya tengo cuenta</b><span>Inicia sesión y recupera tus datos</span></button></div>
         <button class="link" id="ob-skip" style="margin-top:14px">Seguir sin cuenta por ahora</button>`;
       next = null;

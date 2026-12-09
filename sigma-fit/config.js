@@ -1,4 +1,4 @@
-// Conexión al servidor (mismo de Delta Finance: una sola cuenta para tus apps).
+// Conexión al servidor (mismo de Phinance: una sola cuenta para tus apps).
 // La clave "publishable" es pública por diseño: la seguridad la dan las reglas (RLS) del servidor.
 window.DELTA_CONFIG = {
   supabaseUrl: 'https://vlkozhwajjfdrqrermzt.supabase.co',

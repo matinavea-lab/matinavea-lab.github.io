@@ -1,4 +1,4 @@
-// matinavea-lab: valoraciones y opiniones de las apps (cuenta de Delta Finance, servidor Supabase)
+// matinavea-lab: valoraciones y opiniones de las apps (cuenta de Phinance, servidor Supabase)
 (() => {
   'use strict';
   const $ = (s, r = document) => r.querySelector(s);
@@ -20,7 +20,7 @@
     if (window.SITE_MOCK) return window.SITE_MOCK;
     const cfg = window.DELTA_CONFIG || {};
     if (!window.supabase || !cfg.supabaseUrl) return null;
-    // misma llave de sesión que Delta Finance: si ya entraste en la app desde este navegador, aquí también
+    // misma llave de sesión que Phinance: si ya entraste en la app desde este navegador, aquí también
     const c = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'delta-finance-auth' } });
     const chk = ({ data, error }) => { if (error) throw error; return data; };
     const toUser = (u) => u && { id: u.id, email: u.email, name: (u.user_metadata && u.user_metadata.name) || '' };
@@ -101,7 +101,7 @@
     const f = $('#review-form');
     if (!api) { f.innerHTML = '<h3>Opina sobre esta app</h3><p>Las opiniones no están disponibles en este momento.</p>'; return; }
     if (!user) {
-      f.innerHTML = `<h3>Opina sobre esta app</h3><p>Para opinar, entra con tu cuenta de Delta Finance. Es la misma cuenta para todas las apps de matinavea-lab.</p><div class="row"><button class="btn primary" data-auth="login">Entrar</button><button class="btn" data-auth="signup">Crear cuenta</button></div>`;
+      f.innerHTML = `<h3>Opina sobre esta app</h3><p>Para opinar, entra con tu cuenta de Phinance. Es la misma cuenta para todas las apps de matinavea-lab.</p><div class="row"><button class="btn primary" data-auth="login">Entrar</button><button class="btn" data-auth="signup">Crear cuenta</button></div>`;
       return;
     }
     const mine = list.find((r) => r.user_id === user.id);
@@ -149,7 +149,7 @@
     let d = $('#auth');
     if (!d) {
       d = document.createElement('dialog'); d.id = 'auth'; d.className = 'auth';
-      d.innerHTML = `<form method="dialog" class="auth-box"><h2>Tu cuenta</h2><p>La misma cuenta de Delta Finance.</p>
+      d.innerHTML = `<form method="dialog" class="auth-box"><h2>Tu cuenta</h2><p>La misma cuenta de Phinance.</p>
         <div class="auth-tabs"><button type="button" data-m="login">Ya tengo cuenta</button><button type="button" data-m="signup">Crear cuenta</button></div>
         <div id="au-name-wrap"><label for="au-name">Tu nombre</label><input id="au-name" autocomplete="given-name"></div>
         <label for="au-email">Correo</label><input id="au-email" type="email" autocomplete="email" required>
