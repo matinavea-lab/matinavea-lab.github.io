@@ -30,6 +30,7 @@
       async signUp(email, password, name) { const d = chk(await c.auth.signUp({ email, password, options: { data: { name }, emailRedirectTo: 'https://matinavea-lab.github.io/confirmado/' } })); return d.session ? toUser(d.user) : null; },
       async signOut() { await c.auth.signOut(); },
       async reviews(app) { return chk(await c.from('app_reviews').select('id,app,user_id,author_name,rating,body,created_at,updated_at').eq('app', app).order('updated_at', { ascending: false })); },
+      async stats() { return chk(await c.rpc('app_stats')); },
       async ratings() { return chk(await c.from('app_reviews').select('app,rating')); },
       async saveReview(r) { chk(await c.from('app_reviews').upsert({ ...r, updated_at: new Date().toISOString() }, { onConflict: 'app,user_id' })); },
       async deleteReview(app, uid) { chk(await c.from('app_reviews').delete().eq('app', app).eq('user_id', uid)); },
@@ -51,6 +52,32 @@
           : '<span>Sin opiniones todavía</span>';
       });
     } catch (e) { slots.forEach((el) => { el.textContent = ''; }); }
+  }
+
+  // ---------- uso de cada app: visitas (GoatCounter) y cuentas (Supabase) ----------
+  const GC = 'https://matinavea.goatcounter.com/counter/';
+  const num = (n) => Number(String(n).replace(/[^0-9]/g, '')) || 0;
+  const nf = (n) => n.toLocaleString('es-CL');
+  async function visits(app) {
+    try {
+      const r = await fetch(GC + encodeURIComponent('/app/' + app) + '.json', { cache: 'no-cache' });
+      if (!r.ok) return null;
+      return num((await r.json()).count);
+    } catch (e) { return null; }
+  }
+  async function loadUsage() {
+    const slots = document.querySelectorAll('[data-usage-for]'), total = $('[data-usage-total]');
+    if (!slots.length && !total) return;
+    let st = null;
+    if (api && api.stats) { try { st = await api.stats(); } catch (e) { st = null; } }
+    slots.forEach(async (el) => {
+      const app = el.dataset.usageFor, v = await visits(app), acc = st ? st[app] : null;
+      const parts = [];
+      if (v != null) parts.push(`${nf(v)} ${v === 1 ? 'visita' : 'visitas'}`);
+      if (acc != null) parts.push(`${nf(acc)} ${acc === 1 ? 'persona con cuenta' : 'personas con cuenta'}`);
+      el.textContent = parts.join(' · ');
+    });
+    if (total && st && st.total != null) total.textContent = `${nf(st.total)} ${st.total === 1 ? 'cuenta creada' : 'cuentas creadas'} en matinavea-lab`;
   }
 
   // ---------- página de app: opiniones ----------
@@ -181,6 +208,7 @@
   (async () => {
     if (api) { try { user = await api.session(); } catch (e) { user = null; } }
     loadMiniRatings();
+    loadUsage();
     if (box) loadReviews();
   })();
 })();

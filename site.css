@@ -198,3 +198,8 @@ dialog.auth::backdrop { background: rgba(20, 28, 31, .5); }
 .confirm li { margin: 6px 0; }
 
 body { font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+
+/* uso de cada app */
+.usage { margin: 10px 0 0; font-size: 14px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.usage:empty { display: none; }
+.usage-total { margin: -6px 0 18px; }
