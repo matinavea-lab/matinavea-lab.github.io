@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#13242D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Phi Tasks">
+<title>Phi Tasks</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash-1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash-1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash-1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash-1284x2778.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash-1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/splash-828x1792.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=202612090400">
+<script>/* aplicar el tema antes de dibujar, para evitar parpadeo */
+try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+  var light = t === 'light' || (t !== 'dark' && matchMedia('(prefers-color-scheme: light)').matches);
+  document.querySelector('meta[name=theme-color]').setAttribute('content', light ? '#F1F0EE' : '#13242D');
+  if (light) document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]').setAttribute('content', 'default'); } catch (e) {}
+</script>
+</head>
+<body>
+<div id="splash" style="background:var(--bg);color:var(--text)" aria-hidden="true"><img src="icons/icon-192.png" alt=""><span>Phi Tasks</span></div>
+
+<header class="top">
+  <button id="btn-menu" class="round" aria-label="Menú">
+    <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+  </button>
+  <h1 id="title">Tasks</h1>
+  <button id="btn-month" class="pill-btn" aria-label="Cambiar vista del calendario">
+    <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+    <span id="month-label">Ver mes</span>
+  </button>
+</header>
+
+<!-- Menú lateral -->
+<div id="scrim" class="scrim"></div>
+<aside id="drawer" class="drawer" aria-hidden="true">
+  <div class="drawer-head">
+    <img src="icons/icon-192.png" alt="" width="40" height="40">
+    <div><b>Phi Tasks</b><span>Tareas, foco y hábitos</span></div>
+  </div>
+  <nav class="drawer-nav">
+    <button data-go="tasks">Tareas del día</button>
+    <button data-go="calendar">Calendario del mes</button>
+    <button data-go="inbox">Bandeja sin fecha</button>
+    <button data-go="habits">Hábitos</button>
+    <button data-go="goals">Metas y desafíos</button>
+    <button data-go="focus">Pomodoro</button>
+    <button data-go="summary">Resumen</button>
+    <hr>
+    <button data-go="profile">Perfil y preferencias</button>
+    <button data-go="settings">Ajustes y respaldo</button>
+    <button data-go="report" class="report-link">Reporte del día</button>
+  </nav>
+</aside>
+
+<main>
+  <!-- TASKS -->
+  <section id="tab-tasks" class="tab active">
+    <div class="cal card" id="cal">
+      <div class="cal-head">
+        <button class="ghost-ic" id="cal-prev" aria-label="Anterior">‹</button>
+        <span id="cal-title"></span>
+        <button class="ghost-ic" id="cal-next" aria-label="Siguiente">›</button>
+      </div>
+      <div id="cal-body"></div>
+      <button type="button" class="inbox-btn" id="inbox-btn">📥 Sin fecha</button>
+    </div>
+
+    <div class="day-head">
+      <div>
+        <p id="greeting" class="greeting"></p>
+        <h2 id="day-title"></h2>
+        <p id="day-sub" class="muted small"></p>
+      </div>
+    </div>
+    <p id="day-end" class="day-end"></p>
+    <button type="button" id="carry" class="carry"></button>
+    <div id="workday" class="workday"></div>
+
+    <form id="task-form" class="task-form">
+      <div class="add-row">
+        <input id="task-input" placeholder="Nueva tarea…" autocomplete="off" maxlength="120">
+        <select id="task-est" aria-label="Tiempo estimado"></select>
+        <button class="add-btn" type="submit" aria-label="Agregar" onmousedown="event.preventDefault()">+</button>
+      </div>
+      <div class="chip-row" id="proj-pick"></div>
+    </form>
+
+    <div class="chip-row filter" id="proj-filter"></div>
+
+    <ul id="task-list" class="tasks"></ul>
+    <p class="hint muted small" id="drag-hint">Consejo: mantén presionada una tarea para cambiar su prioridad, o deslízala a la izquierda para borrarla.</p>
+
+    <p class="hint muted small" id="sched-note">Las horas se calculan desde ahora (o desde tu inicio de jornada) sumando el tiempo estimado de cada tarea, en el orden de la lista.</p>
+  </section>
+
+  <!-- HABITS -->
+  <section id="tab-habits" class="tab">
+    <div class="day-head hday">
+      <div>
+        <h2 id="habit-day"></h2>
+        <p id="habit-count" class="muted small"></p>
+      </div>
+      <div class="hnav">
+        <button class="ghost-ic" id="hday-prev" aria-label="Día anterior">‹</button>
+        <button class="ghost-ic" id="hday-next" aria-label="Día siguiente">›</button>
+      </div>
+    </div>
+    <div id="habit-groups"></div>
+    <form id="habit-form" class="add-row">
+      <input id="habit-input" placeholder="Nuevo hábito…" autocomplete="off" maxlength="60">
+      <select id="habit-group" aria-label="Momento del día">
+        <option value="morning">Mañana</option>
+        <option value="afternoon">Tarde</option>
+        <option value="evening">Noche</option>
+      </select>
+      <button class="add-btn" type="submit" aria-label="Agregar hábito" onmousedown="event.preventDefault()">+</button>
+    </form>
+    <p class="hint muted small" id="habit-hint">Mantén presionado un hábito para editarlo.</p>
+  </section>
+
+  <!-- FOCUS -->
+  <section id="tab-focus" class="tab">
+    <div class="focus-week">
+      <div class="fw-head"><span>Esta semana</span><span id="focus-today"></span></div>
+      <div class="fw-bars" id="focus-bars"></div>
+    </div>
+    <div class="card center">
+      <div class="seg" id="mode-seg">
+        <button data-mode="focus" class="on">Foco</button>
+        <button data-mode="break">Descanso</button>
+      </div>
+      <div id="focus-task" class="focus-task"></div>
+      <div class="ring-wrap">
+        <svg viewBox="0 0 120 120" class="ring">
+          <circle cx="60" cy="60" r="52" class="ring-bg"/>
+          <circle cx="60" cy="60" r="52" class="ring-fg" id="ring"/>
+        </svg>
+        <div class="ring-text" id="timer">25:00</div>
+      </div>
+      <div class="row-center">
+        <button id="timer-start" class="btn big">Iniciar</button>
+        <button id="timer-reset" class="btn ghost big">Reiniciar</button>
+      </div>
+      <div id="yt-wrap" class="yt-wrap"><div id="yt-player"></div></div>
+      <div class="focus-opts">
+        <label>Tarea<select id="focus-pick"></select></label>
+        <label>Sonido<button type="button" id="sound-btn" class="sound-btn">♫ Silencio</button></label>
+      </div>
+    </div>
+  </section>
+
+  <!-- HEALTH -->
+  <section id="tab-health" class="tab">
+    <div class="card">
+      <div class="card-head"><h3>Agua</h3><span id="water-label" class="chip"></span></div>
+      <div id="water-glasses" class="glasses"></div>
+      <div class="row-center">
+        <button id="water-minus" class="btn ghost">−1 vaso</button>
+        <button id="water-plus" class="btn">+1 vaso</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Sueño</h3><span id="sleep-label" class="chip"></span></div>
+      <input type="range" id="sleep-range" min="0" max="12" step="0.5" value="0">
+      <div class="scale small muted"><span>0 h</span><span>6 h</span><span>12 h</span></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Ánimo</h3><span id="mood-label" class="chip"></span></div>
+      <div class="moods" id="moods">
+        <button data-m="1">😞</button><button data-m="2">😕</button><button data-m="3">😐</button><button data-m="4">🙂</button><button data-m="5">😄</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Últimos 7 días</h3></div>
+      <p class="small muted lbl">Agua (vasos)</p><div class="bars" id="water-bars"></div>
+      <p class="small muted lbl">Sueño (horas)</p><div class="bars" id="sleep-bars"></div>
+      <p class="small muted lbl">Ánimo</p><div class="bars" id="mood-bars"></div>
+    </div>
+  </section>
+
+  <!-- SUMMARY -->
+  <section id="tab-summary" class="tab">
+    <div class="card">
+      <div class="cal-head">
+        <button class="ghost-ic" id="sum-prev" aria-label="Mes anterior">‹</button>
+        <span id="sum-title"></span>
+        <button class="ghost-ic" id="sum-next" aria-label="Mes siguiente">›</button>
+      </div>
+      <div id="hcal-track" class="hcal-track"></div>
+      <div id="hcal-dots" class="hcal-dots"></div>
+    </div>
+    <div class="card" id="week-card"></div>
+    <div class="card" id="trend-card"></div>
+    <div class="stats" id="month-stats"></div>
+    <div class="card" id="proj-summary"></div>
+    <div class="card" id="day-detail"></div>
+  </section>
+
+  <!-- REPORTE -->
+  <!-- GOALS -->
+  <section id="tab-goals" class="tab">
+    <div class="card level-card" id="level-card"></div>
+    <div id="goals-active"></div>
+    <button class="btn big goal-new" id="goal-new">Nueva meta</button>
+    <div id="goals-done"></div>
+  </section>
+
+  <section id="tab-report" class="tab">
+    <div class="card rep-nav">
+      <button class="ghost-ic" id="rep-prev" aria-label="Día anterior">‹</button>
+      <span id="rep-title"></span>
+      <button class="ghost-ic" id="rep-next" aria-label="Día siguiente">›</button>
+    </div>
+    <div id="report-body"></div>
+  </section>
+</main>
+
+<nav class="tabbar">
+  <button data-tab="tasks" class="on" aria-label="Tasks">
+    <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span>Tasks</span>
+  </button>
+  <button data-tab="focus" aria-label="Focus">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 3h5"/></svg><span>Focus</span>
+  </button>
+  <button data-tab="habits" aria-label="Habits">
+    <svg viewBox="0 0 24 24"><path d="M5 19c0-7 4-12 14-14-1 9-6 14-14 14z"/><path d="M5 19l7-7"/></svg><span>Habits</span>
+  </button>
+  <button data-tab="goals" aria-label="Goals">
+    <svg viewBox="0 0 24 24"><path d="M6 21V4M6 4h11l-2.5 4L17 12H6"/></svg><span>Goals</span>
+  </button>
+  <button data-tab="summary" aria-label="Summary">
+    <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span>Summary</span>
+  </button>
+</nav>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<dialog id="goal-wiz" class="sheet">
+  <form method="dialog" class="settings goal-wiz">
+    <div class="sheet-head"><div class="wiz-dots" id="gw-dots"></div><button class="btn ghost" value="cancel">Cerrar</button></div>
+    <div class="gw-step" data-s="0">
+      <h2>¿Qué meta quieres lograr?</h2>
+      <input id="gw-title" class="ob-input" maxlength="80" placeholder="Ej. Terminar el paper" autocomplete="off">
+      <div class="gw-chips" id="gw-title-sug"></div>
+    </div>
+    <div class="gw-step" data-s="1">
+      <h2>¿En cuántos días?</h2>
+      <div class="gw-chips" id="gw-days"></div>
+      <label class="gw-custom">Otro<input id="gw-days-n" type="number" min="1" max="365" inputmode="numeric"></label>
+      <p class="small muted" id="gw-end"></p>
+    </div>
+    <div class="gw-step" data-s="2">
+      <h2>¿La divides en pasos?</h2>
+      <p class="small muted">Opcional. Cada paso que completes suma puntos y lo puedes mandar a tus tareas del día.</p>
+      <div id="gw-steps"></div>
+      <div class="gw-add"><input id="gw-step-new" class="ob-input" placeholder="Ej. Escribir la discusión" autocomplete="off"><button type="button" class="btn ghost" id="gw-step-add">Agregar</button></div>
+    </div>
+    <div class="gw-step" data-s="3">
+      <h2>Tu pacto</h2>
+      <p class="small muted">Opcional. Algo que harás o dejarás de hacer hasta lograrlo. Cada día que lo cumplas suma puntos.</p>
+      <div class="ob-seg" id="gw-pact-type"><button type="button" data-t="no" class="on">No haré…</button><button type="button" data-t="si">Haré…</button></div>
+      <input id="gw-pact" class="ob-input" maxlength="80" placeholder="Ej. tomar Coca-Cola" autocomplete="off">
+      <div class="gw-chips" id="gw-pact-sug"></div>
+    </div>
+    <div class="gw-step" data-s="4">
+      <h2>Tu premio</h2>
+      <p class="small muted">Opcional. Qué te darás cuando lo logres.</p>
+      <input id="gw-reward" class="ob-input" maxlength="80" placeholder="Ej. Una cena en mi lugar favorito" autocomplete="off">
+      <div class="gw-summary" id="gw-summary"></div>
+    </div>
+    <div class="gw-nav"><button type="button" class="btn ghost" id="gw-back">Atrás</button><button type="button" class="btn" id="gw-next">Siguiente</button></div>
+  </form>
+</dialog>
+
+<dialog id="profile-sheet" class="sheet">
+  <form method="dialog" class="settings">
+    <div class="sheet-head"><span class="small muted">Perfil</span><button class="btn ghost" value="close">Listo</button></div>
+    <div id="pf-body"></div>
+  </form>
+</dialog>
+
+<div id="goal-party" class="goal-party" hidden>
+  <div class="gp-card">
+    <div class="gp-burst" aria-hidden="true"></div>
+    <h2 id="gp-title">¡Meta lograda!</h2>
+    <p id="gp-text"></p>
+    <p class="gp-xp" id="gp-xp"></p>
+    <button class="btn big" id="gp-ok">¡Vamos!</button>
+  </div>
+</div>
+
+<dialog id="sounds" class="sheet">
+  <form method="dialog" class="settings">
+    <div class="sheet-head"><h2>Sonidos</h2><button class="btn ghost" value="close">Listo</button></div>
+    <p class="small muted" style="margin:0">Toca una categoría y combina los sonidos que quieras. Suenan mientras corre el foco; aquí los puedes probar.</p>
+    <details class="mix-group" id="amb-group">
+      <summary>Ambiente <span id="amb-count" class="muted small"></span></summary>
+      <div id="mix-ambient"></div>
+    </details>
+    <details class="mix-group" id="other-group">
+      <summary>Lugares y foco <span id="other-count" class="muted small"></span></summary>
+      <div id="mix-other"></div>
+    </details>
+    <details class="mix-group" id="music-group">
+      <summary>Música <span id="music-now" class="muted small"></span></summary>
+      <p class="small muted" style="margin:4px 0 8px">Se reproduce desde YouTube y necesita internet. Elige una a la vez.</p>
+      <div id="mix-music"></div>
+      <div class="sub-form" style="margin-top:8px"><input id="yt-link" placeholder="Pega un link de YouTube (ej. jazz de cafetería)…"><button type="button" id="yt-add" aria-label="Usar link">+</button></div>
+    </details>
+    <button type="button" class="mini" id="mix-stop">Silenciar todo</button>
+  </form>
+</dialog>
+
+<dialog id="habit-edit" class="sheet">
+  <form method="dialog" class="settings he-form">
+    <h2>Editar hábito</h2>
+    <label class="ob-label" style="display:block">Nombre<input id="he-name" class="ob-input" maxlength="60"></label>
+    <div>
+      <span class="ob-label">Momento del día</span>
+      <div class="ob-seg he-groups" id="he-groups">
+        <button type="button" data-g="morning">☀︎ Mañana</button>
+        <button type="button" data-g="afternoon">◐ Tarde</button>
+        <button type="button" data-g="evening">☾ Noche</button>
+      </div>
+    </div>
+    <div>
+      <span class="ob-label">Frecuencia</span>
+      <div class="ob-seg he-groups" id="he-freq">
+        <button type="button" data-f="daily">Cada día</button>
+        <button type="button" data-f="days">Algunos días</button>
+        <button type="button" data-f="weekly">Veces por semana</button>
+      </div>
+      <div class="ob-days he-days" id="he-days"></div>
+      <div class="ob-goal he-times" id="he-times"><span>Veces por semana</span><div class="stepper"><button type="button" data-t="-1">−</button><b id="he-times-n">3</b><button type="button" data-t="1">+</button></div></div>
+    </div>
+    <div>
+      <span class="ob-label">Meta cada vez</span>
+      <div class="he-target">
+        <div class="stepper"><button type="button" data-q="-1">−</button><b id="he-target-n">1</b><button type="button" data-q="1">+</button></div>
+        <input id="he-unit" class="ob-input" maxlength="16" placeholder="unidad (vasos, páginas, min)">
+      </div>
+      <p class="small muted he-note">Con meta 1 se marca con un toque; con más, cada toque suma 1.</p>
+    </div>
+    <div>
+      <span class="ob-label">Recordatorio</span>
+      <div class="he-reminder">
+        <input type="time" id="he-time" class="ob-input">
+        <button type="button" class="mini" id="he-ics">Añadir al calendario del iPhone</button>
+      </div>
+      <p class="small muted he-note">La app te avisa si está abierta; para un aviso seguro aunque esté cerrada, añádelo al calendario.</p>
+    </div>
+    <div class="he-actions">
+      <div class="row"><button class="btn ghost" value="cancel">Cancelar</button><button class="btn" value="save">Guardar</button></div>
+      <button type="button" class="he-delete" id="he-delete">Borrar este hábito</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="onboard" class="onboard" aria-modal="true" role="dialog"><div class="ob-card"></div></div>
+
+<dialog id="hours">
+  <form method="dialog" class="settings">
+    <h2>Horario laboral</h2>
+    <p class="small muted" style="margin:0">Se usa para calcular a qué hora terminarías tus tareas y avisarte si te pasas.</p>
+    <label>Inicio <input type="time" id="h-start"></label>
+    <label>Término <input type="time" id="h-end"></label>
+    <div class="row-end" style="gap:8px"><button class="btn ghost" value="cancel">Cancelar</button><button class="btn" value="save">Guardar</button></div>
+  </form>
+</dialog>
+
+<dialog id="settings">
+  <form method="dialog" class="settings">
+    <h2>Ajustes</h2>
+    <div id="account-box"></div>
+    <label>Tema <select id="set-theme"><option value="auto">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label>
+    <label>Minutos de foco <input type="number" id="set-focus" min="1" max="120"></label>
+    <label>Minutos de descanso <input type="number" id="set-break" min="1" max="60"></label>
+    <label class="hidden">Meta de agua (vasos) <input type="number" id="set-water" min="1" max="20"></label>
+    <hr>
+    <h3>Horario laboral</h3>
+    <label>Inicio <input type="time" id="set-wstart"></label>
+    <label>Término <input type="time" id="set-wend"></label>
+    <hr>
+    <h3>Etiquetas</h3>
+    <ul id="set-projects" class="set-projects"></ul>
+    <div class="sub-form"><input id="new-project" placeholder="Nueva etiqueta…" maxlength="30"><button type="button" id="add-project" aria-label="Agregar etiqueta">+</button></div>
+    <hr>
+    <h3>Agua, sueño y ánimo</h3>
+    <p class="small muted">Ahora viven en Sigma Fit, junto a tu entrenamiento y alimentación. Exporta tu historial y en Sigma Fit ve a Ajustes → "Traer agua, sueño y ánimo desde Phi Tasks".</p>
+    <div class="row-center">
+      <button type="button" id="export-health" class="btn ghost">Exportar salud</button>
+      <a class="btn ghost" href="https://matinavea-lab.github.io/sigma-fit/" target="_blank" rel="noopener">Abrir Sigma Fit</a>
+    </div>
+    <hr>
+    <h3>Apoya el proyecto</h3>
+    <p class="small muted">Phi Tasks es gratis y sin publicidad. Si te sirve, cuéntalo en una opinión o ayuda a mantenerla.</p>
+    <div class="row-center">
+      <a class="btn ghost" href="https://matinavea-lab.github.io/apps/phi-tasks/#opiniones" target="_blank" rel="noopener">Dejar una opinión</a>
+      <a class="btn hidden" data-donate target="_blank" rel="noopener">Aportar</a>
+    </div>
+    <hr>
+    <p class="small muted">Tus datos se guardan solo en este teléfono. Haz un respaldo de vez en cuando.</p>
+    <div class="row-center">
+      <button type="button" id="export" class="btn ghost">Exportar respaldo</button>
+      <label class="btn ghost file">Importar<input type="file" id="import" accept="application/json" hidden></label>
+    </div>
+    <div class="row-end"><button class="btn" value="save">Listo</button></div>
+  </form>
+</dialog>
+
+<script src="config.js?v=1"></script>
+<script src="vendor/supabase.js?v=1"></script>
+<script src="app.js?v=202612090400"></script>
+<script>addEventListener('load',function(){setTimeout(function(){var s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(function(){s.remove()},500)}},300)});</script>
+</body>
+</html>
