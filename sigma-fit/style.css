@@ -528,3 +528,14 @@ h1 { font-weight: 600; }
 .tracker.paused .tk-btn#tk-pause { background: var(--accent); color: var(--on-accent); }
 .tk-hint { text-align: center; font-size: 11.5px; color: var(--faint); margin-top: 12px; }
 .tracker .leaflet-control-attribution { margin-bottom: 300px !important; }
+
+/* cerrar hojas */
+.sheet-body { position: relative; }
+.sheet-x { position: absolute; top: 10px; right: 12px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--surface-2); color: var(--text); font-size: 22px; line-height: 1; display: grid; place-items: center; z-index: 5; }
+.sheet-head { padding-right: 44px; }
+/* deslizar para eliminar */
+.sw { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
+.sw:last-child { border-bottom: 0; }
+.sw .list-row { border-bottom: 0; }
+.sw-in { position: relative; background: var(--card); transition: transform .2s ease; will-change: transform; }
+.sw-del { position: absolute; top: 0; right: 0; bottom: 0; width: 96px; border: 0; background: #FF5A4E; color: #fff; font: inherit; font-weight: 600; font-size: 14px; }

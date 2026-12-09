@@ -72,7 +72,8 @@
   const sheet = $('#sheet');
   let sheetClose = null;
   function openSheet(html, mount) {
-    $('#sheet-body').innerHTML = `<div class="grab"></div>${html}`;
+    $('#sheet-body').innerHTML = `<div class="grab"></div><button class="sheet-x" type="button" aria-label="Cerrar">×</button>${html}`;
+    $('#sheet-body .sheet-x').addEventListener('click', closeSheet);
     if (!sheet.open) sheet.showModal();
     $('#sheet-body').scrollTop = 0;
     if (mount) mount($('#sheet-body'));
@@ -401,7 +402,8 @@
       <button class="btn block" id="t-free" style="margin-top:8px">Entreno libre</button>
       ${activitiesSection()}
       <div class="sec"><h3>Historial del gym</h3><span class="small muted">${ss.length} sesiones</span></div>
-      <div class="card list">${ss.length ? ss.slice(0, 25).map((s) => `<div class="list-row tap" data-sess="${s.id}"><div class="grow"><b>${esc(s.name)}${(s.prs || []).length ? `<span class="pr-badge">${s.prs.length} récord${s.prs.length > 1 ? 's' : ''}</span>` : ''}</b><span>${fmtDay(s.date, { weekday: 'short', day: 'numeric', month: 'short' })} · ${mins(s.end - s.start)} · ${sessionSets(s)} series</span></div><div class="end num">${fmt(sessionVolume(s))} kg</div></div>`).join('') : '<p class="empty">Tus sesiones terminadas aparecerán aquí.</p>'}</div>`;
+      <div class="card list">${ss.length ? ss.slice(0, 25).map((s) => swipeRow('sessions', s.id, `<div class="list-row tap" data-sess="${s.id}"><div class="grow"><b>${esc(s.name)}${(s.prs || []).length ? `<span class="pr-badge">${s.prs.length} récord${s.prs.length > 1 ? 's' : ''}</span>` : ''}</b><span>${fmtDay(s.date, { weekday: 'short', day: 'numeric', month: 'short' })} · ${mins(s.end - s.start)} · ${sessionSets(s)} series</span></div><div class="end num">${fmt(sessionVolume(s))} kg</div></div>`)).join('') : '<p class="empty">Tus sesiones terminadas aparecerán aquí.</p>'}</div>
+      ${ss.length ? '<p class="note">Desliza una sesión hacia la izquierda para eliminarla.</p>' : ''}`;
     const rs = $('#t-resume'); if (rs) rs.addEventListener('click', showSession);
     $('#t-new').addEventListener('click', () => editRoutine(null));
     $('#t-suggest').addEventListener('click', () => suggestPlan());
@@ -1129,6 +1131,39 @@
     return `<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true"><path d="${d}"/></svg>`;
   }
 
+  // Deslizar a la izquierda para eliminar (actividades y sesiones)
+  function swipeRow(list, id, inner) { return `<div class="sw" data-swl="${list}" data-swid="${id}"><button class="sw-del" type="button" aria-label="Eliminar">Eliminar</button><div class="sw-in">${inner}</div></div>`; }
+  let swX = 0, swY = 0, swEl = null, swDx = 0, swMoved = false;
+  const closeSwipes = (except) => $$('.sw.open').forEach((x) => { if (x !== except) { x.classList.remove('open'); x.querySelector('.sw-in').style.transform = ''; } });
+  document.addEventListener('touchstart', (e) => { const w = e.target.closest('.sw'); if (!w || e.target.closest('.sw-del')) return; swEl = w; swX = e.touches[0].clientX; swY = e.touches[0].clientY; swDx = 0; swMoved = false; closeSwipes(w); }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!swEl) return;
+    const dx = e.touches[0].clientX - swX, dy = e.touches[0].clientY - swY;
+    if (!swMoved && Math.abs(dy) > Math.abs(dx)) { swEl = null; return; }
+    if (Math.abs(dx) > 6) swMoved = true;
+    const base = swEl.classList.contains('open') ? -96 : 0;
+    swDx = Math.min(0, Math.max(-120, base + dx));
+    swEl.querySelector('.sw-in').style.transition = 'none';
+    swEl.querySelector('.sw-in').style.transform = `translateX(${swDx}px)`;
+  }, { passive: true });
+  document.addEventListener('touchend', () => {
+    if (!swEl) return;
+    const inn = swEl.querySelector('.sw-in'); inn.style.transition = '';
+    const open = swDx < -48; swEl.classList.toggle('open', open); inn.style.transform = open ? 'translateX(-96px)' : '';
+    if (swMoved) { swEl.dataset.justSwiped = '1'; setTimeout(() => { if (swEl) delete swEl.dataset.justSwiped; }, 350); }
+    swEl = null;
+  });
+  document.addEventListener('click', (e) => {
+    const del = e.target.closest('.sw-del');
+    if (del) {
+      const w = del.closest('.sw'), list = w.dataset.swl, id = w.dataset.swid;
+      remove(list, id); save(); toast(list === 'activities' ? 'Actividad eliminada' : 'Sesión eliminada'); render(); return;
+    }
+    const w = e.target.closest('.sw');
+    if (w && (w.dataset.justSwiped || w.classList.contains('open'))) { e.stopPropagation(); e.preventDefault(); if (!w.dataset.justSwiped) closeSwipes(); }
+    else if (!w) closeSwipes();
+  }, true);
+
   // Leaflet (mapas) se carga solo cuando se necesita
   let leafletP = null;
   function loadLeaflet() {
@@ -1420,14 +1455,15 @@
   }
   function activityRow(a) {
     const s = sportById(a.sport);
-    return `<div class="list-row tap" data-act="${a.id}">${(a.route || []).length > 1 ? `<span class="act-thumb">${routeSvg(a.route)}</span>` : `<span class="act-thumb emo">${s.ic}</span>`}
-      <div class="grow"><b>${esc(s.name)}${a.source === 'reloj' ? ' <span class="pr-badge">reloj</span>' : a.source === 'gps' ? ' <span class="pr-badge">GPS</span>' : ''}</b><span>${fmtDay(a.date, { weekday: 'short', day: 'numeric', month: 'short' })} · ${fmtDur(a.min)}${a.km ? ` · ${fmt(a.km, 2)} km` : ''}</span></div><div class="end num">${fmt(a.kcal)} kcal</div></div>`;
+    return swipeRow('activities', a.id, `<div class="list-row tap" data-act="${a.id}">${(a.route || []).length > 1 ? `<span class="act-thumb">${routeSvg(a.route)}</span>` : `<span class="act-thumb emo">${s.ic}</span>`}
+      <div class="grow"><b>${esc(s.name)}${a.source === 'reloj' ? ' <span class="pr-badge">reloj</span>' : a.source === 'gps' ? ' <span class="pr-badge">GPS</span>' : ''}</b><span>${fmtDay(a.date, { weekday: 'short', day: 'numeric', month: 'short' })} · ${fmtDur(a.min)}${a.km ? ` · ${fmt(a.km, 2)} km` : ''}</span></div><div class="end num">${fmt(a.kcal)} kcal</div></div>`);
   }
   function activitiesSection() {
     const list = state.activities.slice().sort((x, y) => (y.date.localeCompare(x.date)) || ((y.start || 0) - (x.start || 0)));
     return `<div class="sec"><h3>Deportes y actividad</h3><span class="small muted">${list.length} registradas</span></div>
       <div class="act-actions"><button class="act-btn" id="ta-add"><span>⚽</span>Registrar deporte</button><button class="act-btn" id="ta-gps"><span>🏃</span>Salir con GPS</button><button class="act-btn" id="ta-imp"><span>⌚</span>Importar del reloj</button></div>
-      <div class="card list">${list.length ? list.slice(0, 8).map(activityRow).join('') : '<p class="empty">Fútbol, futbolito, básquet, tenis, trote o bici: todo cuenta para tu semana.</p>'}</div>`;
+      <div class="card list">${list.length ? list.slice(0, 8).map(activityRow).join('') : '<p class="empty">Fútbol, futbolito, básquet, tenis, trote o bici: todo cuenta para tu semana.</p>'}</div>
+      ${list.length ? '<p class="note">Toca una actividad para ver el detalle, o deslízala hacia la izquierda para eliminarla.</p>' : ''}`;
   }
   function bindActivities(root) {
     const a1 = $('#ta-add', root); if (a1) a1.addEventListener('click', () => openActivityForm());
