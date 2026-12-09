@@ -1016,6 +1016,7 @@
         <div class="row-btns"><button class="btn" id="s-export">Exportar respaldo</button><button class="btn" id="s-import">Importar</button></div>
         <input type="file" id="s-file" accept="application/json,.json" class="hidden">
         <button class="btn block" id="s-phi" style="margin-top:8px">Traer agua, sueño y ánimo desde Phi Tasks</button>
+        <button class="btn block" id="s-news" style="margin-top:8px">Ver novedades de la app</button>
         <button class="btn block danger" id="s-wipe" style="margin-top:8px">Borrar todo de este teléfono</button>
       </div>
       <div class="sec"><h3>Apoya el proyecto</h3></div>
@@ -1034,6 +1035,7 @@
     $$('[data-c]').forEach((x) => x.addEventListener('change', () => { state.custom[x.dataset.c] = Math.max(0, parseInt(x.value, 10) || 0); save(); renderSettings(); }));
     $('#s-mode').addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (!b) return; p.foodMode = b.dataset.m; save(); renderSettings(); });
     $('#s-theme').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (!b) return; setTheme(b.dataset.t); renderSettings(); });
+    $('#s-news').addEventListener('click', () => { closeSheet(); setTimeout(() => window.showNews && showNews({ all: true }), 80); });
     $('#s-export').addEventListener('click', () => {
       const blob = new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' });
       const a2 = document.createElement('a'); a2.href = URL.createObjectURL(blob); a2.download = `sigma-fit-respaldo-${dayKey()}.json`; a2.click(); setTimeout(() => URL.revokeObjectURL(a2.href), 2000);
@@ -2385,6 +2387,7 @@
       if (user) { vault = await loadVault().catch(() => null); await loadProfile(); }
     }
     if (!P().onboarded) openOnboarding();
+    if (window.showNews) showNews({ isNew: !P().onboarded, actions: { community: () => go('community') } });
     checkAchievements(true);
     render();
     if (state.active) showSession();

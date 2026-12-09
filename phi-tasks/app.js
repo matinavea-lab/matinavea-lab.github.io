@@ -2024,6 +2024,8 @@
   renderAll();
   showTab('tasks');
   if (!state.profile.onboarded) openOnboarding(false);
+  if (window.showNews) showNews({ isNew: !state.profile.onboarded });
+  $('#see-news').addEventListener('click', () => { const d = $('#see-news').closest('dialog'); if (d && d.open) d.close(); setTimeout(() => window.showNews && showNews({ all: true }), 80); });
 
   let lastDay = dayKey();
   document.addEventListener('visibilitychange', () => {

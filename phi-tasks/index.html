@@ -397,6 +397,9 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
     <ul id="set-projects" class="set-projects"></ul>
     <div class="sub-form"><input id="new-project" placeholder="Nueva etiqueta…" maxlength="30"><button type="button" id="add-project" aria-label="Agregar etiqueta">+</button></div>
     <hr>
+    <h3>Novedades</h3>
+    <div class="row-center"><button type="button" id="see-news" class="btn ghost">Ver novedades de la app</button></div>
+    <hr>
     <h3>Agua, sueño y ánimo</h3>
     <p class="small muted">Ahora viven en Sigma Fit, junto a tu entrenamiento y alimentación. Exporta tu historial y en Sigma Fit ve a Ajustes → "Traer agua, sueño y ánimo desde Phi Tasks".</p>
     <div class="row-center">
@@ -422,7 +425,8 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
 
 <script src="config.js?v=1"></script>
 <script src="vendor/supabase.js?v=1"></script>
-<script src="app.js?v=202612090440"></script>
+<script src="news.js?v=1"></script>
+<script src="app.js?v=202612091330"></script>
 <script>addEventListener('load',function(){setTimeout(function(){var s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(function(){s.remove()},500)}},300)});</script>
 </body>
 </html>
