@@ -18,7 +18,7 @@
 <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/splash-828x1792.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=202612090440">
+<link rel="stylesheet" href="style.css?v=202612091400">
 <script>/* aplicar el tema antes de dibujar, para evitar parpadeo */
 try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
   var light = t === 'light' || (t !== 'dark' && matchMedia('(prefers-color-scheme: light)').matches);
@@ -95,6 +95,7 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
         <button class="add-btn" type="submit" aria-label="Agregar" onmousedown="event.preventDefault()">+</button>
       </div>
       <div class="chip-row" id="proj-pick"></div>
+      <button type="button" class="ai-link" id="ai-open" onmousedown="event.preventDefault()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Pegar pasos desde la IA</button>
     </form>
 
     <div class="chip-row filter" id="proj-filter"></div>
@@ -301,6 +302,25 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
   </div>
 </div>
 
+<dialog id="ai-sheet" class="sheet">
+  <form method="dialog" class="settings" id="ai-form">
+    <div class="sheet-head"><h2 id="ai-h">Pegar desde la IA</h2><button class="btn ghost" value="close">Cerrar</button></div>
+    <label class="ai-lab" id="ai-title-wrap">Tarea<input id="ai-title" maxlength="120" placeholder="Ej. Escribir el paper de la tesis" autocomplete="off"></label>
+    <div class="ai-step">
+      <p class="small"><b>1.</b> Copia esta instrucción y pégala en ChatGPT, Claude u otra IA:</p>
+      <p class="ai-prompt" id="ai-prompt"></p>
+      <button type="button" class="mini" id="ai-copy">Copiar instrucción</button>
+    </div>
+    <div class="ai-step">
+      <p class="small"><b>2.</b> Pega aquí su respuesta. Cada paso de la lista será una subtarea:</p>
+      <textarea id="ai-text" rows="6" placeholder="1. Definir la pregunta de investigación&#10;2. Revisar la bibliografía&#10;3. Escribir los métodos…"></textarea>
+      <button type="button" class="mini" id="ai-clip">Pegar del portapapeles</button>
+    </div>
+    <ul class="ai-prev" id="ai-prev"></ul>
+    <button type="button" class="btn primary block" id="ai-ok" disabled>Crear tarea</button>
+  </form>
+</dialog>
+
 <dialog id="sounds" class="sheet">
   <form method="dialog" class="settings">
     <div class="sheet-head"><h2>Sonidos</h2><button class="btn ghost" value="close">Listo</button></div>
@@ -425,8 +445,8 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
 
 <script src="config.js?v=1"></script>
 <script src="vendor/supabase.js?v=1"></script>
-<script src="news.js?v=1"></script>
-<script src="app.js?v=202612091330"></script>
+<script src="news.js?v=2"></script>
+<script src="app.js?v=202612091400"></script>
 <script>addEventListener('load',function(){setTimeout(function(){var s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(function(){s.remove()},500)}},300)});</script>
 </body>
 </html>

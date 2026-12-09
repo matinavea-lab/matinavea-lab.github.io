@@ -3,6 +3,12 @@
   const APP = 'Novedades de Phi Tasks';
   const SEEN = 'phi-news-seen';
   const NEWS = [
+    { id: '2026-12-09b', title: 'Pega los pasos que te dio la IA', items: [
+      ['Pegar pasos desde la IA', 'Bajo "Nueva tarea" toca ✦ Pegar pasos desde la IA. Pega la lista que te dio ChatGPT, Claude u otra y cada paso queda como subtarea.'],
+      ['Instrucción lista para copiar', 'Te damos el texto para pedirle a la IA los pasos en el formato justo.'],
+      ['Elige cuáles', 'Antes de crear la tarea puedes desmarcar los pasos que no quieras.'],
+      ['También en tareas existentes', 'Abre una tarea y usa "Pegar pasos desde la IA" para sumarle subtareas.'],
+    ] },
     { id: '2026-12-09', title: 'Pomodoro con avisos y tu cuenta', items: [
       ['Foco hasta las HH:MM', 'Al iniciar un pomodoro queda un aviso fijo con la hora en que termina.'],
       ['Aviso al terminar', 'Te llega una notificación con un consejo para la pausa, aunque cierres la app. Requiere cuenta y avisos activados.'],

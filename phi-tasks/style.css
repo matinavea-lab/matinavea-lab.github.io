@@ -783,3 +783,20 @@ b, strong { font-weight: 600; }
 .pw-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; font-size: 16px; opacity: .7; }
 .au-check { display: flex; align-items: center; gap: 10px; }
 .link-btn { border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; margin-top: 8px; padding: 4px 0; }
+
+/* Pegar pasos desde la IA */
+.ai-link { display: inline-flex; align-items: center; gap: 6px; margin: 8px 2px 0; padding: 4px 2px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; }
+.ai-link svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.ai-lab { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+.ai-lab input { display: block; width: 100%; margin-top: 6px; }
+.ai-step { margin: 12px 0; }
+.ai-step p { margin: 0 0 6px; }
+.ai-prompt { background: var(--surface-hi, var(--surface)); border: 1px dashed var(--line); border-radius: 12px; padding: 10px 12px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+#ai-text { width: 100%; min-height: 110px; resize: vertical; margin-bottom: 6px; }
+.ai-prev { list-style: none; margin: 8px 0 12px; padding: 0; }
+.ai-prev:empty { display: none; }
+.ai-prev li { display: flex; align-items: center; gap: 10px; padding: 7px 2px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.ai-prev li.off span { color: var(--faint); text-decoration: line-through; }
+.ai-prev input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+.ai-sub { margin-top: 6px; }
+#ai-text { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; outline: none; box-sizing: border-box; }

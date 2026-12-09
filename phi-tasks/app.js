@@ -320,6 +320,82 @@
     $('#task-input').focus(); showOpts();
   });
 
+  // ---------- Pegar pasos desde la IA: convierte una lista en subtareas ----------
+  const MARK = /^(\s*)(?:[-*•·–—▪◦●○■□✓✔→>]+|\d{1,2}[.)\-:]|\(?\d{1,2}\)|[a-zA-Z][.)]|paso\s+\d+\s*[:.)-]?|\[[ xX]?\])\s+/i;
+  const CHATTY = /^(aqu[ií] tienes|claro|por supuesto|te propongo|estos son|estas son|a continuaci[oó]n|espero que|si quieres|¿quieres|puedo ayudarte|¡?[eé]xito|recuerda|nota:|consejo:|tips?:)/i;
+  const cleanLine = (l) => l.replace(/\*\*|__|`/g, '').replace(/^#+\s*/, '').replace(/^\[[ xX]?\]\s*/, '').replace(/\s+/g, ' ').trim();
+  function parseAiSteps(text) {
+    const raw = String(text || '').replace(/\r/g, '').split('\n').filter((l) => l.trim());
+    const marked = raw.map((l) => { const m = l.match(MARK); return m ? { ind: m[1].replace(/\t/g, '    ').length, t: cleanLine(l.slice(m[0].length)) } : null; });
+    let steps, title = '';
+    if (marked.filter(Boolean).length >= 2) {
+      const minInd = Math.min(...marked.filter(Boolean).map((x) => x.ind));
+      steps = marked.filter((x) => x && x.ind <= minInd + 1).map((x) => x.t);
+      // un encabezado antes de la lista puede ser el nombre de la tarea
+      const first = raw.findIndex((l, i) => marked[i]);
+      const head = raw.slice(0, first).map(cleanLine).filter((l) => l && !CHATTY.test(l));
+      if (head.length) title = head[head.length - 1].replace(/:$/, '');
+    } else {
+      steps = raw.map(cleanLine).filter((l) => l && !CHATTY.test(l) && !/:$/.test(l));
+    }
+    steps = steps.map((s) => s.replace(/[.;]$/, '').trim()).filter((s) => s.length > 1).map((s) => (s.length > 100 ? s.slice(0, 99).trimEnd() + '…' : s));
+    return { title: title.slice(0, 120), steps: steps.slice(0, 30) };
+  }
+  let aiTarget = null, aiSteps = [];
+  const aiPrompt = (t) => `Divide la tarea «${t || '(escribe aquí tu tarea)'}» en pasos concretos y cortos que pueda ir tachando. Responde solo con una lista numerada, un paso por línea, sin explicaciones.`;
+  function openAi(task) {
+    aiTarget = task || null; aiSteps = [];
+    $('#ai-h').textContent = task ? 'Pegar pasos en esta tarea' : 'Pegar desde la IA';
+    $('#ai-title-wrap').classList.toggle('hidden', !!task);
+    $('#ai-title').value = task ? task.title : $('#task-input').value.trim();
+    $('#ai-text').value = '';
+    renderAi();
+    $('#ai-sheet').showModal();
+  }
+  function renderAi() {
+    const title = aiTarget ? aiTarget.title : $('#ai-title').value.trim();
+    $('#ai-prompt').textContent = aiPrompt(title);
+    $('#ai-prev').innerHTML = aiSteps.map((s, i) => `<li class="${s.on ? '' : 'off'}"><input type="checkbox" data-i="${i}" ${s.on ? 'checked' : ''} aria-label="Incluir paso"><span>${esc(s.t)}</span></li>`).join('');
+    const n = aiSteps.filter((s) => s.on).length;
+    $('#ai-ok').disabled = !n || (!aiTarget && !$('#ai-title').value.trim());
+    $('#ai-ok').textContent = aiTarget ? `Agregar ${n} ${n === 1 ? 'subtarea' : 'subtareas'}` : `Crear tarea con ${n} ${n === 1 ? 'subtarea' : 'subtareas'}`;
+  }
+  function readAi() {
+    const r = parseAiSteps($('#ai-text').value);
+    aiSteps = r.steps.map((t) => ({ t, on: true }));
+    if (!aiTarget && !$('#ai-title').value.trim() && r.title) $('#ai-title').value = r.title;
+    renderAi();
+  }
+  $('#ai-open').addEventListener('click', () => openAi());
+  $('#ai-title').addEventListener('input', renderAi);
+  $('#ai-text').addEventListener('input', readAi);
+  $('#ai-prev').addEventListener('change', (e) => { const i = e.target.dataset.i; if (i == null) return; aiSteps[i].on = e.target.checked; renderAi(); });
+  $('#ai-copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('#ai-prompt').textContent); toast('Instrucción copiada. Pégala en tu IA'); } catch (e) { toast('No se pudo copiar; selecciónala y cópiala'); }
+  });
+  $('#ai-clip').addEventListener('click', async () => {
+    try { const t = await navigator.clipboard.readText(); if (!t) { toast('El portapapeles está vacío'); return; } $('#ai-text').value = t; readAi(); }
+    catch (e) { toast('Mantén presionado el cuadro y elige Pegar'); $('#ai-text').focus(); }
+  });
+  $('#ai-ok').addEventListener('click', () => {
+    const subs = aiSteps.filter((s) => s.on).map((s) => ({ id: uid(), title: s.t, done: false }));
+    if (!subs.length) return;
+    if (aiTarget) {
+      aiTarget.subs.push(...subs);
+      toast(`${subs.length} ${subs.length === 1 ? 'subtarea agregada' : 'subtareas agregadas'}`);
+    } else {
+      const title = $('#ai-title').value.trim(); if (!title) { $('#ai-title').focus(); return; }
+      const date = selected === 'inbox' ? null : selected;
+      const maxOrder = dayTasks().reduce((m, t) => Math.max(m, t.order), -1);
+      const t = { id: uid(), title, date, est: Number($('#task-est').value), done: false, doneOn: null, order: maxOrder + 1, subs, focusMin: 0, project: state.lastProject, recurId: null };
+      state.tasks.push(t); openTasks.add(t.id);
+      $('#task-input').value = ''; showOpts();
+      toast(`Tarea creada con ${subs.length} ${subs.length === 1 ? 'subtarea' : 'subtareas'}`);
+    }
+    save(); renderTasks(); renderCal();
+    $('#ai-sheet').close();
+  });
+
   // Hoy muestra también las pendientes atrasadas; la bandeja muestra las sin fecha
   function dayTasks() {
     const today = dayKey();
@@ -429,6 +505,7 @@
                 <span>${esc(s.title)}</span><button class="del" aria-label="Borrar subtarea">×</button>
               </li>`).join('')}</ul>
             <form class="sub-form"><input placeholder="Agregar subtarea…" maxlength="100"><button type="submit" aria-label="Agregar subtarea">+</button></form>
+            <button type="button" class="ai-link ai-sub">Pegar pasos desde la IA</button>
             ${t.done ? '' : `<button class="pomo-btn">${TOMATO} Hacer pomodoro para esta tarea</button>`}
             <div class="panel-grid">
               <label>Etiqueta<select class="proj-edit"><option value="">Sin etiqueta</option>${state.projects.map((p) => `<option value="${p.id}" ${p.id === t.project ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
@@ -454,6 +531,7 @@
         };
         $('.del', sl).onclick = () => { t.subs = t.subs.filter((x) => x !== s); save(); renderTasks(); };
       });
+      $('.ai-sub', li).onclick = (e) => { e.stopPropagation(); openAi(t); };
       $('.sub-form', li).onsubmit = (e) => {
         e.preventDefault();
         const v = $('input', e.target).value.trim(); if (!v) return;
