@@ -646,6 +646,7 @@
     });
     state.sessions.push(touch(a));
     state.active = null; save(); stopRest();
+    const shareP = shareWorkout(a);
     checkAchievements();
     $('#session').classList.add('hidden'); document.body.classList.remove('locked'); clearInterval(clockT);
     go('train');
@@ -655,7 +656,22 @@
     openSheet(`<div class="party"><div class="big">¡Sesión lista!</div><p class="muted">${esc(a.name)} · ${fmtDay(a.date)}</p></div>
       <div class="stat-grid"><div class="stat"><b class="num">${mins(a.end - a.start)}</b><span>duración</span></div><div class="stat"><b class="num">${sessionSets(a)}</b><span>series</span></div><div class="stat"><b class="num">${fmt(vol)}</b><span>kg de volumen</span>${dv !== null ? `<div class="delta ${dv >= 0 ? 'up' : 'down'}">${dv >= 0 ? '+' : ''}${fmt(dv)}% vs la anterior</div>` : ''}</div></div>
       ${a.prs.length ? `<div class="card flat"><h3>Récords nuevos</h3>${a.prs.map((p) => { const ex = exById(p.ex); return `<div class="list-row"><div class="grow"><b>${esc(ex.name)}</b><span>${ex.type === 'peso' ? `1RM estimado ${kg(p.before)} → ${kg(p.now)}` : `${fmt(p.before)} → ${fmt(p.now)} reps`}</span></div><span class="pr-badge">Récord</span></div>`; }).join('')}</div>` : '<p class="note" style="text-align:center">Cada sesión registrada hace más precisa tu evolución.</p>'}
-      <button class="btn primary block" id="fs-ok" style="margin-top:12px">Listo</button>`, (b) => $('#fs-ok', b).addEventListener('click', closeSheet));
+      ${shareP ? '<p class="small muted share-note" id="fs-share">Compartiendo con quienes te siguen… <button class="link" id="fs-unshare">No compartir</button></p>' : ''}
+      <button class="btn primary block" id="fs-ok" style="margin-top:12px">Listo</button>`, (b) => {
+      $('#fs-ok', b).addEventListener('click', closeSheet);
+      if (shareP) {
+        shareP.then((id) => { const n = $('#fs-share', b); if (!n) return; if (!id) { n.textContent = 'No se pudo compartir ahora.'; return; }
+          n.firstChild.textContent = 'Compartido con quienes te siguen · ';
+          $('#fs-unshare', b).addEventListener('click', async () => { try { await api.deletePost(id); comm.loaded = false; n.textContent = 'Listo, no se compartió.'; } catch (e) { toast(errText(e)); } }); });
+      }
+    });
+  }
+  // publica el entrenamiento terminado para quienes te siguen (se puede apagar en el perfil)
+  function shareWorkout(a) {
+    if (!api || !user || !profile || P().shareWorkouts === false) return null;
+    const items = a.items.map((it) => { const ex = exById(it.ex); return { ex: it.ex, name: ex.name, muscle: ex.muscle, type: ex.type, rest: it.rest, reps: it.reps, done: it.sets.map((x) => ({ w: num(x.w) || 0, r: num(x.r) || 0 })) }; });
+    const routine = { kind: 'entreno', date: a.date, min: Math.round((a.end - a.start) / 60000), sets: sessionSets(a), vol: Math.round(sessionVolume(a)), prs: (a.prs || []).length, items };
+    return api.publish({ title: a.name.slice(0, 60), body: '', routine }).then((r) => { comm.loaded = false; return r && r.id; }).catch(() => null);
   }
   function openSessionDetail(id) {
     const s = state.sessions.find((x) => x.id === id);
@@ -1724,7 +1740,13 @@
       async unfollow(uid) { chk(await c.from('follows').delete().eq('follower', user.id).eq('followee', uid)); },
       async feed(ids) { return chk(await c.from('posts').select(POST).in('user_id', ids).order('created_at', { ascending: false }).limit(60)); },
       async userPosts(uid) { return chk(await c.from('posts').select(POST).eq('user_id', uid).order('created_at', { ascending: false }).limit(30)); },
-      async publish(p) { chk(await c.from('posts').insert({ ...p, user_id: user.id })); },
+      async publish(p) { return chk(await c.from('posts').insert({ ...p, user_id: user.id }).select('id').single()); },
+      async followList(uid, which) {
+        const col = which === 'followers' ? 'follower' : 'followee', by = which === 'followers' ? 'followee' : 'follower';
+        const ids = chk(await c.from('follows').select(col).eq(by, uid).limit(200)).map((r) => r[col]);
+        if (!ids.length) return [];
+        return chk(await c.from('profiles').select('user_id, username, display_name').in('user_id', ids));
+      },
       async deletePost(id) { chk(await c.from('posts').delete().eq('id', id)); },
       async like(pid) { chk(await c.from('post_likes').insert({ post_id: pid, user_id: user.id })); },
       async unlike(pid) { chk(await c.from('post_likes').delete().eq('post_id', pid).eq('user_id', user.id)); },
@@ -1999,16 +2021,37 @@
     api.countCopy(p.id).catch(() => {}); p.copies = (p.copies || 0) + 1; social(p.user_id, 'copy', p.id);
     toast(`"${p.title}" quedó en tus recetas`); if (refresh) refresh();
   }
+  const isWorkout = (p) => !!(p && p.routine && p.routine.kind === 'entreno');
+  const dayWord = (d) => { if (!d) return ''; if (d === dayKey()) return 'hoy'; const y = new Date(); y.setDate(y.getDate() - 1); return d === dayKey(y) ? 'ayer' : `el ${fmtDay(d)}`; };
   function postHtml(p) {
     if (isRecipe(p)) return recipePostHtml(p);
-    const pr = p.profiles || {}, likes = (p.post_likes || []).length, liked = (p.post_likes || []).some((l) => l.user_id === user.id);
-    const nc = (p.post_comments && p.post_comments[0] && p.post_comments[0].count) || 0, items = (p.routine && p.routine.items) || [];
-    return `<article class="card post" data-post="${p.id}">
-      <header class="post-h" data-prof="${p.user_id}">${avatar(pr.display_name || pr.username)}<div><b>${esc(pr.display_name || pr.username)}</b><span>@${esc(pr.username)} · ${ago(p.created_at)}</span></div></header>
-      <h3 class="post-t">${esc(p.title)}</h3>${p.body ? `<p class="post-b">${esc(p.body)}</p>` : ''}
-      <div class="post-ex">${items.slice(0, 6).map((it) => `<div class="pe">${thumbHtml(it.ex, 'pe-img')}<span>${esc(it.name || exById(it.ex).name)}</span><small>${it.sets}×${esc(it.reps)}</small></div>`).join('')}${items.length > 6 ? `<p class="small muted">y ${items.length - 6} ejercicios más</p>` : ''}</div>
-      <footer class="post-a"><button class="pa ${liked ? 'on' : ''}" data-like="${p.id}" aria-label="Me gusta">${liked ? '♥' : '♡'} ${likes || ''}</button><button class="pa" data-comm="${p.id}" aria-label="Comentarios">💬 ${nc || ''}</button><span class="grow"></span>
-        ${p.user_id === user.id ? `<button class="pa" data-delpost="${p.id}">Borrar</button>` : `<button class="pa copy" data-copy="${p.id}">Copiar rutina${p.copies ? ` · ${p.copies}` : ''}</button>`}</footer></article>`;
+    const pr = p.profiles || {}, who = esc(pr.display_name || pr.username), likes = (p.post_likes || []).length, liked = (p.post_likes || []).some((l) => l.user_id === user.id);
+    const nc = (p.post_comments && p.post_comments[0] && p.post_comments[0].count) || 0, r = p.routine || {}, items = r.items || [], wk = isWorkout(p);
+    const line = wk ? `<b>${who}</b> hizo <b>${esc(p.title)}</b> ${dayWord(r.date)}` : `<b>${who}</b> compartió la rutina <b>${esc(p.title)}</b>`;
+    const meta = wk ? [r.min ? `${r.min} min` : '', r.sets ? `${r.sets} series` : '', r.vol ? `${fmt(r.vol)} kg` : ''].filter(Boolean).join(' · ') : `${items.length} ejercicios`;
+    return `<article class="card post wk" data-post="${p.id}">
+      <header class="post-h" data-prof="${p.user_id}">${avatar(pr.display_name || pr.username)}<div><p class="wk-line">${line}</p><span>@${esc(pr.username)} · ${ago(p.created_at)}</span></div></header>
+      <p class="wk-meta">${esc(meta)}${r.prs ? ` <span class="pr-badge">${r.prs} ${r.prs === 1 ? 'récord' : 'récords'}</span>` : ''}</p>
+      <div class="wk-thumbs" data-view="${p.id}">${items.slice(0, 4).map((it) => thumbHtml(it.ex, 'wk-img')).join('')}${items.length > 4 ? `<span class="wk-more">+${items.length - 4}</span>` : ''}</div>
+      <footer class="post-a"><button class="pa ${liked ? 'on' : ''}" data-like="${p.id}" aria-label="Me gusta">${liked ? '♥' : '♡'} ${likes || ''}</button><button class="pa" data-comm="${p.id}" aria-label="Comentarios">💬 ${nc || ''}</button><span class="grow"></span><button class="pa copy" data-view="${p.id}">Ver rutina</button></footer></article>`;
+  }
+  // detalle de una publicación de ejercicio: lo que hizo y copiar
+  function viewWorkout(p, refresh) {
+    const r = p.routine || {}, items = r.items || [], wk = isWorkout(p), mine = p.user_id === user.id, pr = p.profiles || {};
+    const setsTxt = (it) => {
+      if (wk && it.done) return it.done.map((d) => (it.type === 'peso' ? `${String(Math.round(d.w * 10) / 10).replace('.', ',')} kg × ${d.r}` : it.type === 'tiempo' ? `${d.r} min` : `${d.r} reps`)).join(' · ');
+      return `${it.sets}×${esc(it.reps)}`;
+    };
+    openSheet(`<div class="sheet-head"><h2>${esc(p.title)}</h2></div>
+      <p class="muted small">${wk ? `@${esc(pr.username)} · ${dayWord(r.date)}${r.min ? ` · ${r.min} min` : ''}${r.vol ? ` · ${fmt(r.vol)} kg de volumen` : ''}` : `Rutina de @${esc(pr.username)}`}</p>
+      <div class="card flat wk-list">${items.map((it) => `<div class="list-row">${thumbHtml(it.ex, 'pe-img')}<div class="grow"><b>${esc(it.name || exById(it.ex).name)}</b><span>${setsTxt(it)}</span></div></div>`).join('')}</div>
+      ${mine ? '<button class="btn block danger" id="wv-del" style="margin-top:12px">Borrar publicación</button>'
+        : `<div class="row-btns" style="margin-top:12px"><button class="btn primary" id="wv-now">Copiar y entrenar ahora</button><button class="btn" id="wv-save">Copiar y guardar</button></div>${p.copies ? `<p class="small muted" style="margin-top:6px;text-align:center">Copiada ${p.copies} ${p.copies === 1 ? 'vez' : 'veces'}</p>` : ''}`}`, (b) => {
+      const d = $('#wv-del', b);
+      if (d) d.addEventListener('click', async () => { if (!confirm('¿Borrar esta publicación?')) return; try { await api.deletePost(p.id); comm.feed = comm.feed.filter((x) => x.id !== p.id); closeSheet(); if (refresh) refresh(); toast('Publicación borrada'); } catch (e) { toast(errText(e)); } });
+      const sv = $('#wv-save', b); if (sv) sv.addEventListener('click', () => { copyRoutine(p, refresh); closeSheet(); });
+      const nw = $('#wv-now', b); if (nw) nw.addEventListener('click', () => { const rt = copyRoutine(p, refresh); closeSheet(); if (rt) { go('train'); setTimeout(() => startSession(rt), 120); } });
+    });
   }
   function bindPosts(root, list, refresh) {
     $$('[data-like]', root).forEach((b) => b.addEventListener('click', async () => {
@@ -2016,7 +2059,7 @@
       try { if (liked) { await api.unlike(p.id); p.post_likes = p.post_likes.filter((l) => l.user_id !== user.id); } else { await api.like(p.id); p.post_likes.push({ user_id: user.id }); social(p.user_id, 'like', p.id); } refresh(); } catch (e) { toast(errText(e)); }
     }));
     $$('[data-comm]', root).forEach((b) => b.addEventListener('click', () => openComments(list.find((x) => x.id === b.dataset.comm), refresh)));
-    $$('[data-copy]', root).forEach((b) => b.addEventListener('click', () => copyRoutine(list.find((x) => x.id === b.dataset.copy), refresh)));
+    $$('[data-view]', root).forEach((b) => b.addEventListener('click', () => viewWorkout(list.find((x) => x.id === b.dataset.view), refresh)));
     $$('[data-rsave]', root).forEach((b) => b.addEventListener('click', () => saveRecipeFromPost(list.find((x) => x.id === b.dataset.rsave), refresh)));
     $$('[data-rview]', root).forEach((b) => b.addEventListener('click', () => { const p = list.find((x) => x.id === b.dataset.rview); const mine = p.user_id === user.id, saved = (state.savedRecipes || []).some((x) => x.post === p.id);
       viewRecipeSheet({ ...p.routine, title: p.title, body: p.body, from: `@${(p.profiles || {}).username || ''}` }, { action: mine || saved ? '' : '<button class="btn primary block" id="rv-save" style="margin-top:14px">Guardar en mis recetas</button>', mount: (sb) => { const x = $('#rv-save', sb); if (x) x.addEventListener('click', () => { saveRecipeFromPost(p, refresh); closeSheet(); }); } }); }));
@@ -2031,13 +2074,16 @@
         const c = touch({ id: `c-${uid()}`, name: it.name || 'Ejercicio', muscle: it.muscle || 'core', equip: 'propio', type: it.type || 'peso' });
         state.customEx.push(c); ex = c.id;
       }
+      if (it.done) { const rs = it.done.map((d) => d.r).filter(Boolean); return { ex, sets: it.done.length || 3, reps: String(it.reps || (rs.length ? Math.max(...rs) : 10)), rest: it.rest || 90 }; }
       return { ex, sets: it.sets || 3, reps: it.reps || '10', rest: it.rest || 90 };
     });
-    if (!items.length) return;
-    state.routines.push(touch({ id: uid(), name: p.title.slice(0, 40), items, from: `@${(p.profiles || {}).username || ''}` }));
+    if (!items.length) return null;
+    const rt = touch({ id: uid(), name: p.title.slice(0, 40), items, from: `@${(p.profiles || {}).username || ''}` });
+    state.routines.push(rt);
     save();
     api.countCopy(p.id).catch(() => {}); p.copies = (p.copies || 0) + 1; social(p.user_id, 'copy', p.id);
     toast(`"${p.title}" quedó en tus rutinas`); if (refresh) refresh();
+    return rt;
   }
   function openComments(p, refresh) {
     const draw = async (b) => {
@@ -2056,6 +2102,17 @@
       $('#cm-form', b).addEventListener('submit', async (e) => { e.preventDefault(); const v = $('#cm-in', b).value.trim(); if (!v) return; try { await api.comment(p.id, v); social(p.user_id, 'comment', p.id, v); $('#cm-in', b).value = ''; draw(b); } catch (err) { toast(errText(err)); } });
     });
   }
+  async function openFollowList(uid, which, pr) {
+    const title = which === 'followers' ? 'Seguidores' : 'Siguiendo';
+    openSheet(`<div class="sheet-head"><h2>${title}</h2></div><p class="muted small">@${esc(pr.username)}</p><div id="fl-list"><p class="empty">Cargando…</p></div>`, async (b) => {
+      try {
+        const rs = await api.followList(uid, which);
+        $('#fl-list', b).innerHTML = rs.length ? `<div class="card list">${rs.map((r) => `<div class="list-row tap" data-prof="${r.user_id}">${avatar(r.display_name || r.username, 'av sm')}<div class="grow"><b>${esc(r.display_name || r.username)}</b><span>@${esc(r.username)}</span></div><span class="small ${comm.following.has(r.user_id) ? 'muted' : 'up'}">${r.user_id === user.id ? 'Tú' : comm.following.has(r.user_id) ? 'Siguiendo' : 'Ver'}</span></div>`).join('')}</div>`
+          : `<p class="empty">${which === 'followers' ? 'Aún no tiene seguidores.' : 'Aún no sigue a nadie.'}</p>`;
+        $$('[data-prof]', b).forEach((x) => x.addEventListener('click', () => openProfile(x.dataset.prof)));
+      } catch (e) { $('#fl-list', b).innerHTML = `<p class="empty">${esc(errText(e))}</p>`; }
+    });
+  }
   async function openProfile(uid) {
     openSheet('<p class="empty">Cargando perfil…</p>');
     try {
@@ -2064,17 +2121,18 @@
       const me = uid === user.id, st = pr.stats || {}, follows = comm.following.has(uid);
       const draw = () => openSheet(`<div class="prof-h">${avatar(pr.display_name || pr.username, 'av lg')}<div><h2>${esc(pr.display_name || pr.username)}</h2><span class="muted">@${esc(pr.username)}</span></div></div>
         ${pr.bio ? `<p class="post-b">${esc(pr.bio)}</p>` : ''}
-        <div class="stat-grid"><div class="stat"><b class="num">${cnt.followers}</b><span>seguidores</span></div><div class="stat"><b class="num">${cnt.following}</b><span>siguiendo</span></div><div class="stat"><b class="num">${posts.length}</b><span>rutinas</span></div></div>
+        <div class="stat-grid"><button type="button" class="stat tap" data-fl="followers"><b class="num">${cnt.followers}</b><span>seguidores</span></button><button type="button" class="stat tap" data-fl="following"><b class="num">${cnt.following}</b><span>siguiendo</span></button><div class="stat"><b class="num">${posts.length}</b><span>publicaciones</span></div></div>
         ${me ? '<button class="btn block" id="pf-edit" style="margin-top:12px">Editar perfil</button>' : `<button class="btn ${comm.following.has(uid) ? '' : 'primary'} block" id="pf-follow" style="margin-top:12px">${comm.following.has(uid) ? 'Siguiendo' : 'Seguir'}</button>`}
         ${pr.show_stats && st.sessions !== undefined ? `<h3 class="sub-h">Logros</h3><div class="stat-grid"><div class="stat"><b class="num">${st.sessions}</b><span>sesiones</span></div><div class="stat"><b class="num">${st.prs}</b><span>récords</span></div><div class="stat"><b class="num">${st.streak}</b><span>semanas seguidas</span></div></div>
           ${(st.top || []).length ? `<div class="card flat">${st.top.map((t) => `<div class="list-row"><div class="grow"><b>${esc(t.name)}</b></div><div class="end num">${t.kg} kg</div></div>`).join('')}</div>` : ''}${achievementsHtml(st.achievements || [])}` : `<p class="note">${me ? 'Tus logros están ocultos. Puedes mostrarlos en "Editar perfil".' : 'Esta persona mantiene sus logros privados.'}</p>`}
-        <h3 class="sub-h">Rutinas publicadas</h3><div id="pf-posts">${posts.length ? posts.map(postHtml).join('') : '<p class="empty">Aún no publica rutinas.</p>'}</div>`, (b) => {
+        <h3 class="sub-h">Publicaciones</h3><div id="pf-posts">${posts.length ? posts.map(postHtml).join('') : '<p class="empty">Aún no hay publicaciones.</p>'}</div>`, (b) => {
         const fb = $('#pf-follow', b);
         if (fb) fb.addEventListener('click', async () => {
           fb.disabled = true;
           try { if (comm.following.has(uid)) { await api.unfollow(uid); comm.following.delete(uid); cnt.followers--; } else { await api.follow(uid); comm.following.add(uid); cnt.followers++; social(uid, 'follow'); } comm.loaded = false; draw(); } catch (e) { toast(errText(e)); fb.disabled = false; }
         });
         const eb = $('#pf-edit', b); if (eb) eb.addEventListener('click', () => editProfile());
+        $$('[data-fl]', b).forEach((x) => x.addEventListener('click', () => openFollowList(uid, x.dataset.fl, pr)));
         bindPosts($('#pf-posts', b), posts, draw);
       });
       void follows; draw();
@@ -2086,6 +2144,7 @@
       <label class="field"><span>Nombre visible</span><input id="pr-name" value="${esc(pre.display_name || P().name || '')}" maxlength="40"></label>
       <label class="field"><span>Sobre ti (opcional)</span><input id="pr-bio" value="${esc(pre.bio || '')}" maxlength="160" placeholder="Ej: Geólogo, entreno 4 días, busco ganar fuerza"></label>
       <label class="check"><input type="checkbox" id="pr-stats" ${pre.show_stats === false ? '' : 'checked'}><span>Mostrar mis logros y récords en mi perfil</span></label>
+      <label class="check"><input type="checkbox" id="pr-share" ${P().shareWorkouts === false ? '' : 'checked'}><span>Compartir mis entrenamientos con quienes me siguen al terminar cada sesión</span></label>
       <p class="small" id="pr-msg" style="min-height:18px;margin:8px 2px;color:var(--danger)"></p>
       <button class="btn primary block" id="pr-ok">${submitLabel}</button>`, (b) => {
       const u = $('#pr-user', b), hint = $('#pr-hint', b);
@@ -2103,6 +2162,7 @@
         try {
           if (!(await api.usernameFree(username))) { m.textContent = 'Ese @usuario ya está ocupado'; return; }
           const show = $('#pr-stats', b).checked;
+          P().shareWorkouts = $('#pr-share', b).checked; save();
           profile = await api.saveProfile({ username, display_name: $('#pr-name', b).value.trim(), bio: $('#pr-bio', b).value.trim(), show_stats: show, stats: show ? publicStats() : {} });
           lastStats = JSON.stringify(profile.stats || {});
           onDone();
@@ -2187,25 +2247,24 @@
       mount(box);
       return;
     }
-    box.innerHTML = `<div class="card me-row tap" id="cm-me">${avatar(profile.display_name || profile.username, 'av')}<div class="grow"><b>${esc(profile.display_name || profile.username)}</b><span>@${esc(profile.username)} · ${comm.following.size} siguiendo</span></div><span class="muted">›</span></div>
-      <input class="search" id="cm-q" type="search" placeholder="Buscar personas por @usuario o nombre" autocomplete="off">
+    box.innerHTML = `<div class="cm-top">
+        <div class="cm-tabs" id="cm-seg" role="tablist"><button role="tab" data-p="0" class="${comm.pane ? '' : 'on'}">Ejercicio</button><button role="tab" data-p="1" class="${comm.pane ? 'on' : ''}">Comidas</button></div>
+        <button class="cm-me" id="cm-me" aria-label="Mi perfil">${avatar(profile.display_name || profile.username, 'av sm')}</button>
+      </div>
+      <label class="cm-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="cm-q" type="search" placeholder="Buscar personas" autocomplete="off" autocapitalize="none"></label>
       <div id="cm-res"></div>
       ${pushOn() || !pushSupported() || localStorage.getItem('sigma-push-no') ? '' : '<div class="card push-ask"><div class="grow"><b>Activa los avisos</b><span>Entérate cuando alguien te siga, comente o copie tus rutinas.</span></div><button class="btn primary sm" id="cm-push">Activar</button><button class="ic-btn" id="cm-push-no" aria-label="Ahora no">' + ICON.x + '</button></div>'}
-      <div class="seg cm-seg" id="cm-seg" role="tablist"><button role="tab" data-p="0" class="${comm.pane ? '' : 'on'}">Ejercicio</button><button role="tab" data-p="1" class="${comm.pane ? 'on' : ''}">Comidas</button></div>
       <div class="cm-pager" id="cm-pager">
         <section class="cm-pane" aria-label="Rutinas">
-          <button class="btn primary block" id="cm-pub" style="margin:2px 0 4px">Publicar una de mis rutinas</button>
-          <div class="sec"><h3>Rutinas de quienes sigues</h3><button class="link" data-ref>Actualizar</button></div>
-          <div id="cm-feed">${feedBlock(comm.feed.filter((p) => !isRecipe(p)), 'rutinas')}</div>
+          <div class="sec cm-sec"><h3>Entrenamientos</h3><button class="link" data-ref aria-label="Actualizar">Actualizar</button></div>
+          <div id="cm-feed">${feedBlock(comm.feed.filter((p) => !isRecipe(p)), 'entrenamientos')}</div>
         </section>
         <section class="cm-pane" aria-label="Recetas">
-          <button class="btn primary block" id="cm-pubr" style="margin:2px 0 4px">Publicar una receta</button>
-          <div class="sec"><h3>Recetas de quienes sigues</h3><button class="link" data-ref>Actualizar</button></div>
+          <div class="sec cm-sec"><h3>Recetas</h3><button class="link" id="cm-pubr">+ Publicar receta</button></div>
           <div id="cm-feed-r">${feedBlock(comm.feed.filter(isRecipe), 'recetas')}</div>
         </section>
       </div>`;
     $('#cm-me').addEventListener('click', () => openProfile(user.id));
-    $('#cm-pub').addEventListener('click', openPublish);
     $('#cm-pubr').addEventListener('click', openPublishRecipe);
     const pager = $('#cm-pager'), segs = $$('#cm-seg [data-p]');
     const setPane = (i, smooth) => { comm.pane = i; segs.forEach((x) => { const on = +x.dataset.p === i; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); }); if (smooth !== null) pager.scrollTo({ left: i * pager.clientWidth, behavior: smooth ? 'smooth' : 'auto' }); };

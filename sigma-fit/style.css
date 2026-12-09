@@ -571,3 +571,30 @@ h1 { font-weight: 600; }
 .post-ing li { margin: 2px 0; }
 .rec-ing, .rec-steps { padding: 12px 14px 12px 32px; font-size: 14px; line-height: 1.5; }
 .rec-ing li, .rec-steps li { margin: 4px 0; }
+
+/* v17: comunidad más liviana */
+.cm-top { display: flex; align-items: center; gap: 12px; margin: -4px 0 10px; }
+.cm-tabs { flex: 1; display: flex; gap: 22px; border-bottom: 1px solid var(--line); }
+.cm-tabs button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 15px; font-weight: 600; padding: 8px 0 9px; position: relative; }
+.cm-tabs button.on { color: var(--text); }
+.cm-tabs button.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); }
+.cm-me { border: 0; background: none; padding: 0; border-radius: 50%; }
+.cm-search { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border-radius: 12px; padding: 0 12px; margin: 0 0 8px; }
+.cm-search svg { width: 17px; height: 17px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; flex: none; }
+.cm-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; padding: 8px 0; outline: none; }
+.cm-sec { margin-top: 6px; }
+.cm-sec h3 { font-size: 14px; color: var(--muted); font-weight: 600; }
+.post.wk { padding: 14px 14px 8px; }
+.wk-line { margin: 0; font-size: 15px; line-height: 1.35; }
+.post.wk .post-h span { font-size: 12px; color: var(--muted); }
+.wk-meta { margin: 8px 0 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.wk-meta .pr-badge { margin-left: 6px; }
+.wk-thumbs { display: flex; gap: 6px; margin: 10px 0 4px; align-items: center; }
+.wk-thumbs .wk-img { width: 46px; height: 46px; border-radius: 10px; object-fit: cover; background: #fff; }
+.wk-more { font-size: 13px; color: var(--muted); margin-left: 4px; }
+.wk-list .list-row { gap: 12px; }
+.wk-list .grow span { font-variant-numeric: tabular-nums; }
+.share-note { text-align: center; margin: 10px 0 0; }
+.stat.tap { border: 0; font: inherit; color: inherit; cursor: pointer; }
+.wk-thumbs .wk-img.ph { display: grid; place-items: center; background: var(--surface-2); color: var(--muted); font-weight: 600; }
+.stat.tap { text-align: left; }
