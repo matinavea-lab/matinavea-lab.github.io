@@ -61,6 +61,7 @@
   async function visits(app) {
     try {
       const r = await fetch(GC + encodeURIComponent('/app/' + app) + '.json', { cache: 'no-cache' });
+      if (r.status === 404) return 0; // aún sin visitas registradas para esa app
       if (!r.ok) return null;
       return num((await r.json()).count);
     } catch (e) { return null; }
