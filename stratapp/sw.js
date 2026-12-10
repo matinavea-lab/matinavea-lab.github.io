@@ -1,6 +1,6 @@
 // StratApp: primero la copia guardada (funciona sin señal) y se actualiza en segundo plano.
-const CACHE = 'stratapp-v2';
-const FILES = ['./', 'index.html', 'style.css?v=1', 'app.js?v=2', 'content.js?v=1', 'glosario.js?v=1', 'tiempo.js?v=1', 'news.js?v=1', 'manifest.json',
+const CACHE = 'stratapp-v4';
+const FILES = ['./', 'index.html', 'style.css?v=2', 'app.js?v=4', 'content.js?v=2', 'figs.js?v=2', 'glosario.js?v=1', 'tiempo.js?v=1', 'news.js?v=2', 'manifest.json',
   'icons/icon-192.png?v=1', 'icons/icon-512.png?v=1', 'icons/apple-touch-icon.png?v=1', 'icons/logo.svg',
   'fonts/plex-400.woff2', 'fonts/plex-500.woff2', 'fonts/plex-600.woff2', 'fonts/plex-700.woff2'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });

@@ -3,6 +3,11 @@
   const APP = 'Novedades de StratApp';
   const SEEN = 'strat-news-seen';
   const NEWS = [
+    { id: '2026-12-09b', title: 'Ilustraciones en las fichas', action: { label: 'Ver un ejemplo', run: 'qapf' }, items: [
+      ['20 ilustraciones nuevas', 'QAPF, Wentworth, texturas, estructuras sedimentarias, facies metamórficas, discordancias, fallas, pliegues, porfiroclastos σ y δ, pórfidos, perfil supérgeno, fósiles e icnofósiles.'],
+      ['Junto al texto', 'Cada dibujo aparece en la parte de la ficha que explica, con los colores de su categoría.'],
+      ['Sin señal', 'Son dibujos livianos: se ven igual sin conexión y en modo oscuro.'],
+    ] },
     { id: '2026-12-09', title: 'Bienvenido a StratApp', items: [
       ['Apuntes por categoría', 'Petrología, estratigrafía, estructural, económica, paleontología y trabajo de terreno.'],
       ['Glosario y buscador', 'Busca conceptos y salta a la ficha relacionada.'],

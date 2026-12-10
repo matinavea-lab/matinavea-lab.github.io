@@ -149,3 +149,20 @@ body[data-tab="regla"] .tabs { background: var(--paper-2); }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ilustraciones */
+.fig { margin: 10px 0 16px; }
+.fig svg { display: block; width: 100%; height: auto; overflow: visible; }
+.fig .ln { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.fig .ln2 { fill: none; stroke: var(--line); stroke-width: 1.2; }
+.fig .thin { stroke-width: .9; } .fig .thick { stroke-width: 2.6; } .fig .faint { opacity: .45; } .fig .dash { stroke-dasharray: 4 3; }
+.fig .fill-cat, .fig .ln.fill-cat { fill: var(--cat, var(--accent)); }
+.fig .fill-cat2, .fig .ln.fill-cat2 { fill: var(--cat, var(--accent)); fill-opacity: .35; }
+.fig .fill-soft { fill: var(--cat, var(--accent)); fill-opacity: .1; stroke: none; }
+.fig .fill-ink { fill: var(--ink); } .fig .fill-paper, .fig .ln.fill-paper { fill: var(--paper); } .fig .fill-none { fill: none; }
+.fig .fill-dots { fill: url(#dots); }
+.dot-p { fill: var(--ink); opacity: .45; }
+.fig .cross path { stroke: var(--cat, var(--accent)); stroke-width: 1.5; }
+.fig text { fill: var(--ink); font: 500 11px 'IBM Plex Sans', sans-serif; }
+.fig text.sm { font-size: 10.5px; } .fig text.xs { font-size: 9px; fill: var(--muted); } .fig text.b { font-weight: 700; }
+.fig-leg { font-size: 13px; color: var(--muted); margin: 6px 0 0; }

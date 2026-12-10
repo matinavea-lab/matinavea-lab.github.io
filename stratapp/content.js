@@ -56,6 +56,7 @@ STRAT.NOTES = [
   ] },
   { id: 'brujula', cat: 'terreno', t: 'Uso de la brújula y declinación', r: 'Medir bien y corregir al norte geográfico.', b: [
     ['p', 'La brújula apunta al norte magnético. La diferencia con el norte geográfico es la declinación magnética, que cambia según el lugar y el año.'],
+    ['fig', 'declinacion'],
     ['ul', [
       'La declinación cambia de una zona a otra y año a año; consulta el valor actual para tu zona antes de salir (por ejemplo, en el calculador de declinación de NOAA) y fíjate si es hacia el este (+) o el oeste (−).',
       'Puedes ajustar la declinación en la brújula o corregir en la libreta, pero anota cuál usaste.',
@@ -97,6 +98,7 @@ STRAT.NOTES = [
       ['Hábito', 'Forma del cristal o agregado: prismático, tabular, acicular, botroidal, masivo.'],
       ['Otras', 'Magnetismo, reacción con HCl, sabor (halita), peso (barita, galena), maclas.'],
     ]],
+    ['fig', 'clivaje'],
   ] },
   { id: 'mohs', cat: 'mineralogia', t: 'Escala de Mohs y referencias', r: 'Dureza relativa con objetos de terreno.', b: [
     ['tb', ['Dureza', 'Mineral', 'Referencia'], [
@@ -150,6 +152,7 @@ STRAT.NOTES = [
 
   // ---------------- PETROLOGÍA ÍGNEA ----------------
   { id: 'texturas-igneas', cat: 'ignea', t: 'Texturas ígneas', r: 'Qué dice la textura sobre el enfriamiento.', b: [
+    ['fig', 'texturasIgneas'],
     ['tb', ['Textura', 'Descripción', 'Interpretación'], [
       ['Fanerítica', 'Cristales visibles a simple vista', 'Enfriamiento lento, en profundidad (plutónica).'],
       ['Afanítica', 'Cristales no visibles a ojo', 'Enfriamiento rápido (volcánica o hipabisal fina).'],
@@ -165,6 +168,7 @@ STRAT.NOTES = [
   ] },
   { id: 'qapf-plutonicas', cat: 'ignea', t: 'Clasificación de rocas plutónicas (QAPF)', r: 'Nombre según cuarzo, feldespato alcalino y plagioclasa.', b: [
     ['p', 'Se usa cuando los máficos son menos del 90 %. Se recalculan Q, A (feldespato alcalino) y P (plagioclasa) al 100 % y se ubica la roca en el diagrama.'],
+    ['fig', 'qapf'],
     ['tb', ['Roca', 'Cuarzo (Q)', 'Plagioclasa en feldespatos P/(A+P)'], [
       ['Granito de feldespato alcalino', '20–60 %', '< 10 %'],
       ['Sienogranito', '20–60 %', '10–35 %'],
@@ -201,6 +205,7 @@ STRAT.NOTES = [
     ]],
   ] },
   { id: 'cuerpos-igneos', cat: 'ignea', t: 'Formas de yacimiento', r: 'Cuerpos intrusivos y volcánicos.', b: [
+    ['fig', 'cuerpos'],
     ['tb', ['Cuerpo', 'Descripción'], [
       ['Batolito', 'Intrusivo de gran extensión (> 100 km²), suma de muchos plutones.'],
       ['Stock', 'Intrusivo menor a 100 km², a menudo cúpula de un batolito.'],
@@ -215,6 +220,7 @@ STRAT.NOTES = [
 
   // ---------------- PETROLOGÍA SEDIMENTARIA ----------------
   { id: 'wentworth', cat: 'sedimentaria', t: 'Escala granulométrica (Udden–Wentworth)', r: 'Tamaños de grano y nombres de rocas clásticas.', b: [
+    ['fig', 'wentworth'],
     ['tb', ['Clase', 'Tamaño', 'Roca'], [
       ['Bloque', '> 256 mm', 'Conglomerado o brecha'],
       ['Bolón (guijarro grueso)', '64–256 mm', 'Conglomerado o brecha'],
@@ -235,6 +241,7 @@ STRAT.NOTES = [
       'Madurez textural: inmadura (mal seleccionada, angulosa, con matriz) a supermadura.',
       'Madurez composicional: proporción de cuarzo y fragmentos estables frente a feldespatos y líticos.',
     ]],
+    ['fig', 'seleccion'],
   ] },
   { id: 'areniscas', cat: 'sedimentaria', t: 'Clasificación de areniscas', r: 'Según cuarzo, feldespato y fragmentos líticos.', b: [
     ['tb', ['Tipo', 'Composición dominante'], [
@@ -258,6 +265,7 @@ STRAT.NOTES = [
     ['ul', ['Granos comunes: bioclastos, ooides, peloides, intraclastos.', 'Usa HCl para confirmar calcita y diferenciar de dolomita.']],
   ] },
   { id: 'estructuras-sedimentarias', cat: 'sedimentaria', t: 'Estructuras sedimentarias', r: 'Estructuras útiles para ambiente y polaridad.', b: [
+    ['fig', 'estructurasSed'],
     ['tb', ['Estructura', 'Indica'], [
       ['Estratificación cruzada', 'Migración de dunas o ondulas; dirección de paleocorriente. Las láminas se curvan tangentes a la base.'],
       ['Ondulitas (ripples)', 'Corrientes (asimétricas) u oleaje (simétricas).'],
@@ -295,6 +303,7 @@ STRAT.NOTES = [
     ]],
   ] },
   { id: 'texturas-metamorficas', cat: 'metamorfica', t: 'Texturas y foliación', r: 'Cómo nombrar la roca por su fábrica.', b: [
+    ['fig', 'texturasMeta'],
     ['tb', ['Roca', 'Fábrica', 'Grado'], [
       ['Pizarra', 'Clivaje pizarroso, grano muy fino, se parte en lajas', 'Bajo'],
       ['Filita', 'Foliación con brillo satinado (micas finas), a veces crenulada', 'Bajo'],
@@ -309,6 +318,7 @@ STRAT.NOTES = [
     ['tip', 'Los porfiroclastos σ y δ en milonitas indican el sentido de cizalle: mira hacia dónde se inclinan las colas respecto de la foliación.'],
   ] },
   { id: 'facies-metamorficas', cat: 'metamorfica', t: 'Facies metamórficas', r: 'Asociaciones minerales y condiciones aproximadas.', b: [
+    ['fig', 'facies'],
     ['tb', ['Facies', 'Condiciones', 'Minerales en metabasitas'], [
       ['Zeolitas', 'Baja T y P', 'Zeolitas, clorita'],
       ['Prehnita–pumpellyita', 'Baja T, P baja a media', 'Prehnita, pumpellyita, clorita'],
@@ -336,6 +346,7 @@ STRAT.NOTES = [
 
   // ---------------- ESTRATIGRAFÍA ----------------
   { id: 'principios', cat: 'estratigrafia', t: 'Principios de la estratigrafía', r: 'Las reglas básicas de la cronología relativa.', b: [
+    ['fig', 'principios'],
     ['tb', ['Principio', 'Enunciado'], [
       ['Superposición', 'En una secuencia no deformada, las capas de abajo son más antiguas.'],
       ['Horizontalidad original', 'Los sedimentos se depositan en capas casi horizontales.'],
@@ -347,6 +358,7 @@ STRAT.NOTES = [
     ]],
   ] },
   { id: 'contactos', cat: 'estratigrafia', t: 'Contactos y discordancias', r: 'Tipos de límites entre unidades.', b: [
+    ['fig', 'contactos'],
     ['tb', ['Contacto', 'Características'], [
       ['Concordante', 'Capas paralelas, sin hiato importante.'],
       ['Discordancia angular', 'Capas inferiores inclinadas o plegadas, truncadas por capas superiores con otra actitud.'],
@@ -391,6 +403,7 @@ STRAT.NOTES = [
 
   // ---------------- GEOLOGÍA ESTRUCTURAL ----------------
   { id: 'rumbo-manteo', cat: 'estructural', t: 'Rumbo, manteo y notación', r: 'Cómo medir y anotar planos y líneas.', b: [
+    ['fig', 'rumboManteo'],
     ['ul', [
       'Rumbo: dirección de la línea horizontal contenida en el plano.',
       'Manteo: ángulo entre el plano y la horizontal, medido perpendicular al rumbo (0–90°).',
@@ -405,6 +418,7 @@ STRAT.NOTES = [
     ['tip', 'Elige una notación al comenzar la campaña y úsala siempre; anota en la libreta cuál es.'],
   ] },
   { id: 'fallas', cat: 'estructural', t: 'Tipos de fallas', r: 'Según el movimiento relativo de los bloques.', b: [
+    ['fig', 'fallas'],
     ['tb', ['Falla', 'Movimiento', 'Esfuerzo asociado'], [
       ['Normal', 'Bloque colgante baja respecto del yacente', 'Extensión (σ1 vertical)'],
       ['Inversa', 'Bloque colgante sube; manteo > 45°', 'Compresión (σ3 vertical)'],
@@ -416,6 +430,7 @@ STRAT.NOTES = [
     ['p', 'Bloque colgante: el que queda sobre el plano de falla. Bloque yacente: el que queda bajo el plano.'],
   ] },
   { id: 'indicadores-cinematicos', cat: 'estructural', t: 'Indicadores cinemáticos', r: 'Cómo saber hacia dónde se movió una falla.', b: [
+    ['fig', 'cinematicos'],
     ['h', 'Régimen frágil'],
     ['ul', [
       'Estrías y surcos: dan la dirección del movimiento, no el sentido.',
@@ -434,6 +449,7 @@ STRAT.NOTES = [
     ['tip', 'Usa varios indicadores independientes; uno solo puede engañar.'],
   ] },
   { id: 'pliegues', cat: 'estructural', t: 'Pliegues', r: 'Partes y clasificación.', b: [
+    ['fig', 'pliegues'],
     ['ul', [
       'Charnela: zona de máxima curvatura. Línea de charnela (eje): su orientación se mide como línea.',
       'Flancos: partes menos curvadas a cada lado.',
@@ -484,6 +500,7 @@ STRAT.NOTES = [
     ['tip', 'Registra qué mineral reemplaza a cuál (por ejemplo, biotita sobre hornblenda) y si la alteración es penetrativa, selectiva o en halos de vetillas.'],
   ] },
   { id: 'porfidos', cat: 'economica', t: 'Pórfidos cupríferos', r: 'El tipo de yacimiento más importante de Chile.', b: [
+    ['fig', 'porfido'],
     ['ul', [
       'Asociados a intrusivos porfídicos de composición intermedia a félsica, en arcos magmáticos.',
       'Mineralización diseminada y en stockwork de calcopirita, bornita, pirita y molibdenita.',
@@ -504,6 +521,7 @@ STRAT.NOTES = [
     ]],
   ] },
   { id: 'oxidacion-supergena', cat: 'economica', t: 'Oxidación y enriquecimiento supérgeno', r: 'Perfil de meteorización de sulfuros.', b: [
+    ['fig', 'supergeno'],
     ['tb', ['Zona', 'Minerales', 'Rasgos'], [
       ['Capa lixiviada (leached capping)', 'Limonitas: goethita, jarosita, hematita', 'Sin cobre; el tipo de limonita sugiere qué sulfuros había.'],
       ['Zona de óxidos', 'Crisocola, malaquita, atacamita, brocantita', 'Minerales verdes y celestes.'],
@@ -526,6 +544,7 @@ STRAT.NOTES = [
     ]],
   ] },
   { id: 'grupos-fosiles', cat: 'paleontologia', t: 'Grupos fósiles frecuentes', r: 'Claves para reconocerlos en terreno.', b: [
+    ['fig', 'fosiles'],
     ['tb', ['Grupo', 'Claves'], [
       ['Ammonites', 'Concha enrollada con suturas complejas; excelentes fósiles guía del Mesozoico.'],
       ['Bivalvos', 'Dos valvas casi simétricas entre sí (espejo); muy comunes en el Jurásico y Cretácico de Chile.'],
@@ -539,6 +558,7 @@ STRAT.NOTES = [
     ]],
   ] },
   { id: 'icnofosiles', cat: 'paleontologia', t: 'Icnofósiles', r: 'Trazas de actividad y su significado ambiental.', b: [
+    ['fig', 'icnofosiles'],
     ['ul', [
       'Skolithos: tubos verticales; ambientes de alta energía (litoral).',
       'Cruziana: pistas de arrastre; plataforma somera bajo el nivel de oleaje.',

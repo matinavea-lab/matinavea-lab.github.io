@@ -32,6 +32,7 @@
       if (k === 'p') return `<p>${esc(a)}</p>`;
       if (k === 'ul') return `<ul>${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
       if (k === 'ol') return `<ol>${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>`;
+      if (k === 'fig') return STRAT.FIGS && STRAT.FIGS[a] ? `<figure class="fig">${STRAT.FIGS[a]()}</figure>` : '';
       if (k === 'tip') return `<aside class="tip"><b>En terreno</b>${esc(a)}</aside>`;
       if (k === 'tb') return `<div class="tbl" tabindex="0"><table><thead><tr>${a.map((x) => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${b.map((r) => `<tr>${r.map((x, i) => (i ? `<td>${esc(x)}</td>` : `<th scope="row">${esc(x)}</th>`)).join('')}</tr>`).join('')}</tbody></table></div>`;
       return '';
@@ -218,6 +219,6 @@
   route();
 
   if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
-  if (window.showNews) showNews({ isNew: !store.get('seen', false) });
+  if (window.showNews) showNews({ isNew: !store.get('seen', false), actions: { qapf: () => { location.hash = '#/f/qapf-plutonicas'; } } });
   store.set('seen', true);
 })();
