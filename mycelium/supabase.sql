@@ -153,3 +153,8 @@ drop policy if exists myc_files_ins on storage.objects;
 create policy myc_files_ins on storage.objects for insert to authenticated with check (bucket_id = 'myc' and public.myc_can_edit(((storage.foldername(name))[1])::uuid));
 drop policy if exists myc_files_del on storage.objects;
 create policy myc_files_del on storage.objects for delete to authenticated using (bucket_id = 'myc' and public.myc_can_edit(((storage.foldername(name))[1])::uuid));
+
+-- Permisos para que la app pueda usar las tablas (las reglas RLS de arriba siguen decidiendo qué filas ve cada uno)
+grant select, insert, update, delete on public.myc_keys, public.myc_projects, public.myc_members, public.myc_invites, public.myc_requests, public.myc_items, public.myc_log to authenticated;
+grant usage on sequence public.myc_log_id_seq to authenticated;
+grant execute on function public.myc_role(uuid), public.myc_can_edit(uuid), public.myc_knows(uuid) to authenticated;
