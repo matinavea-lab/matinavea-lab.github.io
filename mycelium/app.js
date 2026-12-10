@@ -1,277 +1,741 @@
-// Mycelium RP — prototipo de pantallas con datos de ejemplo (sin servidor todavía).
+// Mycelium RP — app. Usa window.MYC (core.js) para cifrado, servidor y almacenamiento.
 (() => {
   'use strict';
+  const M = window.MYC;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const squash = (s) => norm(s).replace(/[^a-z0-9]/g, '');
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const fmtD = (d) => { if (!d) return ''; const [y, m, dd] = String(d).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' }); };
+  const ago = (iso) => { const s = (Date.now() - new Date(iso).getTime()) / 1000; if (s < 60) return 'recién'; if (s < 3600) return `hace ${Math.floor(s / 60)} min`; if (s < 86400) return `hace ${Math.floor(s / 3600)} h`; if (s < 172800) return 'ayer'; return fmtD(iso); };
   const view = $('#view');
+  const BASE = 'https://matinavea-lab.github.io/mycelium/';
 
-  // ---------- hifas: textura de red ramificada (determinista por semilla) ----------
+  // ---------- textura de hifas ----------
   function hyphae(seed, w = 360, h = 180, n = 5) {
-    let s = seed; const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+    let s = (seed * 7919) % 233280; const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
     const paths = [];
     const grow = (x, y, a, len, depth) => {
       if (depth > 5 || len < 6) return;
-      let d = `M${x.toFixed(1)} ${y.toFixed(1)}`;
-      const steps = 4 + Math.floor(rnd() * 4);
-      for (let i = 0; i < steps; i++) {
-        a += (rnd() - 0.5) * 0.7; x += Math.cos(a) * len / steps; y += Math.sin(a) * len / steps;
-        d += ` L${x.toFixed(1)} ${y.toFixed(1)}`;
-        if (rnd() < 0.28) grow(x, y, a + (rnd() < 0.5 ? -1 : 1) * (0.5 + rnd() * 0.7), len * 0.62, depth + 1);
-      }
+      let d = `M${x.toFixed(1)} ${y.toFixed(1)}`; const steps = 4 + Math.floor(rnd() * 4);
+      for (let i = 0; i < steps; i++) { a += (rnd() - 0.5) * 0.7; x += Math.cos(a) * len / steps; y += Math.sin(a) * len / steps; d += ` L${x.toFixed(1)} ${y.toFixed(1)}`; if (rnd() < 0.28) grow(x, y, a + (rnd() < 0.5 ? -1 : 1) * (0.5 + rnd() * 0.7), len * 0.62, depth + 1); }
       paths.push(`<path d="${d}" stroke-width="${Math.max(0.5, 1.6 - depth * 0.25).toFixed(2)}"/>`);
     };
-    for (let i = 0; i < n; i++) grow(w * (0.45 + rnd() * 0.6), h * (rnd()), Math.PI * (0.75 + rnd() * 0.5), w * 0.55, 0);
+    for (let i = 0; i < n; i++) grow(w * (0.45 + rnd() * 0.6), h * rnd(), Math.PI * (0.75 + rnd() * 0.5), w * 0.55, 0);
     return `<svg class="hyphae" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${paths.join('')}</svg>`;
   }
+  const seedOf = (str) => String(str).split('').reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7);
 
-  // ---------- datos de ejemplo ----------
-  const STEPS = ['Tomada', 'Preparada', 'Enviada', 'Resultados'];
-  const TYPES = ['Corte transparente', 'Roca total (mayores y trazas)', 'U-Pb en circón', 'Microsonda', 'Isótopos Sr-Nd', 'Lu-Hf en circón', 'Ar-Ar'];
-  const ME = { id: 'u1', name: 'Matías Navea', ini: 'MN' };
-  const DB = {
-    projects: [
-      { id: 'p1', name: 'Tesis doctoral', sub: 'Migración de fundidos · Cordillera de la Costa', seed: 7, members: [{ ...ME, role: 'Dueño' }, { id: 'u2', name: 'Profesora guía', ini: 'PG', role: 'Editora' }, { id: 'u3', name: 'Profesora co-guía', ini: 'CG', role: 'Editora' }] },
-      { id: 'p2', name: 'Diques y filones', sub: 'Campaña de terreno 2026', seed: 23, members: [{ ...ME, role: 'Dueño' }, { id: 'u4', name: 'Colega de terreno', ini: 'CT', role: 'Editor' }] },
-    ],
-    samples: [
-      { id: 's1', p: 'p1', code: 'MN-25-014', date: '2025-11-08', lat: -23.912, lon: -70.448, unit: 'Unidad gabroica', litho: 'Gabro bandeado con leucosomas', where: 'Caja 3 · Lab. UdeC', by: 'MN', desc: 'Bandeamiento magmático N20E/65W. Leucosomas de 1–3 cm discordantes al bandeamiento.', analyses: [{ t: 'Corte transparente', lab: 'UdeC', st: 3, d: ['2025-11-08', '2025-11-20', '2025-11-21', '2025-12-04'] }, { t: 'U-Pb en circón', lab: 'Macquarie', st: 2, d: ['2025-11-08', '2026-02-10', '2026-03-02'] }, { t: 'Roca total (mayores y trazas)', lab: 'ALS', st: 1, d: ['2025-11-08', '2026-01-15'] }], kids: ['s4'] },
-      { id: 's2', p: 'p1', code: 'MN-25-015', date: '2025-11-08', lat: -23.915, lon: -70.452, unit: 'Unidad gabroica', litho: 'Leucosoma tonalítico', where: 'Caja 3 · Lab. UdeC', by: 'MN', desc: 'Vena de 3 cm con hornblenda peritéctica.', analyses: [{ t: 'Corte transparente', lab: 'UdeC', st: 2, d: ['2025-11-08', '2025-11-20', '2025-11-21'] }, { t: 'Microsonda', lab: 'UdeC', st: 0, d: ['2025-11-08'] }] },
-      { id: 's3', p: 'p1', code: 'MN-26-003', date: '2026-04-17', lat: -23.871, lon: -70.401, unit: 'Diorita cuarcífera', litho: 'Diorita con enclaves máficos', where: 'Bodega del departamento', by: 'PG', desc: 'Enclaves elongados según la foliación magmática.', analyses: [{ t: 'Roca total (mayores y trazas)', lab: 'ALS', st: 3, d: ['2026-04-17', '2026-05-02', '2026-05-03', '2026-06-20'] }] },
-      { id: 's4', p: 'p1', code: 'MN-25-014-Z', parent: 's1', date: '2026-02-10', lat: -23.912, lon: -70.448, unit: 'Unidad gabroica', litho: 'Concentrado de circón', where: 'Macquarie University', by: 'MN', desc: 'Montaje para U-Pb y Lu-Hf.', analyses: [{ t: 'U-Pb en circón', lab: 'Macquarie', st: 2, d: ['2026-02-10', '2026-02-20', '2026-03-02'] }] },
-      { id: 's5', p: 'p2', code: 'DQ-26-001', date: '2026-09-02', lat: -23.95, lon: -70.39, unit: 'Enjambre de diques', litho: 'Dique andesítico', where: 'Caja 1', by: 'CT', desc: 'Dique N40W/80NE, 1,2 m de potencia, bordes enfriados.', analyses: [{ t: 'Corte transparente', lab: 'UdeC', st: 1, d: ['2026-09-02', '2026-09-15'] }] },
-    ],
-    activity: [['PG', 'agregó resultados de roca total', 's3', 'hace 2 h'], ['MN', 'envió MN-25-014 a U-Pb', 's1', 'ayer'], ['CT', 'registró DQ-26-001 en terreno', 's5', 'hace 3 días']],
-  };
-  const proj = (id) => DB.projects.find((p) => p.id === id);
-  const smp = (id) => DB.samples.find((s) => s.id === id);
-  const memberByIni = (ini) => DB.projects.flatMap((p) => p.members).find((m) => m.ini === ini) || { ini, name: ini };
-  const fmtD = (d) => { if (!d) return ''; const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' }); };
-  const av = (m, cls = '') => `<span class="av ${cls}" title="${esc(m.name)}">${esc(m.ini)}</span>`;
-  const pending = () => DB.samples.flatMap((s) => s.analyses.filter((a) => a.st < 3).map((a) => ({ s, a })));
-  const progress = (p) => { const as = DB.samples.filter((s) => s.p === p.id).flatMap((s) => s.analyses); return as.length ? Math.round((as.filter((a) => a.st === 3).length / as.length) * 100) : 0; };
   const ICON = {
     back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>', qr: '<svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2v2M18 18h2v2h-2z"/></svg>',
     pin: '<svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>', box: '<svg viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg>',
-    filter: '<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>', chev: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
-    cam: '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>', gps: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg>',
-    lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>', plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
-    exp: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+    chev: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>', cam: '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+    gps: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg>', lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+    plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>', exp: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>', up: '<svg viewBox="0 0 24 24"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></svg>',
+    file: '<svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>', edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>', sync: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3M18 3v4h-4M6 21v-4h4"/></svg>',
   };
 
-  // ---------- pantallas ----------
+  // ---------- plantillas por disciplina ----------
+  const F = (k, l) => ({ k, l });
+  const STD = { code: 'Código', date: 'Fecha', lat: 'Latitud', lon: 'Longitud', alt: 'Altura (m)', unit: 'Unidad', litho: 'Litología', strike: 'Rumbo / manteo', desc: 'Descripción', where: 'Dónde está' };
+  const TEMPLATES = {
+    'Geología': { unit: 'Muestra', fields: [F('unit', 'Unidad'), F('litho', 'Litología'), F('strike', 'Rumbo / manteo'), F('desc', 'Descripción'), F('where', 'Dónde está')], analyses: ['Corte transparente', 'Roca total', 'U-Pb en circón', 'Microsonda', 'Isótopos Sr-Nd'], kids: ['Corte', 'Polvo', 'Concentrado de circón', 'Montaje'] },
+    'Biología': { unit: 'Espécimen', fields: [F('litho', 'Taxón'), F('unit', 'Hábitat'), F('x:Colector', 'Colector'), F('x:Preservación', 'Preservación'), F('desc', 'Descripción'), F('where', 'Dónde está')], analyses: ['Extracción de ADN', 'PCR', 'Secuenciación', 'Morfometría'], kids: ['Tejido', 'ADN extraído'] },
+    'Ecología': { unit: 'Parcela', fields: [F('unit', 'Tipo (parcela, transecto)'), F('x:Cobertura', 'Cobertura'), F('litho', 'Especies observadas'), F('desc', 'Descripción'), F('where', 'Dónde está')], analyses: ['Identificación', 'Biomasa', 'Análisis de suelo'], kids: ['Submuestra de suelo', 'Ejemplar de herbario'] },
+    'Química': { unit: 'Lote', fields: [F('litho', 'Compuesto'), F('x:Condiciones', 'Condiciones de síntesis'), F('x:Rendimiento', 'Rendimiento'), F('desc', 'Descripción'), F('where', 'Dónde está')], analyses: ['RMN', 'IR', 'DRX', 'Espectrometría de masas', 'HPLC'], kids: ['Fracción', 'Cristal'] },
+    'Ciencias ambientales': { unit: 'Punto de muestreo', fields: [F('unit', 'Matriz (agua, suelo, aire)'), F('x:pH', 'pH'), F('x:Temperatura', 'Temperatura'), F('x:Conductividad', 'Conductividad'), F('desc', 'Descripción'), F('where', 'Dónde está')], analyses: ['Metales (ICP-MS)', 'Aniones', 'Microbiología'], kids: ['Duplicado', 'Blanco'] },
+    'Arqueología y paleontología': { unit: 'Hallazgo', fields: [F('unit', 'Unidad y capa'), F('litho', 'Material'), F('x:Contexto', 'Contexto'), F('desc', 'Descripción'), F('where', 'Dónde está')], analyses: ['Datación 14C', 'Petrografía', 'Identificación taxonómica'], kids: ['Fragmento', 'Molde'] },
+    'Otra disciplina': { unit: 'Muestra', fields: [F('unit', 'Grupo'), F('litho', 'Tipo'), F('desc', 'Descripción'), F('where', 'Dónde está')], analyses: ['Análisis 1', 'Análisis 2'], kids: ['Submuestra'] },
+  };
+  const STEPS = ['Tomada', 'Preparada', 'Enviada', 'Resultados'];
+
+  // ---------- estado ----------
+  let api = M.makeApi(), user = null, me = null, cache = null, online = navigator.onLine, syncing = false, syncAgain = false;
+  const ck = () => `myc-cache-${user.id}`, ik = () => `myc-id-${user.id}`;
+  const blank = () => ({ projects: {}, items: {}, queue: [], logs: {}, names: {}, onboarded: false, area: '', pendingJoin: '' });
+  function loadCache() { try { cache = Object.assign(blank(), JSON.parse(localStorage.getItem(ck()) || '{}')); } catch (e) { cache = blank(); } }
+  function saveCache() { try { localStorage.setItem(ck(), JSON.stringify(cache)); } catch (e) { toast('El teléfono no tiene espacio para guardar'); } }
+  const P = (id) => cache.projects[id];
+  const projects = () => Object.values(cache.projects).sort((a, b) => (a.meta.name || '').localeCompare(b.meta.name || '', 'es'));
+  const itemsOf = (pid, kind = 'sample') => Object.values(cache.items).filter((i) => i.p === pid && i.kind === kind && !i.deleted);
+  const samplesAll = () => Object.values(cache.items).filter((i) => i.kind === 'sample' && !i.deleted && P(i.p));
+  const canEdit = (pid) => ['owner', 'editor'].includes((P(pid) || {}).role);
+  const nameOf = (uid) => (uid === user.id ? (me && me.name) || 'Tú' : cache.names[uid] || 'Miembro');
+  const ini = (name) => String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
+  const av = (uid, cls = '') => `<span class="av ${cls}" title="${esc(nameOf(uid))}">${esc(ini(nameOf(uid)))}</span>`;
+
+  // ---------- cambios locales y cola ----------
+  function putItem(pid, kind, data, id = M.uuid()) {
+    const prev = cache.items[id];
+    cache.items[id] = { id, p: pid, kind, data, deleted: false, updated_at: new Date().toISOString(), updated_by: user.id, local: true, rev: ((prev && prev.rev) || 0) + 1 };
+    if (!cache.queue.some((q) => q.t === 'item' && q.id === id)) cache.queue.push({ t: 'item', id });
+    saveCache(); kick(); return cache.items[id] || prev;
+  }
+  function delItem(id) { const it = cache.items[id]; if (!it) return; it.deleted = true; it.updated_at = new Date().toISOString(); it.local = true; it.rev = (it.rev || 0) + 1; if (!cache.queue.some((q) => q.t === 'item' && q.id === id)) cache.queue.push({ t: 'item', id }); saveCache(); kick(); }
+  function logAct(pid, text, sid) { cache.logs[pid] = cache.logs[pid] || []; const e = { user_id: user.id, text, sid, created_at: new Date().toISOString() }; cache.logs[pid].unshift(e); cache.queue.push({ t: 'log', p: pid, e: { text, sid } }); saveCache(); kick(); }
+
+  // ---------- sincronización ----------
+  let kickT = null;
+  function kick() { clearTimeout(kickT); kickT = setTimeout(() => sync(), 600); }
+  async function sync() {
+    if (!api || !user || !me || !navigator.onLine) { setSync(); return; }
+    if (syncing) { syncAgain = true; return; }
+    syncing = true; setSync();
+    try {
+      // 1) subir lo pendiente
+      const q = cache.queue.slice(), done = [], revs = new Map();
+      const rows = [];
+      for (const it of q) {
+        const p = P(it.p || (cache.items[it.id] || {}).p); if (!p) { done.push(it); continue; }
+        if (it.t === 'item') { const x = cache.items[it.id]; if (!x) { done.push(it); continue; } revs.set(x.id, x.rev); rows.push({ id: x.id, project_id: x.p, kind: x.kind, data_enc: x.deleted ? null : await M.seal(p.key, x.data), deleted: !!x.deleted }); }
+      }
+      if (rows.length) await api.putItems(rows);
+      // solo se da por subido si nadie lo cambió mientras se subía
+      for (const it of q) if (it.t === 'item' && revs.has(it.id)) { const x = cache.items[it.id]; if (!x || x.rev === revs.get(it.id)) { if (x) delete x.local; done.push(it); } }
+      for (const it of q) {
+        if (it.t === 'log' && P(it.p)) { await api.addLog(it.p, await M.seal(P(it.p).key, it.e)); done.push(it); }
+        if (it.t === 'file' && P(it.p)) { const bytes = await M.idb.get('pend:' + it.path); if (bytes) { await api.upload(it.path, await M.sealBytes(P(it.p).key, bytes)); await M.idb.del('pend:' + it.path); } done.push(it); }
+        if (it.t === 'meta' && P(it.p)) { await api.updateProject(it.p, await M.seal(P(it.p).key, P(it.p).meta)); done.push(it); }
+      }
+      cache.queue = cache.queue.filter((x) => !done.includes(x));
+      // 2) proyectos y llaves
+      const ms = await api.memberships();
+      const seen = new Set();
+      for (const m of ms) {
+        const pr = m.myc_projects; if (!pr) continue; seen.add(pr.id);
+        let p = P(pr.id);
+        if (!p || !p.key) { try { const key = await M.unwrapWith(me.pk8, m.key_enc); p = cache.projects[pr.id] = { id: pr.id, key, since: '', meta: {}, members: [], requests: [] }; } catch (e) { continue; } }
+        p.role = m.role; p.owner = pr.owner;
+        try { if (!cache.queue.some((x) => x.t === 'meta' && x.p === pr.id)) p.meta = await M.open(p.key, pr.meta_enc); } catch (e) {}
+      }
+      Object.keys(cache.projects).forEach((id) => { if (!seen.has(id) && !cache.queue.some((x) => x.p === id)) { delete cache.projects[id]; Object.keys(cache.items).forEach((k) => { if (cache.items[k].p === id) delete cache.items[k]; }); } });
+      // 3) datos de cada proyecto
+      const uids = new Set();
+      for (const p of Object.values(cache.projects)) {
+        const rows2 = await api.itemsSince(p.id, p.since);
+        for (const r of rows2) {
+          const loc = cache.items[r.id]; if (loc && loc.local) continue;
+          if (r.deleted) { cache.items[r.id] = { id: r.id, p: p.id, kind: r.kind, data: (loc && loc.data) || {}, deleted: true, updated_at: r.updated_at, updated_by: r.updated_by }; }
+          else { try { cache.items[r.id] = { id: r.id, p: p.id, kind: r.kind, data: await M.open(p.key, r.data_enc), deleted: false, updated_at: r.updated_at, updated_by: r.updated_by }; } catch (e) {} }
+          if (!p.since || r.updated_at > p.since) p.since = r.updated_at;
+          if (r.updated_by) uids.add(r.updated_by);
+        }
+        p.members = await api.members(p.id); p.members.forEach((x) => uids.add(x.user_id));
+        if (p.role === 'owner') { p.requests = await api.requests(p.id); p.requests.forEach((x) => uids.add(x.user_id)); } else p.requests = [];
+        const lg = await api.log(p.id); const out = [];
+        for (const l of lg) { try { out.push({ user_id: l.user_id, created_at: l.created_at, ...(await M.open(p.key, l.data_enc)) }); uids.add(l.user_id); } catch (e) {} }
+        cache.logs[p.id] = out;
+      }
+      const ks = await api.keys([...uids].filter((u) => u !== user.id));
+      ks.forEach((k) => { cache.names[k.user_id] = k.name; });
+      cache.lastSync = new Date().toISOString();
+      if (cache.pendingJoin) { const t = cache.pendingJoin; cache.pendingJoin = ''; try { await api.requestJoin(t); cache.joinSent = true; toast('Solicitud enviada: el dueño del proyecto debe aprobarla'); } catch (e) { toast(M.errText(e)); } }
+      saveCache();
+    } catch (e) { console.warn('sync', e); if (!/conexión/.test(M.errText(e))) toast(M.errText(e)); }
+    syncing = false; setSync();
+    if (syncAgain) { syncAgain = false; kick(); } else rerender();
+  }
+  function setSync() { const b = $('#sync'); if (!b) return; const n = cache ? cache.queue.length : 0; b.classList.toggle('busy', syncing); b.classList.toggle('off', !navigator.onLine); b.title = !navigator.onLine ? `Sin señal · ${n} cambios por subir` : syncing ? 'Sincronizando' : n ? `${n} cambios por subir` : 'Al día'; b.dataset.n = n || ''; }
+  window.addEventListener('online', () => { setSync(); kick(); });
+  window.addEventListener('offline', setSync);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') kick(); });
+
+  // ---------- fotos y archivos ----------
+  function compressImage(file, max = 1600, q = 0.8) {
+    return new Promise((ok, fail) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); c.toBlob(async (b) => ok(new Uint8Array(await b.arrayBuffer())), 'image/jpeg', q); };
+      img.onerror = () => { URL.revokeObjectURL(url); fail(new Error('No se pudo leer la foto')); };
+      img.src = url;
+    });
+  }
+  async function storeFile(pid, bytes, name, type) {
+    const path = `${pid}/${M.uuid()}`;
+    await M.idb.set('pend:' + path, bytes); await M.idb.set('f:' + path, bytes);
+    cache.queue.push({ t: 'file', p: pid, path }); saveCache(); kick();
+    return { path, name, type, size: bytes.length };
+  }
+  async function fileBytes(pid, path) {
+    let b = await M.idb.get('f:' + path).catch(() => null); if (b) return b;
+    const enc = await api.download(path); b = await M.openBytes(P(pid).key, enc); await M.idb.set('f:' + path, b).catch(() => {}); return b;
+  }
+  async function paintPhotos(root) {
+    for (const el of $$('[data-photo]', root)) {
+      try { const b = await fileBytes(el.dataset.p, el.dataset.photo); el.style.backgroundImage = `url(${URL.createObjectURL(new Blob([b], { type: 'image/jpeg' }))})`; el.classList.add('loaded'); } catch (e) { el.classList.add('fail'); }
+    }
+  }
+  async function openFile(pid, f) {
+    try { const b = await fileBytes(pid, f.path); const url = URL.createObjectURL(new Blob([b], { type: f.type || 'application/octet-stream' })); const a = document.createElement('a'); a.href = url; a.download = f.name || 'archivo'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); }
+    catch (e) { toast('No se pudo abrir el archivo; revisa la conexión'); }
+  }
+
+  // ---------- pantallas de cuenta ----------
+  function authScreen(mode = 'in') {
+    document.body.dataset.r = 'ob';
+    view.innerHTML = `<div class="ob"><div class="ob-hero dark">${hyphae(41, 360, 300, 7)}<img src="icons/logo.svg" alt="" class="ob-logo"><h1>Mycelium RP</h1><p>Tus muestras, análisis y equipo, conectados y cifrados.</p></div>
+      <form class="form" id="auth">
+        ${mode === 'up' ? '<label class="fl"><span>Tu nombre</span><input id="a-name" autocomplete="name" required placeholder="Como te verán tus compañeros"></label>' : ''}
+        <label class="fl"><span>Correo</span><input id="a-email" type="email" autocomplete="email" required placeholder="tu@correo.cl"></label>
+        <label class="fl"><span>Contraseña</span><input id="a-pass" type="password" autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}" required minlength="6"></label>
+        <button class="btn pri block" type="submit">${mode === 'up' ? 'Crear cuenta' : 'Entrar'}</button>
+        <button class="btn ghost block" type="button" id="a-swap" style="margin-top:8px">${mode === 'up' ? 'Ya tengo cuenta' : 'Crear cuenta'}</button>
+        ${mode === 'in' ? '<button class="link" type="button" id="a-forgot" style="margin-top:6px">Olvidé mi contraseña</button>' : ''}
+        <p class="note">Es la misma cuenta de tus apps de matinavea-lab (Phinance, Deltask, Sigma Fit). Tus datos se cifran en tu teléfono antes de subirse: ni el servidor puede leerlos.</p>
+      </form></div>`;
+    $('#a-swap').addEventListener('click', () => authScreen(mode === 'up' ? 'in' : 'up'));
+    const fg = $('#a-forgot'); if (fg) fg.addEventListener('click', async () => { const em = $('#a-email').value.trim(); if (!em) { toast('Escribe tu correo arriba'); return; } try { await api.resetPassword(em); toast('Te enviamos un correo para cambiarla'); } catch (e) { toast(M.errText(e)); } });
+    $('#auth').addEventListener('submit', async (e) => {
+      e.preventDefault(); const btn = $('#auth button[type=submit]'); btn.disabled = true;
+      const email = $('#a-email').value.trim(), pass = $('#a-pass').value;
+      try {
+        if (mode === 'up') { const r = await api.signUp(email, pass, $('#a-name').value.trim()); if (r.needsConfirm) { toast('Revisa tu correo para confirmar la cuenta y luego entra'); authScreen('in'); return; } user = r.user; }
+        else user = await api.signIn(email, pass);
+        loadCache(); await ensureIdentity(pass, mode === 'up' ? $('#a-name') && $('#a-name').value.trim() : '');
+        start();
+      } catch (err) { toast(M.errText(err)); btn.disabled = false; }
+    });
+  }
+  async function ensureIdentity(password, name) {
+    try { const raw = localStorage.getItem(ik()); if (raw) { me = JSON.parse(raw); return; } } catch (e) {}
+    const row = await api.myKey();
+    if (row) { const pk8 = await M.openIdentity(password, row.priv_enc); me = { pk8, pub: row.pub, name: row.name }; }
+    else { const id = await M.newIdentity(password); me = { pk8: id.pk8, pub: id.pub, name: name || user.name || user.email.split('@')[0] }; await api.putKey({ user_id: user.id, name: me.name, pub: id.pub, priv_enc: id.priv_enc }); }
+    localStorage.setItem(ik(), JSON.stringify(me));
+  }
+  function unlockScreen() {
+    document.body.dataset.r = 'ob';
+    view.innerHTML = `<div class="ob"><div class="ob-hero dark">${hyphae(13, 360, 260, 6)}<img src="icons/logo.svg" alt="" class="ob-logo"><h1>Abre tu llave</h1><p>Ya tienes sesión iniciada en matinavea-lab. Escribe tu contraseña una vez en este teléfono para descifrar tus proyectos.</p></div>
+      <form class="form" id="unl"><label class="fl"><span>Contraseña de ${esc(user.email)}</span><input id="u-pass" type="password" autocomplete="current-password" required></label><button class="btn pri block" type="submit">Continuar</button><button class="btn ghost block" type="button" id="u-out" style="margin-top:8px">Usar otra cuenta</button></form></div>`;
+    $('#u-out').addEventListener('click', async () => { await api.signOut(); user = null; authScreen('in'); });
+    $('#unl').addEventListener('submit', async (e) => { e.preventDefault(); const pw = $('#u-pass').value; try { await api.signIn(user.email, pw); await ensureIdentity(pw, ''); start(); } catch (err) { toast(M.errText(err)); } });
+  }
+
+  // ---------- bienvenida: disciplina → forma de trabajo → plantilla → primer proyecto ----------
+  let ob = { step: 1, area: 'Geología', does: ['Terreno', 'Laboratorio'], team: 'Con mi grupo', tpl: null, pname: '' };
+  function onboarding() {
+    document.body.dataset.r = 'ob';
+    const bar = `<div class="ob-bar">${[1, 2, 3].map((i) => `<i class="${i <= ob.step ? 'on' : ''}"></i>`).join('')}</div>`;
+    let body = '';
+    if (ob.step === 1) body = `<h1 class="ob-h">Hola${me && me.name ? `, ${esc(me.name.split(' ')[0])}` : ''}. ¿A qué te dedicas?</h1><p class="lead">Así preparo una plantilla útil para tu trabajo. La puedes cambiar después.</p>
+      <div class="opts">${Object.keys(TEMPLATES).map((a) => `<button class="opt ${ob.area === a ? 'on' : ''}" data-area="${a}">${a}</button>`).join('')}</div><button class="btn pri block" data-ob="next">Continuar</button>`;
+    if (ob.step === 2) body = `<h1 class="ob-h">¿Cómo trabajas?</h1><p class="lead">Elige todo lo que aplique.</p>
+      <div class="chips wrap" id="ob-does">${['Terreno', 'Laboratorio', 'Colecciones', 'Docencia', 'Datos de instrumentos'].map((d) => `<button class="${ob.does.includes(d) ? 'on' : ''}" data-d="${d}">${d}</button>`).join('')}</div>
+      <p class="lead" style="margin-top:22px">¿Con quién?</p><div class="opts">${['Solo', 'Con mi grupo', 'Con varios grupos'].map((t) => `<button class="opt ${ob.team === t ? 'on' : ''}" data-team="${t}">${t}</button>`).join('')}</div><button class="btn pri block" data-ob="next">Continuar</button>`;
+    if (ob.step === 3) {
+      const base = TEMPLATES[ob.area];
+      if (!ob.tpl || ob.tpl.area !== ob.area) ob.tpl = { area: ob.area, unit: base.unit, fields: base.fields.map((f) => ({ ...f, on: true })), analyses: base.analyses.map((t) => ({ t, on: true })), kids: base.kids.map((t) => ({ t, on: true })) };
+      const t = ob.tpl;
+      body = `<h1 class="ob-h">Tu primer proyecto</h1><p class="lead">Con una plantilla para ${esc(ob.area.toLowerCase())}. Quita o agrega lo que quieras.</p>
+      <label class="fl" style="margin-top:14px"><span>Nombre del proyecto</span><input id="ob-pname" value="${esc(ob.pname)}" placeholder="Ej. Tesis doctoral" maxlength="60"></label>
+      <div class="tpl dark">${hyphae(9, 360, 200, 4)}<span>Cada registro será un(a)</span><b>${esc(t.unit)}</b><span>con código, fecha, coordenadas, fotos y estos datos:</span></div>
+      <h3 class="tpl-h">Campos</h3><div class="chips wrap" data-tg="fields">${t.fields.map((f, i) => `<button class="${f.on ? 'on' : ''}" data-i="${i}">${esc(f.l)}</button>`).join('')}<button class="add" data-add="fields">+ Campo propio</button></div>
+      <h3 class="tpl-h">Análisis</h3><div class="chips wrap" data-tg="analyses">${t.analyses.map((f, i) => `<button class="${f.on ? 'on' : ''}" data-i="${i}">${esc(f.t)}</button>`).join('')}<button class="add" data-add="analyses">+ Otro</button></div>
+      <h3 class="tpl-h">Submuestras</h3><div class="chips wrap" data-tg="kids">${t.kids.map((f, i) => `<button class="${f.on ? 'on' : ''}" data-i="${i}">${esc(f.t)}</button>`).join('')}<button class="add" data-add="kids">+ Otra</button></div>
+      <button class="btn pri block" data-ob="done">Crear proyecto cifrado</button>`;
+    }
+    view.innerHTML = `<div class="ob"><header class="top">${ob.step > 1 ? `<button class="iconbtn" data-ob="back" aria-label="Volver">${ICON.back}</button>` : '<span></span>'}${bar}<span></span></header>${body}</div>`;
+    $$('[data-area]').forEach((b) => b.addEventListener('click', () => { ob.area = b.dataset.area; onboarding(); }));
+    $$('[data-team]').forEach((b) => b.addEventListener('click', () => { ob.team = b.dataset.team; onboarding(); }));
+    $$('#ob-does button').forEach((b) => b.addEventListener('click', () => { const d = b.dataset.d; ob.does = ob.does.includes(d) ? ob.does.filter((x) => x !== d) : ob.does.concat(d); b.classList.toggle('on'); }));
+    const pn = $('#ob-pname'); if (pn) pn.addEventListener('input', () => { ob.pname = pn.value; });
+    $$('[data-tg] [data-i]').forEach((b) => b.addEventListener('click', () => { const g = b.parentElement.dataset.tg; ob.tpl[g][+b.dataset.i].on = !ob.tpl[g][+b.dataset.i].on; b.classList.toggle('on'); }));
+    $$('[data-add]').forEach((b) => b.addEventListener('click', () => { const g = b.dataset.add, n = prompt(g === 'fields' ? 'Nombre del campo' : 'Nombre'); if (!n || !n.trim()) return; const v = n.trim().slice(0, 40); if (g === 'fields') ob.tpl.fields.push({ k: 'x:' + v, l: v, on: true }); else ob.tpl[g].push({ t: v, on: true }); onboarding(); }));
+    $$('[data-ob]').forEach((b) => b.addEventListener('click', async () => {
+      const k = b.dataset.ob;
+      if (k === 'next') { ob.step++; onboarding(); return; }
+      if (k === 'back') { ob.step--; onboarding(); return; }
+      const name = (ob.pname || '').trim(); if (!name) { toast('Ponle nombre al proyecto'); $('#ob-pname').focus(); return; }
+      b.disabled = true;
+      try {
+        const t = ob.tpl, tpl = { area: ob.area, unit: t.unit, fields: t.fields.filter((f) => f.on).map(({ k: kk, l }) => ({ k: kk, l })), analyses: t.analyses.filter((f) => f.on).map((f) => f.t), kids: t.kids.filter((f) => f.on).map((f) => f.t) };
+        const pid = await createProject({ name, sub: '', tpl, prefix: ini(me.name) });
+        cache.onboarded = true; cache.area = ob.area; saveCache(); location.hash = `#/p/${pid}`; start();
+      } catch (err) { toast(M.errText(err)); b.disabled = false; }
+    }));
+  }
+  async function createProject(meta) {
+    if (!navigator.onLine) throw new Error('Para crear un proyecto necesitas conexión (una sola vez)');
+    const id = M.uuid(), key = M.newProjectKey();
+    meta.created = today();
+    await api.createProject(id, await M.seal(key, meta));
+    await api.addMember(id, user.id, 'owner', await M.wrapFor(me.pub, key));
+    cache.projects[id] = { id, key, meta, role: 'owner', owner: user.id, since: '', members: [{ user_id: user.id, role: 'owner' }], requests: [] };
+    saveCache(); logAct(id, `creó el proyecto «${meta.name}»`);
+    return id;
+  }
+
+  // ---------- inicio ----------
+  const pendings = () => samplesAll().flatMap((s) => (s.data.analyses || []).filter((a) => a.st < 3).map((a) => ({ s, a }))).sort((x, y) => (x.a.d[x.a.st] || '').localeCompare(y.a.d[y.a.st] || ''));
+  const progress = (pid) => { const as = itemsOf(pid).flatMap((s) => s.data.analyses || []); return as.length ? Math.round((as.filter((a) => a.st === 3).length / as.length) * 100) : 0; };
   function home() {
-    const pend = pending();
+    const ps = projects(), pend = pendings();
+    const acts = Object.entries(cache.logs).flatMap(([pid, l]) => (P(pid) ? l.map((e) => ({ ...e, pid })) : [])).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 6);
     view.innerHTML = `<section class="hero dark">${hyphae(11, 360, 200, 6)}
-        <div class="hero-in"><p class="hi">Hola, Matías</p><h1>Tus muestras,<br>conectadas.</h1></div>
-        <button class="me" data-go="#/perfil" aria-label="Perfil">${av(ME, 'lg')}</button></section>
-      <label class="search float"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="q" type="search" placeholder="Buscar código, unidad o litología" autocomplete="off"><span class="sq-btn">${ICON.qr}</span></label>
+        <div class="hero-in"><p class="hi">Hola, ${esc((me.name || '').split(' ')[0])}</p><h1>Tus muestras,<br>conectadas.</h1></div>
+        <button class="me" data-go="#/perfil" aria-label="Perfil">${av(user.id, 'lg')}</button>
+        <button class="sync" id="sync" aria-label="Estado de sincronización">${ICON.sync}</button></section>
+      <label class="search float"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="q" type="search" placeholder="Buscar código, unidad o tipo" autocomplete="off"><button class="sq-btn" data-sheet="scan" aria-label="Escanear QR">${ICON.qr}</button></label>
       <div id="qres"></div>
-      <div class="quick"><a href="#/importar">${ICON.exp}<span>Importar Excel, fotos o resultados</span></a><a href="#/bienvenida">${ICON.plus}<span>Ver la bienvenida</span></a></div>
+      ${cache.joinSent && !ps.length ? '<div class="warn-box"><b>Solicitud enviada</b><span>Cuando el dueño del proyecto la apruebe, aparecerá aquí.</span></div>' : ''}
       <div class="sec"><h2>Proyectos</h2><button class="link" data-sheet="nuevo-proyecto">Nuevo</button></div>
-      <div class="hscroll">${DB.projects.map((p, i) => `<a class="pcard ${i ? 'light' : 'dark'}" href="#/p/${p.id}">${i ? '' : hyphae(p.seed, 220, 240, 4)}
-          <span class="pc-ic">${ICON.box}</span><h3>${esc(p.name)}</h3><p>${esc(p.sub)}</p>
-          <div class="pc-foot"><span class="avs">${p.members.map((m) => av(m, 'sm')).join('')}</span><span class="pc-n">${DB.samples.filter((s) => s.p === p.id).length} muestras</span></div>
-          <div class="bar"><i style="width:${progress(p)}%"></i></div></a>`).join('')}</div>
-      <div class="sec"><h2>Análisis pendientes</h2><a class="link" href="#/muestras">Ver todo</a></div>
-      <div class="tasks">${pend.slice(0, 4).map(({ s, a }) => `<a class="task" href="#/s/${s.id}"><span class="chk ${a.st >= 2 ? 'half' : ''}"></span><div><b>${esc(s.code)} · ${esc(a.t)}</b><span>${STEPS[a.st]} → ${STEPS[a.st + 1]} · ${esc(a.lab)}</span></div><i class="dot"></i></a>`).join('')}</div>
-      <div class="sec"><h2>Actividad del grupo</h2></div>
-      <div class="feed">${DB.activity.map(([ini, txt, sid, when]) => `<a class="act" href="#/s/${sid}">${av(memberByIni(ini), 'sm')}<p><b>${esc(memberByIni(ini).name)}</b> ${esc(txt)}<span>${when}</span></p></a>`).join('')}</div>`;
+      ${ps.length ? `<div class="hscroll">${ps.map((p, i) => { const n = itemsOf(p.id).length; return `<a class="pcard ${i % 2 ? 'light' : 'dark'}" href="#/p/${p.id}">${i % 2 ? '' : hyphae(seedOf(p.id), 220, 240, 4)}
+          <span class="pc-ic">${ICON.box}</span><h3>${esc(p.meta.name)}</h3><p>${esc(p.meta.sub || (p.meta.tpl && p.meta.tpl.area) || '')}</p>
+          <div class="pc-foot"><span class="avs">${(p.members || []).slice(0, 4).map((m) => av(m.user_id, 'sm')).join('')}</span><span class="pc-n">${n} ${n === 1 ? 'registro' : 'registros'}</span></div>
+          <div class="bar"><i style="width:${progress(p.id)}%"></i></div></a>`; }).join('')}</div>` : `<div class="empty-card"><b>Aún no tienes proyectos</b><span>Crea uno o pide a tu grupo que te invite con un link.</span><button class="btn pri" data-sheet="nuevo-proyecto">Crear proyecto</button></div>`}
+      <div class="quick"><a href="#/importar">${ICON.up}<span>Importar Excel, fotos o resultados</span></a><a href="#/muestras">${ICON.box}<span>Todas las muestras</span></a></div>
+      ${pend.length ? `<div class="sec"><h2>Análisis pendientes</h2><a class="link" href="#/muestras?f=pend">Ver todo</a></div>
+      <div class="tasks">${pend.slice(0, 5).map(({ s, a }) => `<a class="task" href="#/s/${s.id}"><span class="chk ${a.st >= 2 ? 'half' : ''}"></span><div><b>${esc(s.data.code)} · ${esc(a.t)}</b><span>${STEPS[a.st]} → ${STEPS[a.st + 1]}${a.lab ? ` · ${esc(a.lab)}` : ''}${a.d[a.st] ? ` · desde ${fmtD(a.d[a.st])}` : ''}</span></div><i class="dot"></i></a>`).join('')}</div>` : ''}
+      ${acts.length ? `<div class="sec"><h2>Actividad</h2></div><div class="feed">${acts.map((e) => `<a class="act" href="${e.sid && cache.items[e.sid] ? `#/s/${e.sid}` : `#/p/${e.pid}`}">${av(e.user_id, 'sm')}<p><b>${esc(nameOf(e.user_id).split(' ')[0])}</b> ${esc(e.text)}<span>${esc(P(e.pid).meta.name)} · ${ago(e.created_at)}</span></p></a>`).join('')}</div>` : ''}`;
     $('#q').addEventListener('input', (e) => {
       const t = norm(e.target.value).trim(), box = $('#qres');
       if (!t) { box.innerHTML = ''; return; }
-      const r = DB.samples.filter((s) => norm([s.code, s.unit, s.litho, s.desc].join(' ')).includes(t));
+      const r = samplesAll().filter((s) => norm([s.data.code, s.data.unit, s.data.litho, s.data.desc, ...Object.values(s.data.x || {})].join(' ')).includes(t)).slice(0, 30);
       box.innerHTML = `<div class="list">${r.map(sampleRow).join('') || '<p class="empty">Sin resultados</p>'}</div>`;
     });
+    setSync();
   }
-  const statusDots = (s) => `<span class="mini-tl">${s.analyses.map((a) => `<i class="st-${a.st}" title="${esc(a.t)}: ${STEPS[a.st]}"></i>`).join('')}</span>`;
-  const sampleRow = (s) => `<a class="srow" href="#/s/${s.id}"><span class="s-ic">${s.parent ? '↳' : ICON.box}</span><div><b>${esc(s.code)}</b><span>${esc(s.litho)} · ${esc(s.unit)}</span></div>${statusDots(s)}</a>`;
+  const statusDots = (s) => `<span class="mini-tl">${(s.data.analyses || []).map((a) => `<i class="st-${a.st}" title="${esc(a.t)}: ${STEPS[a.st]}"></i>`).join('')}</span>`;
+  const sampleRow = (s) => `<a class="srow" href="#/s/${s.id}"><span class="s-ic">${s.data.parent ? '↳' : ICON.box}</span><div><b>${esc(s.data.code)}</b><span>${esc([s.data.litho, s.data.unit].filter(Boolean).join(' · ') || fmtD(s.data.date))}</span></div>${statusDots(s)}${s.local ? '<i class="unsynced" title="Por subir"></i>' : ''}</a>`;
 
+  // ---------- proyecto ----------
+  let pFilter = 'Todas';
   function project(id) {
-    const p = proj(id); if (!p) return home();
-    const ss = DB.samples.filter((s) => s.p === id);
-    view.innerHTML = `<section class="phead dark">${hyphae(p.seed, 360, 220, 5)}
-        <a class="iconbtn light" href="#/" aria-label="Volver">${ICON.back}</a>
-        <div class="ph-in"><span class="lock">${ICON.lock} Cifrado de extremo a extremo</span><h1>${esc(p.name)}</h1><p>${esc(p.sub)}</p>
-        <div class="ph-foot"><button class="avs big" data-sheet="miembros" aria-label="Miembros">${p.members.map((m) => av(m)).join('')}<span class="av add">+</span></button><span class="pct">${progress(p)} % de análisis listos</span></div></div></section>
-      <div class="stats">${[['Muestras', ss.length], ['Análisis', ss.flatMap((s) => s.analyses).length], ['Pendientes', ss.flatMap((s) => s.analyses).filter((a) => a.st < 3).length]].map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>
-      <div class="chips" role="tablist">${['Todas', 'Pendientes', 'Con resultados', 'Hijas'].map((c, i) => `<button class="${i ? '' : 'on'}">${c}</button>`).join('')}<button class="chip-ic" aria-label="Filtros">${ICON.filter}</button></div>
-      <div class="list">${ss.map(sampleRow).join('')}</div>
-      <div class="row-acts"><button class="btn ghost" data-sheet="exportar">${ICON.exp} Exportar</button><a class="btn ghost" href="#/mapa">${ICON.pin} Ver en mapa</a></div>`;
+    const p = P(id); if (!p) return home();
+    const all = itemsOf(id).sort((a, b) => (b.data.date || '').localeCompare(a.data.date || '') || (b.data.code || '').localeCompare(a.data.code || ''));
+    const an = all.flatMap((s) => s.data.analyses || []);
+    const list = all.filter((s) => pFilter === 'Todas' || (pFilter === 'Pendientes' && (s.data.analyses || []).some((a) => a.st < 3)) || (pFilter === 'Con resultados' && (s.data.analyses || []).some((a) => a.st === 3)) || (pFilter === 'Hijas' && s.data.parent));
+    const reqs = (p.requests || []).length;
+    view.innerHTML = `<section class="phead dark">${hyphae(seedOf(id), 360, 220, 5)}
+        <div class="ph-top"><a class="iconbtn light" href="#/" aria-label="Volver">${ICON.back}</a>${canEdit(id) ? `<button class="iconbtn light" data-sheet="editar-proyecto" aria-label="Editar proyecto">${ICON.edit}</button>` : ''}</div>
+        <div class="ph-in"><span class="lock">${ICON.lock} Cifrado de extremo a extremo · ${roleName(p.role)}</span><h1>${esc(p.meta.name)}</h1>${p.meta.sub ? `<p>${esc(p.meta.sub)}</p>` : ''}
+        <div class="ph-foot"><button class="avs big" data-sheet="miembros" aria-label="Miembros">${(p.members || []).map((m) => av(m.user_id)).join('')}<span class="av add">+</span>${reqs ? `<span class="badge">${reqs}</span>` : ''}</button><span class="pct">${progress(id)} % de análisis listos</span></div></div></section>
+      <div class="stats">${[[p.meta.tpl.unit === 'Muestra' ? 'Muestras' : 'Registros', all.length], ['Análisis', an.length], ['Pendientes', an.filter((a) => a.st < 3).length]].map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>
+      <div class="chips" role="tablist">${['Todas', 'Pendientes', 'Con resultados', 'Hijas'].map((c) => `<button class="${pFilter === c ? 'on' : ''}" data-f="${c}">${c}</button>`).join('')}</div>
+      <div class="list">${list.map(sampleRow).join('') || `<p class="empty">${all.length ? 'Nada con este filtro.' : `Agrega tu primer(a) ${esc(p.meta.tpl.unit.toLowerCase())} con el botón + o importa una planilla.`}</p>`}</div>
+      <div class="row-acts">${canEdit(id) ? `<a class="btn ghost" href="#/importar?p=${id}">${ICON.up} Importar</a>` : ''}<button class="btn ghost" data-sheet="exportar">${ICON.exp} Exportar</button><a class="btn ghost" href="#/mapa?p=${id}">${ICON.pin} Mapa</a></div>
+      <a class="btn ghost block" href="#/etiquetas/${id}">${ICON.qr} Imprimir etiquetas QR</a>`;
+    $$('[data-f]').forEach((b) => b.addEventListener('click', () => { pFilter = b.dataset.f; project(id); }));
+    curP = id;
   }
+  let curP = null;
+  const roleName = (r) => ({ owner: 'Dueño', editor: 'Editor', reader: 'Lector' }[r] || r);
 
+  // ---------- muestra ----------
+  function fieldsOf(pid) { const t = (P(pid).meta.tpl || TEMPLATES['Otra disciplina']); return t.fields || []; }
+  const getF = (d, k) => (k.startsWith('x:') ? (d.x || {})[k.slice(2)] : d[k]);
   function sample(id) {
-    const s = smp(id); if (!s) return home();
-    const p = proj(s.p), by = memberByIni(s.by), parent = s.parent && smp(s.parent);
-    view.innerHTML = `<header class="top"><a class="iconbtn" href="#/p/${p.id}" aria-label="Volver">${ICON.back}</a><span class="top-t">${esc(p.name)}</span><a class="iconbtn" href="#/qr/${s.id}" aria-label="Etiqueta QR">${ICON.qr}</a></header>
-      <p class="date">${fmtD(s.date)} · ${av(by, 'xs')} ${esc(by.name.split(' ')[0])}</p>
-      <h1 class="big">${esc(s.code)}</h1>
-      <p class="lead">${esc(s.litho)}</p>
-      ${parent ? `<a class="parent" href="#/s/${parent.id}">Proviene de <b>${esc(parent.code)}</b></a>` : ''}
-      <div class="photos"><div class="ph dark">${hyphae(s.code.length * 13, 200, 140, 3)}<span>Afloramiento</span></div><div class="ph">${ICON.cam}<span>Agregar foto</span></div></div>
-      <dl class="facts"><div><dt>Unidad</dt><dd>${esc(s.unit)}</dd></div><div><dt>Coordenadas</dt><dd>${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}</dd></div><div><dt>Dónde está</dt><dd>${esc(s.where)}</dd></div></dl>
-      <p class="desc">${esc(s.desc)}</p>
-      <div class="sec"><h2>Análisis</h2><button class="link" data-sheet="nuevo-analisis">Agregar</button></div>
-      ${s.analyses.map((a) => `<section class="tl-card">
-          <div class="tl-h"><div><b>${esc(a.t)}</b><span>${esc(a.lab)}</span></div><span class="tag ${a.st === 3 ? 'ok' : ''}">${STEPS[a.st]}</span></div>
-          <ol class="tl">${STEPS.map((st, i) => `<li class="${i < a.st ? 'done' : i === a.st ? 'now' : ''}"><span class="node"></span><div><b>${st}</b><span>${a.d[i] ? fmtD(a.d[i]) : i === a.st + 1 ? '<button class="mini" data-sheet="avanzar">Marcar</button>' : '—'}</span></div></li>`).join('')}</ol>
-          ${a.st === 3 ? `<button class="file">${ICON.exp} Resultados.xlsx</button>` : ''}
-        </section>`).join('')}
-      <div class="sec"><h2>Muestras hijas</h2><button class="link" data-sheet="hija">Agregar</button></div>
-      <div class="list">${(s.kids || []).map((k) => sampleRow(smp(k))).join('') || '<p class="empty">Cortes, polvos o concentrados que salgan de esta muestra aparecerán aquí.</p>'}</div>
-      <div class="sec"><h2>Historial</h2></div>
-      <ul class="hist"><li><b>${esc(by.name.split(' ')[0])}</b> registró la muestra · ${fmtD(s.date)}</li>${s.analyses.filter((a) => a.st >= 2).map((a) => `<li><b>Matías</b> envió a ${esc(a.t)} · ${fmtD(a.d[2])}</li>`).join('')}</ul>`;
+    const s = cache.items[id]; if (!s || s.deleted || !P(s.p)) return home();
+    const d = s.data, p = P(s.p), parent = d.parent && cache.items[d.parent], kids = itemsOf(s.p).filter((k) => k.data.parent === id), ed = canEdit(s.p);
+    const hist = (cache.logs[s.p] || []).filter((e) => e.sid === id);
+    view.innerHTML = `<header class="top"><a class="iconbtn" href="#/p/${p.id}" aria-label="Volver">${ICON.back}</a><span class="top-t">${esc(p.meta.name)}</span><span class="top-r">${ed ? `<a class="iconbtn" href="#/editar/${id}" aria-label="Editar">${ICON.edit}</a>` : ''}<a class="iconbtn" href="#/qr/${id}" aria-label="Etiqueta QR">${ICON.qr}</a></span></header>
+      <p class="date">${fmtD(d.date)} · ${av(d.by || s.updated_by, 'xs')} ${esc(nameOf(d.by || s.updated_by).split(' ')[0])}${s.local ? ' · <span class="pend-txt">por subir</span>' : ''}</p>
+      <h1 class="big">${esc(d.code)}</h1>
+      <p class="lead">${esc(d.litho || d.unit || '')}</p>
+      ${parent ? `<a class="parent" href="#/s/${parent.id}">${esc(d.kind || 'Submuestra')} de <b>${esc(parent.data.code)}</b></a>` : ''}
+      <div class="photos">${(d.photos || []).map((ph) => `<button class="ph img" data-photo="${esc(ph.path)}" data-p="${s.p}" data-view="${esc(ph.path)}" aria-label="Foto ${esc(ph.name || '')}"></button>`).join('')}${ed ? `<label class="ph add">${ICON.cam}<span>Agregar foto</span><input type="file" accept="image/*" multiple hidden id="add-photo"></label>` : ''}</div>
+      <dl class="facts">${d.lat != null && d.lat !== '' ? `<div><dt>Coordenadas</dt><dd>${(+d.lat).toFixed(5)}, ${(+d.lon).toFixed(5)}${d.alt ? ` · ${esc(d.alt)} m` : ''}</dd></div>` : ''}${fieldsOf(s.p).filter((f) => f.k !== 'desc' && getF(d, f.k)).map((f) => `<div><dt>${esc(f.l)}</dt><dd>${esc(getF(d, f.k))}</dd></div>`).join('')}</dl>
+      ${d.desc ? `<p class="desc">${esc(d.desc)}</p>` : ''}
+      <div class="sec"><h2>Análisis</h2>${ed ? '<button class="link" data-sheet="nuevo-analisis">Agregar</button>' : ''}</div>
+      ${(d.analyses || []).map((a, ai) => `<section class="tl-card">
+          <div class="tl-h"><div><b>${esc(a.t)}</b><span>${esc(a.lab || 'Sin laboratorio')}</span></div><span class="tag ${a.st === 3 ? 'ok' : ''}">${STEPS[a.st]}</span></div>
+          <ol class="tl">${STEPS.map((st, i) => `<li class="${i < a.st ? 'done' : i === a.st ? 'now' : ''}"><span class="node"></span><div><b>${st}</b><span>${a.d[i] ? fmtD(a.d[i]) : i === a.st + 1 && ed ? `<button class="mini" data-adv="${ai}">Marcar</button>` : '—'}</span></div></li>`).join('')}</ol>
+          ${a.res ? `<details class="res"><summary>Datos de resultados</summary><dl>${Object.entries(a.res).slice(0, 40).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></details>` : ''}
+          ${(a.files || []).map((f, fi) => `<button class="file" data-af="${ai}:${fi}">${ICON.file} ${esc(f.name)}</button>`).join('')}
+          ${ed ? `<div class="tl-acts">${a.st > 0 ? `<button class="link sm" data-undo="${ai}">Deshacer paso</button>` : ''}<label class="link sm">Adjuntar archivo<input type="file" hidden data-attach="${ai}"></label><button class="link sm" data-labedit="${ai}">Laboratorio</button><button class="link sm danger" data-adel="${ai}">Quitar</button></div>` : ''}
+        </section>`).join('') || '<p class="empty">Sin análisis todavía.</p>'}
+      ${(d.files || []).length ? `<div class="sec"><h2>Archivos</h2></div>${d.files.map((f, fi) => `<button class="file" data-sf="${fi}">${ICON.file} ${esc(f.name)}</button>`).join('')}` : ''}
+      <div class="sec"><h2>Submuestras</h2>${ed ? '<button class="link" data-sheet="hija">Agregar</button>' : ''}</div>
+      <div class="list">${kids.map(sampleRow).join('') || `<p class="empty">${esc((P(s.p).meta.tpl.kids || []).join(', ') || 'Cortes, polvos o concentrados')} que salgan de este registro aparecerán aquí.</p>`}</div>
+      ${hist.length ? `<div class="sec"><h2>Historial</h2></div><ul class="hist">${hist.map((e) => `<li><b>${esc(nameOf(e.user_id).split(' ')[0])}</b> ${esc(e.text)} · ${ago(e.created_at)}</li>`).join('')}</ul>` : ''}
+      ${ed ? `<button class="link danger" id="del-s" style="margin-top:20px">Eliminar ${esc(P(s.p).meta.tpl.unit.toLowerCase())}</button>` : ''}`;
+    curS = id; curP = s.p;
+    paintPhotos(view);
+    const save = (msg) => { putItem(s.p, 'sample', s.data, id); if (msg) logAct(s.p, msg, id); sample(id); };
+    $$('[data-adv]').forEach((b) => b.addEventListener('click', () => { const a = d.analyses[+b.dataset.adv]; const dt = prompt(`Fecha de "${STEPS[a.st + 1]}" (AAAA-MM-DD)`, today()); if (!dt) return; a.st++; a.d[a.st] = dt.slice(0, 10); save(`marcó ${a.t}: ${STEPS[a.st]}`); }));
+    $$('[data-undo]').forEach((b) => b.addEventListener('click', () => { const a = d.analyses[+b.dataset.undo]; a.d[a.st] = ''; a.st--; save(); }));
+    $$('[data-adel]').forEach((b) => b.addEventListener('click', () => { const a = d.analyses[+b.dataset.adel]; if (!confirm(`¿Quitar ${a.t}?`)) return; d.analyses.splice(+b.dataset.adel, 1); save(`quitó ${a.t}`); }));
+    $$('[data-labedit]').forEach((b) => b.addEventListener('click', () => { const a = d.analyses[+b.dataset.labedit]; const v = prompt('Laboratorio', a.lab || ''); if (v == null) return; a.lab = v.trim().slice(0, 60); save(); }));
+    $$('[data-attach]').forEach((inp) => inp.addEventListener('change', async () => { const f = inp.files[0]; if (!f) return; const a = d.analyses[+inp.dataset.attach]; const meta = await storeFile(s.p, new Uint8Array(await f.arrayBuffer()), f.name, f.type); (a.files = a.files || []).push(meta); save(`adjuntó ${f.name}`); }));
+    $$('[data-af]').forEach((b) => b.addEventListener('click', () => { const [ai, fi] = b.dataset.af.split(':').map(Number); openFile(s.p, d.analyses[ai].files[fi]); }));
+    $$('[data-sf]').forEach((b) => b.addEventListener('click', () => openFile(s.p, d.files[+b.dataset.sf])));
+    $$('[data-view]').forEach((b) => b.addEventListener('click', () => { const ph = d.photos.find((x) => x.path === b.dataset.view); openSheet('foto', ph); }));
+    const ap = $('#add-photo'); if (ap) ap.addEventListener('change', async () => { const fs = [...ap.files]; for (const f of fs) { const bytes = await compressImage(f); (d.photos = d.photos || []).push(await storeFile(s.p, bytes, f.name, 'image/jpeg')); } save(`agregó ${fs.length} ${fs.length === 1 ? 'foto' : 'fotos'}`); });
+    const del = $('#del-s'); if (del) del.addEventListener('click', () => { if (!confirm(`¿Eliminar ${d.code}? No se puede deshacer.`)) return; delItem(id); logAct(s.p, `eliminó ${d.code}`); location.hash = `#/p/${s.p}`; });
+  }
+  let curS = null;
+
+  // ---------- formulario ----------
+  function nextCode(pid) {
+    const pre = P(pid).meta.prefix || ini(me.name), yy = String(new Date().getFullYear()).slice(2);
+    const nums = itemsOf(pid).map((s) => (s.data.code || '').match(new RegExp(`^${pre}-${yy}-(\\d+)$`))).filter(Boolean).map((m) => +m[1]);
+    return `${pre}-${yy}-${String((nums.length ? Math.max(...nums) : 0) + 1).padStart(3, '0')}`;
+  }
+  function form(id, pidArg, parentId, kind) {
+    const ex = id && cache.items[id];
+    const editable = projects().filter((p) => canEdit(p.id));
+    if (!editable.length) { toast('Primero crea un proyecto o pide permiso de edición'); location.hash = '#/'; return; }
+    let pid = ex ? ex.p : pidArg && canEdit(pidArg) ? pidArg : curP && canEdit(curP) ? curP : editable[0].id;
+    const parent = parentId && cache.items[parentId];
+    const d = ex ? JSON.parse(JSON.stringify(ex.data)) : { code: parent ? `${parent.data.code}-${(kind || 'S').slice(0, 1).toUpperCase()}` : nextCode(pid), date: today(), lat: parent ? parent.data.lat : '', lon: parent ? parent.data.lon : '', alt: '', analyses: [], photos: [], x: {}, by: user.id, parent: parentId || '', kind: kind || '' };
+    if (parent && !ex) { d.unit = parent.data.unit; d.litho = kind ? `${kind} de ${parent.data.code}` : parent.data.litho; }
+    const draw = () => {
+      const t = P(pid).meta.tpl;
+      view.innerHTML = `<header class="top"><a class="iconbtn" href="${ex ? `#/s/${id}` : parent ? `#/s/${parent.id}` : `#/p/${pid}`}" aria-label="Cancelar">${ICON.back}</a><span class="top-t">${ex ? 'Editar' : parent ? `Nueva ${esc(kind || 'submuestra').toLowerCase()}` : `Nuevo registro`}</span><span></span></header>
+        <form class="form" id="sf">
+          ${ex || parent ? '' : `<label class="fl"><span>Proyecto</span><select id="f-p">${editable.map((p) => `<option value="${p.id}" ${p.id === pid ? 'selected' : ''}>${esc(p.meta.name)}</option>`).join('')}</select></label>`}
+          <div class="two"><label class="fl"><span>Código</span><input id="f-code" value="${esc(d.code)}" required maxlength="40"></label><label class="fl"><span>Fecha</span><input id="f-date" type="date" value="${esc(d.date)}"></label></div>
+          <div class="gps-card dark">${hyphae(5, 360, 120, 3)}<div>${ICON.gps}<b id="f-gpsv">${d.lat !== '' && d.lat != null ? `${(+d.lat).toFixed(5)}, ${(+d.lon).toFixed(5)}` : 'Sin coordenadas'}</b><span id="f-gpsa">${d.alt ? `${esc(d.alt)} m s.n.m.` : 'Toca para usar tu ubicación'}</span></div><button class="btn light sm" type="button" id="f-gps">Ubicar</button></div>
+          <div class="two"><label class="fl"><span>Latitud</span><input id="f-lat" inputmode="decimal" value="${esc(d.lat)}" placeholder="-23.9"></label><label class="fl"><span>Longitud</span><input id="f-lon" inputmode="decimal" value="${esc(d.lon)}" placeholder="-70.4"></label></div>
+          ${t.fields.map((f, i) => f.k === 'desc' ? `<label class="fl"><span>${esc(f.l)}</span><textarea data-fk="${esc(f.k)}" rows="3">${esc(getF(d, f.k) || '')}</textarea></label>` : `<label class="fl"><span>${esc(f.l)}</span><input data-fk="${esc(f.k)}" value="${esc(getF(d, f.k) || '')}" maxlength="200"></label>`).join('')}
+          ${ex ? '' : `<label class="fl"><span>Análisis previstos</span></label><div class="chips wrap" id="f-an">${t.analyses.map((a) => `<button type="button" data-a="${esc(a)}">${esc(a)}</button>`).join('')}</div>`}
+          <button class="btn pri block" type="submit">Guardar</button>
+          <p class="note">Sin señal se guarda en el teléfono y se sube al volver a tener conexión.</p>
+        </form>`;
+      const fp = $('#f-p'); if (fp) fp.addEventListener('change', () => { collect(); pid = fp.value; if (!ex) d.code = nextCode(pid); draw(); });
+      $$('#f-an button').forEach((b) => b.addEventListener('click', () => b.classList.toggle('on')));
+      $('#f-gps').addEventListener('click', () => {
+        if (!navigator.geolocation) { toast('Este equipo no tiene GPS disponible'); return; }
+        $('#f-gpsa').textContent = 'Buscando señal GPS…';
+        navigator.geolocation.getCurrentPosition((pos) => { const c = pos.coords; $('#f-lat').value = c.latitude.toFixed(6); $('#f-lon').value = c.longitude.toFixed(6); d.alt = c.altitude != null ? Math.round(c.altitude) : d.alt; $('#f-gpsv').textContent = `${c.latitude.toFixed(5)}, ${c.longitude.toFixed(5)}`; $('#f-gpsa').textContent = `Precisión ± ${Math.round(c.accuracy)} m${c.altitude != null ? ` · ${Math.round(c.altitude)} m s.n.m.` : ''}`; },
+          (err) => { $('#f-gpsa').textContent = err.code === 1 ? 'Permiso de ubicación denegado' : 'No se pudo obtener la ubicación'; }, { enableHighAccuracy: true, timeout: 20000 });
+      });
+      $('#sf').addEventListener('submit', (e) => {
+        e.preventDefault(); collect();
+        if (!d.code) { toast('Falta el código'); return; }
+        if (itemsOf(pid).some((s) => s.id !== id && squash(s.data.code) === squash(d.code)) && !confirm(`Ya existe ${d.code} en este proyecto. ¿Guardar igual?`)) return;
+        if (!ex) d.analyses = $$('#f-an button.on').map((b) => ({ id: M.uuid(), t: b.dataset.a, lab: '', st: 0, d: [d.date] }));
+        const it = putItem(pid, 'sample', d, id || M.uuid());
+        logAct(pid, ex ? `editó ${d.code}` : parent ? `creó ${d.code} desde ${parent.data.code}` : `registró ${d.code}`, it.id);
+        location.hash = `#/s/${it.id}`;
+      });
+    };
+    const collect = () => {
+      d.code = $('#f-code').value.trim(); d.date = $('#f-date').value || today();
+      const la = $('#f-lat').value.trim().replace(',', '.'), lo = $('#f-lon').value.trim().replace(',', '.'); d.lat = la === '' ? '' : +la; d.lon = lo === '' ? '' : +lo;
+      $$('[data-fk]').forEach((el) => { const k = el.dataset.fk, v = el.value.trim(); if (k.startsWith('x:')) { d.x = d.x || {}; d.x[k.slice(2)] = v; } else d[k] = v; });
+    };
+    draw();
   }
 
-  function samples() {
-    view.innerHTML = `<header class="page-h"><h1>Muestras</h1><p>${DB.samples.length} en ${DB.projects.length} proyectos</p></header>
-      <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" placeholder="Buscar" autocomplete="off"><span class="sq-btn">${ICON.qr}</span></label>
-      ${DB.projects.map((p) => `<div class="sec"><h2>${esc(p.name)}</h2></div><div class="list">${DB.samples.filter((s) => s.p === p.id).map(sampleRow).join('')}</div>`).join('')}`;
+  // ---------- lista y mapa ----------
+  function samplesView(filter) {
+    const all = samplesAll(), ps = projects();
+    view.innerHTML = `<header class="page-h"><h1>Muestras</h1><p>${all.length} en ${ps.length} ${ps.length === 1 ? 'proyecto' : 'proyectos'}</p></header>
+      <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="sq" type="search" placeholder="Buscar" autocomplete="off"></label>
+      <div id="sl"></div>`;
+    const draw = () => { const t = norm($('#sq').value).trim(); $('#sl').innerHTML = ps.map((p) => { const ss = itemsOf(p.id).filter((s) => (filter !== 'pend' || (s.data.analyses || []).some((a) => a.st < 3)) && (!t || norm([s.data.code, s.data.unit, s.data.litho, s.data.desc].join(' ')).includes(t))); return ss.length ? `<div class="sec"><h2>${esc(p.meta.name)}</h2><span class="muted">${ss.length}</span></div><div class="list">${ss.map(sampleRow).join('')}</div>` : ''; }).join('') || '<p class="empty">Sin resultados.</p>'; };
+    $('#sq').addEventListener('input', draw); draw();
+  }
+  let leafP = null;
+  function leaflet() {
+    if (window.L) return Promise.resolve(window.L); if (leafP) return leafP;
+    leafP = new Promise((ok, fail) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(l); const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'; s.onload = () => ok(window.L); s.onerror = () => { leafP = null; fail(new Error('Sin conexión para cargar el mapa')); }; document.head.appendChild(s); });
+    return leafP;
+  }
+  async function mapView(pid) {
+    const ss = (pid ? itemsOf(pid) : samplesAll()).filter((s) => s.data.lat !== '' && s.data.lat != null && !isNaN(+s.data.lat) && !s.data.parent);
+    view.innerHTML = `<header class="page-h"><h1>Mapa</h1><p>${pid && P(pid) ? esc(P(pid).meta.name) : 'Todos tus proyectos'} · ${ss.length} con coordenadas</p></header><div class="mapbox" id="map"></div><div class="legend">${projects().map((p, i) => `<span><i class="${i % 2 ? 'alt' : ''}"></i>${esc(p.meta.name)}</span>`).join('')}</div>`;
+    try {
+      const L = await leaflet(); const map = L.map('map', { zoomControl: false, attributionControl: true });
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
+      const ids = projects().map((p) => p.id); const pts = [];
+      ss.forEach((s) => { const alt = ids.indexOf(s.p) % 2; const m = L.circleMarker([+s.data.lat, +s.data.lon], { radius: 7, color: alt ? '#2A2B2E' : '#fff', weight: 3, fillColor: alt ? '#fff' : '#2A2B2E', fillOpacity: 1 }).addTo(map); m.bindTooltip(esc(s.data.code), { direction: 'top' }); m.on('click', () => { location.hash = `#/s/${s.id}`; }); pts.push([+s.data.lat, +s.data.lon]); });
+      if (pts.length) map.fitBounds(pts, { padding: [40, 40], maxZoom: 14 }); else map.setView([-23.65, -70.4], 8);
+    } catch (e) { $('#map').innerHTML = `<p class="map-note">${esc(e.message)}</p>`; }
   }
 
-  function newSample() {
-    view.innerHTML = `<header class="top"><a class="iconbtn" href="#/" aria-label="Cancelar">${ICON.back}</a><span class="top-t">Nueva muestra</span><span></span></header>
-      <div class="form">
-        <label class="fl"><span>Proyecto</span><select>${DB.projects.map((p) => `<option>${esc(p.name)}</option>`).join('')}</select></label>
-        <label class="fl"><span>Código</span><input value="MN-26-018"><small>Siguiente correlativo sugerido</small></label>
-        <div class="gps-card dark">${hyphae(5, 360, 120, 3)}<div>${ICON.gps}<b>-23.9102, -70.4471</b><span>Precisión ± 4 m · 812 m s.n.m.</span></div><button class="btn light sm">Actualizar</button></div>
-        <div class="photos"><div class="ph">${ICON.cam}<span>Foto</span></div><div class="ph">${ICON.cam}<span>Foto</span></div></div>
-        <label class="fl"><span>Unidad</span><input placeholder="Ej. Unidad gabroica"></label>
-        <label class="fl"><span>Litología</span><input placeholder="Ej. Gabro bandeado"></label>
-        <label class="fl"><span>Descripción</span><textarea rows="3" placeholder="Textura, estructuras, relaciones de contacto…"></textarea></label>
-        <label class="fl"><span>Análisis previstos</span></label>
-        <div class="chips wrap">${TYPES.map((t, i) => `<button class="${i < 2 ? 'on' : ''}">${t}</button>`).join('')}</div>
-        <button class="btn pri block">Guardar muestra</button>
-        <p class="note">Sin señal se guarda en el teléfono y se sincroniza al volver a tener conexión.</p>
-      </div>`;
-    $$('.chips.wrap button').forEach((b) => b.addEventListener('click', () => b.classList.toggle('on')));
+  // ---------- QR ----------
+  let qrP = null;
+  function qrLib() { if (window.qrcode) return Promise.resolve(window.qrcode); if (qrP) return qrP; qrP = new Promise((ok, fail) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; s.onload = () => ok(window.qrcode); s.onerror = () => { qrP = null; fail(new Error('Sin conexión para generar el QR')); }; document.head.appendChild(s); }); return qrP; }
+  async function qrSvg(text) { const q = (await qrLib())(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }
+  async function qrView(id) {
+    const s = cache.items[id]; if (!s) return home();
+    view.innerHTML = `<header class="top"><a class="iconbtn" href="#/s/${id}" aria-label="Volver">${ICON.back}</a><span class="top-t">Etiqueta</span><span></span></header><div class="labels" id="lbls"></div>
+      <div class="row-acts noprint"><button class="btn pri" id="pr">Imprimir</button></div><p class="note noprint">El QR abre este registro, solo para miembros del proyecto. Con la cámara del celular basta para escanearlo.</p>`;
+    $('#pr').addEventListener('click', () => window.print());
+    $('#lbls').innerHTML = await labelHtml(s).catch((e) => `<p class="empty">${esc(e.message)}</p>`);
+  }
+  async function labelHtml(s) { return `<div class="label-card"><div class="qrbox">${await qrSvg(`${BASE}#/s/${s.id}`)}</div><div><b>${esc(s.data.code)}</b><span>${esc(s.data.litho || s.data.unit || '')}</span><span>${fmtD(s.data.date)}${s.data.lat !== '' && s.data.lat != null ? ` · ${(+s.data.lat).toFixed(4)}, ${(+s.data.lon).toFixed(4)}` : ''}</span><span>${esc(P(s.p).meta.name)}</span></div></div>`; }
+  async function labelsView(pid) {
+    const ss = itemsOf(pid).sort((a, b) => (a.data.code || '').localeCompare(b.data.code || ''));
+    view.innerHTML = `<header class="top noprint"><a class="iconbtn" href="#/p/${pid}" aria-label="Volver">${ICON.back}</a><span class="top-t">${ss.length} etiquetas</span><button class="btn pri sm" id="pr">Imprimir</button></header><div class="labels grid" id="lbls"><p class="empty">Generando…</p></div>`;
+    $('#pr').addEventListener('click', () => window.print());
+    try { const parts = []; for (const s of ss) parts.push(await labelHtml(s)); $('#lbls').innerHTML = parts.join(''); } catch (e) { $('#lbls').innerHTML = `<p class="empty">${esc(e.message)}</p>`; }
   }
 
-  function map() {
-    view.innerHTML = `<header class="page-h"><h1>Mapa</h1><p>Muestras de todos tus proyectos</p></header>
-      <div class="mapbox">${hyphae(31, 360, 420, 3)}<svg class="contours" viewBox="0 0 360 420" aria-hidden="true">${Array.from({ length: 9 }, (_, i) => `<path d="M-20 ${40 + i * 44} C80 ${10 + i * 44} 160 ${90 + i * 40} 380 ${30 + i * 46}"/>`).join('')}</svg>
-        ${DB.samples.filter((s) => !s.parent).map((s) => { const x = ((s.lon + 70.5) / 0.15) * 300 + 20, y = ((-23.84 - s.lat) / 0.13) * 360 + 30; return `<a class="mpin ${s.p === 'p1' ? '' : 'alt'}" href="#/s/${s.id}" style="left:${x.toFixed(0)}px;top:${y.toFixed(0)}px"><i></i><span>${esc(s.code)}</span></a>`; }).join('')}
-        <p class="map-note">En la versión real: mapa topográfico (OpenStreetMap) y capas por proyecto</p></div>
-      <div class="legend">${DB.projects.map((p, i) => `<span><i class="${i ? 'alt' : ''}"></i>${esc(p.name)}</span>`).join('')}</div>`;
+  // ---------- exportar ----------
+  function download(name, text, type) { const url = URL.createObjectURL(new Blob([text], { type })); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 3000); }
+  function exportCSV(pid) {
+    const p = P(pid), ss = itemsOf(pid), fs = fieldsOf(pid), ans = [...new Set(ss.flatMap((s) => (s.data.analyses || []).map((a) => a.t)))];
+    const head = ['Código', 'Fecha', 'Latitud', 'Longitud', 'Altura', ...fs.map((f) => f.l), 'Proviene de', ...ans];
+    const q = (v) => { const s = String(v ?? ''); return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const rows = ss.map((s) => { const d = s.data; return [d.code, d.date, d.lat, d.lon, d.alt, ...fs.map((f) => getF(d, f.k) || ''), d.parent && cache.items[d.parent] ? cache.items[d.parent].data.code : '', ...ans.map((t) => { const a = (d.analyses || []).find((x) => x.t === t); return a ? STEPS[a.st] : ''; })].map(q).join(','); });
+    download(`${p.meta.name.replace(/[^\w\- ]+/g, '')}.csv`, '﻿' + [head.map(q).join(','), ...rows].join('\n'), 'text/csv');
+  }
+  function exportGeo(pid) {
+    const p = P(pid), fs = fieldsOf(pid);
+    const feats = itemsOf(pid).filter((s) => s.data.lat !== '' && s.data.lat != null).map((s) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [+s.data.lon, +s.data.lat] }, properties: Object.assign({ codigo: s.data.code, fecha: s.data.date }, ...fs.map((f) => ({ [f.l]: getF(s.data, f.k) || '' })), { analisis: (s.data.analyses || []).map((a) => `${a.t}: ${STEPS[a.st]}`).join('; ') }) }));
+    download(`${p.meta.name.replace(/[^\w\- ]+/g, '')}.geojson`, JSON.stringify({ type: 'FeatureCollection', features: feats }, null, 1), 'application/geo+json');
   }
 
-  function profile() {
-    view.innerHTML = `<header class="page-h"><h1>Perfil</h1></header>
-      <div class="me-card dark">${hyphae(3, 360, 160, 4)}${av(ME, 'lg')}<div><b>${esc(ME.name)}</b><span>matiasnavea.app@gmail.com · cuenta de matinavea-lab</span></div></div>
-      <div class="list menu">${[['Importar', 'Excel, fotos y resultados'], ['Plantillas', 'Campos y análisis de tu disciplina'], ['Invitaciones', '1 pendiente'], ['Avisos', 'Resultados y nuevas muestras'], ['Laboratorios', 'UdeC, ALS, Macquarie'], ['Tipos de análisis', `${TYPES.length} configurados`], ['Respaldo cifrado', 'Descargar copia de mis proyectos'], ['Seguridad', 'Cifrado de extremo a extremo activo']].map(([a, b]) => `<button class="mrow"><div><b>${a}</b><span>${b}</span></div>${ICON.chev}</button>`).join('')}</div>`;
+  // ---------- importar ----------
+  let xlsxP = null;
+  function xlsx() { if (window.XLSX) return Promise.resolve(window.XLSX); if (xlsxP) return xlsxP; xlsxP = new Promise((ok, fail) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = () => ok(window.XLSX); s.onerror = () => { xlsxP = null; fail(new Error('Necesitas conexión para leer planillas Excel la primera vez')); }; document.head.appendChild(s); }); return xlsxP; }
+  async function readTable(file) {
+    if (/\.(csv|txt|tsv)$/i.test(file.name)) {
+      const text = await file.text(); const sep = (text.split('\n')[0].match(/;/g) || []).length > (text.split('\n')[0].match(/,/g) || []).length ? ';' : /\t/.test(text.split('\n')[0]) ? '\t' : ',';
+      const rows = []; let row = [], cur = '', inQ = false;
+      for (let i = 0; i < text.length; i++) { const c = text[i]; if (inQ) { if (c === '"' && text[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') inQ = false; else cur += c; } else if (c === '"' && cur === '') inQ = true; else if (c === sep) { row.push(cur); cur = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; } else cur += c; }
+      if (cur || row.length) { row.push(cur); rows.push(row); }
+      const head = (rows.shift() || []).map((h) => h.replace(/^﻿/, '').trim()); return { head, rows: rows.filter((r) => r.some((x) => String(x).trim())).map((r) => Object.fromEntries(head.map((h, i) => [h, (r[i] ?? '').trim()]))) };
+    }
+    const X = await xlsx(); const wb = X.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+    const ws = wb.Sheets[wb.SheetNames[0]]; const arr = X.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
+    let hi = arr.findIndex((r) => r.filter((x) => String(x).trim()).length >= 2); if (hi < 0) hi = 0;
+    const head = arr[hi].map((h, i) => String(h).trim() || `Columna ${i + 1}`);
+    return { head, rows: arr.slice(hi + 1).filter((r) => r.some((x) => String(x).trim())).map((r) => Object.fromEntries(head.map((h, i) => [h, String(r[i] ?? '').trim()]))), sheet: wb.SheetNames[0] };
   }
-
-  function qr(id) {
-    const s = smp(id); if (!s) return home();
-    let seed = s.code.split('').reduce((a, c) => a + c.charCodeAt(0), 0); const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-    const N = 25, cells = []; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const fin = (x < 7 && y < 7) || (x > 17 && y < 7) || (x < 7 && y > 17); if (fin) continue; if (rnd() < 0.48) cells.push(`<rect x="${x}" y="${y}" width="1" height="1"/>`); }
-    const finder = (x, y) => `<rect x="${x}" y="${y}" width="7" height="7"/><rect x="${x + 1}" y="${y + 1}" width="5" height="5" fill="#fff"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3"/>`;
-    view.innerHTML = `<header class="top"><a class="iconbtn" href="#/s/${s.id}" aria-label="Volver">${ICON.back}</a><span class="top-t">Etiqueta</span><span></span></header>
-      <div class="label-card"><svg viewBox="-1 -1 27 27" class="qrsvg" aria-label="Código QR de ejemplo">${finder(0, 0)}${finder(18, 0)}${finder(0, 18)}${cells.join('')}</svg>
-        <div><b>${esc(s.code)}</b><span>${esc(s.litho)}</span><span>${fmtD(s.date)} · ${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}</span><span>Mycelium RP · ${esc(proj(s.p).name)}</span></div></div>
-      <div class="row-acts"><button class="btn pri">Imprimir etiquetas</button><button class="btn ghost">Compartir PDF</button></div>
-      <p class="note">El QR abre la muestra solo para miembros del proyecto. Imprime varias en una hoja adhesiva o en papel resistente al agua.</p>`;
+  const SYN = { code: ['codigo', 'code', 'sample', 'sampleid', 'muestra', 'id', 'idmuestra', 'nombre'], date: ['fecha', 'date', 'fechamuestreo'], lat: ['lat', 'latitud', 'latitude', 'y'], lon: ['lon', 'long', 'longitud', 'longitude', 'lng', 'x'], alt: ['alt', 'altura', 'altitud', 'elevacion', 'elevation', 'z', 'msnm'], unit: ['unidad', 'unit', 'formacion', 'fm', 'fmunit', 'habitat', 'matriz', 'capa'], litho: ['litologia', 'lithology', 'rocktype', 'roca', 'tipo', 'taxon', 'especie', 'compuesto', 'material'], strike: ['rumbo', 'rumbomanteo', 'strike', 'strikedip', 'actitud'], desc: ['descripcion', 'description', 'notas', 'notes', 'obs', 'observaciones', 'comentarios'], where: ['caja', 'box', 'ubicacion', 'donde', 'dondeesta', 'almacenamiento', 'storage'] };
+  function guessField(h, fields) {
+    const s = squash(h);
+    for (const [k, list] of Object.entries(SYN)) if (list.includes(s) || list.some((x) => x.length > 3 && s.startsWith(x))) { if (['code', 'date', 'lat', 'lon', 'alt'].includes(k) || fields.some((f) => f.k === k)) return k; }
+    const f = fields.find((ff) => squash(ff.l) === s); return f ? f.k : '';
   }
+  const parseCoord = (v) => { if (v == null || v === '') return ''; const s = String(v).trim().replace(',', '.'); const n = parseFloat(s); if (!isNaN(n) && /^-?\d+(\.\d+)?$/.test(s)) return n; const m = s.match(/(-?\d+)[°º\s]+(\d+)['’\s]*([\d.]+)?["”]?\s*([NSEWOnsewo])?/); if (m) { let x = +m[1] + (+m[2] || 0) / 60 + (+m[3] || 0) / 3600; if (/[SWOswo]/.test(m[4] || '') || m[1].startsWith('-')) x = -Math.abs(x); return x; } return isNaN(n) ? '' : n; };
+  const parseDate = (v) => { if (!v) return ''; const s = String(v).trim(); let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`; m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/); if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; } return ''; };
 
-
-  // ---------- bienvenida: inicio de sesión → disciplina → plantillas ----------
-  const TEMPLATES = {
-    'Geología': { unit: 'Muestra', fields: ['Código', 'Coordenadas y altura', 'Unidad', 'Litología', 'Rumbo / manteo', 'Descripción', 'Fotos'], analyses: ['Corte transparente', 'Roca total', 'U-Pb en circón', 'Microsonda', 'Isótopos Sr-Nd'], kids: ['Corte', 'Polvo', 'Concentrado de circón'] },
-    'Biología': { unit: 'Espécimen', fields: ['Código', 'Taxón', 'Coordenadas', 'Hábitat', 'Colector', 'Preservación', 'Fotos'], analyses: ['Extracción de ADN', 'PCR', 'Secuenciación', 'Morfometría'], kids: ['Tejido', 'ADN extraído'] },
-    'Ecología': { unit: 'Parcela', fields: ['Código', 'Coordenadas', 'Tipo (parcela, transecto)', 'Cobertura', 'Especies observadas', 'Fotos'], analyses: ['Identificación', 'Biomasa', 'Análisis de suelo'], kids: ['Submuestra de suelo', 'Ejemplar de herbario'] },
-    'Química': { unit: 'Lote', fields: ['Código', 'Compuesto', 'Condiciones de síntesis', 'Rendimiento', 'Responsable'], analyses: ['RMN', 'IR', 'DRX', 'Espectrometría de masas', 'HPLC'], kids: ['Fracción', 'Cristal'] },
-    'Ciencias ambientales': { unit: 'Punto de muestreo', fields: ['Código', 'Coordenadas', 'Matriz (agua, suelo, aire)', 'pH, T°, conductividad', 'Fotos'], analyses: ['Metales (ICP-MS)', 'Aniones', 'Microbiología'], kids: ['Duplicado', 'Blanco'] },
-    'Arqueología y paleontología': { unit: 'Hallazgo', fields: ['Código', 'Unidad y capa', 'Coordenadas', 'Material', 'Contexto', 'Fotos'], analyses: ['Datación 14C', 'Petrografía', 'Identificación taxonómica'], kids: ['Fragmento', 'Molde'] },
-  };
-  let ob = { step: 0, area: 'Geología', does: ['Terreno', 'Laboratorio'], team: 'Con mi grupo' };
-  function onboarding() {
-    document.body.dataset.r = 'ob';
-    const steps = 4, bar = `<div class="ob-bar">${Array.from({ length: steps }, (_, i) => `<i class="${i <= ob.step ? 'on' : ''}"></i>`).join('')}</div>`;
-    let body = '';
-    if (ob.step === 0) body = `<div class="ob-hero dark">${hyphae(41, 360, 300, 7)}<img src="icons/logo.svg" alt="" class="ob-logo"><h1>Mycelium RP</h1><p>Tus muestras, análisis y equipo, conectados y cifrados.</p></div>
-      <div class="form"><label class="fl"><span>Correo</span><input type="email" placeholder="tu@correo.cl"></label><label class="fl"><span>Contraseña</span><input type="password" placeholder="••••••••"></label>
-      <button class="btn pri block" data-ob="next">Entrar</button><button class="btn ghost block" data-ob="next" style="margin-top:8px">Crear cuenta</button>
-      <p class="note">Es la misma cuenta de tus apps de matinavea-lab. Tus datos se cifran en tu teléfono antes de subirse.</p></div>`;
-    if (ob.step === 1) body = `<h1 class="ob-h">¿A qué te dedicas?</h1><p class="lead">Así preparo plantillas útiles para tu trabajo. Puedes cambiarlas después.</p>
-      <div class="opts">${Object.keys(TEMPLATES).concat('Otra disciplina').map((a) => `<button class="opt ${ob.area === a ? 'on' : ''}" data-area="${a}">${a}</button>`).join('')}</div><button class="btn pri block" data-ob="next">Continuar</button>`;
-    if (ob.step === 2) body = `<h1 class="ob-h">¿Cómo trabajas?</h1><p class="lead">Elige todo lo que aplique.</p>
-      <div class="chips wrap" id="ob-does">${['Terreno', 'Laboratorio', 'Colecciones', 'Docencia', 'Datos de instrumentos'].map((d) => `<button class="${ob.does.includes(d) ? 'on' : ''}">${d}</button>`).join('')}</div>
-      <p class="lead" style="margin-top:22px">¿Con quién?</p><div class="opts">${['Solo', 'Con mi grupo', 'Con varios grupos'].map((t) => `<button class="opt ${ob.team === t ? 'on' : ''}" data-team="${t}">${t}</button>`).join('')}</div><button class="btn pri block" data-ob="next">Continuar</button>`;
-    if (ob.step === 3) { const t = TEMPLATES[ob.area] || TEMPLATES['Geología'];
-      body = `<h1 class="ob-h">Tu plantilla</h1><p class="lead">Preparada para ${esc(ob.area.toLowerCase())}. Quita o agrega lo que quieras.</p>
-      <div class="tpl dark">${hyphae(9, 360, 200, 4)}<span>Cada registro será un</span><b>${t.unit}</b></div>
-      <h3 class="tpl-h">Campos</h3><div class="chips wrap">${t.fields.map((f) => `<button class="on">${f}</button>`).join('')}<button>+ Campo propio</button></div>
-      <h3 class="tpl-h">Análisis</h3><div class="chips wrap">${t.analyses.map((f) => `<button class="on">${f}</button>`).join('')}<button>+ Otro</button></div>
-      <h3 class="tpl-h">Submuestras</h3><div class="chips wrap">${t.kids.map((f) => `<button class="on">${f}</button>`).join('')}</div>
-      <button class="btn pri block" data-ob="done">Crear mi primer proyecto</button><button class="btn ghost block" data-go="#/importar" style="margin-top:8px">Importar desde Excel</button>`; }
-    view.innerHTML = `<div class="ob">${ob.step ? `<header class="top"><button class="iconbtn" data-ob="back" aria-label="Volver">${ICON.back}</button>${bar}<span></span></header>` : ''}${body}</div>`;
-    $$('[data-area]').forEach((b) => b.addEventListener('click', () => { ob.area = b.dataset.area; onboarding(); }));
-    $$('[data-team]').forEach((b) => b.addEventListener('click', () => { ob.team = b.dataset.team; onboarding(); }));
-    $$('#ob-does button, .tpl ~ .chips button').forEach((b) => b.addEventListener('click', () => b.classList.toggle('on')));
-    $$('.chips.wrap button').forEach((b) => { if (!b.closest('#ob-does')) b.addEventListener('click', () => b.classList.toggle('on')); });
-    $$('[data-ob]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.ob; if (k === 'next') ob.step++; else if (k === 'back') ob.step--; else { location.hash = '#/'; return; } onboarding(); }));
-  }
-
-  // ---------- importar: Excel, fotos y archivos ----------
-  function importer(kind) {
-    const head = `<header class="top"><a class="iconbtn" href="${kind ? '#/importar' : '#/'}" aria-label="Volver">${ICON.back}</a><span class="top-t">Importar</span><span></span></header>`;
+  function importer(kind, pidArg) {
+    const editable = projects().filter((p) => canEdit(p.id));
+    if (!editable.length) { toast('Primero crea un proyecto'); location.hash = '#/'; return; }
+    let pid = pidArg && canEdit(pidArg) ? pidArg : curP && canEdit(curP) ? curP : editable[0].id;
+    const head = `<header class="top"><a class="iconbtn" href="${kind ? `#/importar?p=${pid}` : `#/p/${pid}`}" aria-label="Volver">${ICON.back}</a><span class="top-t">Importar</span><span></span></header>`;
+    const projSel = `<label class="fl"><span>Proyecto</span><select id="i-p">${editable.map((p) => `<option value="${p.id}" ${p.id === pid ? 'selected' : ''}>${esc(p.meta.name)}</option>`).join('')}</select></label>`;
+    const bindP = () => { const s = $('#i-p'); if (s) s.addEventListener('change', () => { pid = s.value; }); };
     if (!kind) {
-      view.innerHTML = `${head}<h1 class="big" style="font-size:30px">Trae lo que ya tienes</h1><p class="lead">Desde el celular o el computador. Nada se sube sin cifrar.</p>
-        <div class="imp">${[['excel', 'Planilla Excel o CSV', 'Cada fila se convierte en una muestra. Tú eliges qué columna es qué.', 'XLS'], ['fotos', 'Fotos', 'Se asocian solas si el nombre del archivo tiene el código de la muestra. Si traen GPS, se ubican en el mapa.', 'JPG'], ['archivos', 'Resultados y documentos', 'Tablas de laboratorio, PDF o imágenes. Si una tabla tiene una columna con códigos, cada fila queda en su muestra.', 'PDF']].map(([k, t, d, tag]) => `<a class="imp-card ${k === 'excel' ? 'dark' : ''}" href="#/importar/${k}">${k === 'excel' ? hyphae(17, 360, 160, 3) : ''}<span class="imp-tag">${tag}</span><div><b>${t}</b><span>${d}</span></div></a>`).join('')}</div>`;
+      view.innerHTML = `${head}<h1 class="big" style="font-size:30px">Trae lo que ya tienes</h1><p class="lead">Desde el celular o el computador. Todo se cifra antes de subir.</p>
+        <div class="imp">${[['excel', 'Planilla Excel o CSV', 'Cada fila se convierte en un registro. Tú eliges qué columna es qué.', 'XLS'], ['fotos', 'Fotos', 'Se asocian solas si el nombre del archivo tiene el código. Las demás las asignas con un toque.', 'JPG'], ['resultados', 'Resultados de laboratorio', 'Si la tabla tiene una columna con códigos, cada fila queda en su registro y el análisis pasa a Resultados.', 'LAB']].map(([k, t, dd, tag]) => `<a class="imp-card ${k === 'excel' ? 'dark' : ''}" href="#/importar/${k}?p=${pid}">${k === 'excel' ? hyphae(17, 360, 160, 3) : ''}<span class="imp-tag">${tag}</span><div><b>${t}</b><span>${dd}</span></div></a>`).join('')}</div>`;
       return;
     }
-    if (kind === 'excel') {
-      const cols = [['Sample ID', 'Código', true], ['Lat', 'Latitud', true], ['Long', 'Longitud', true], ['Fm / Unit', 'Unidad', true], ['Rock type', 'Litología', true], ['Thin section?', 'Análisis: corte transparente', true], ['Notes', 'Descripción', true], ['Box', 'Dónde está', true], ['Col I', 'No importar', false]];
-      view.innerHTML = `${head}<div class="file-pill">${ICON.exp}<div><b>muestras_tesis_2025.xlsx</b><span>Hoja "Terreno" · 86 filas · 9 columnas</span></div></div>
-        <h3 class="tpl-h">Columnas detectadas</h3><p class="note" style="margin-top:0">Reconocí casi todo; revisa lo que no corresponda.</p>
-        <div class="map-list">${cols.map(([a, b, ok]) => `<div class="map-row"><span class="src">${esc(a)}</span><span class="arrow">→</span><button class="dst ${ok ? '' : 'off'}">${esc(b)}</button></div>`).join('')}</div>
-        <h3 class="tpl-h">Vista previa</h3><div class="prev-tbl"><table><tr><th>Código</th><th>Unidad</th><th>Litología</th></tr><tr><td>MN-25-001</td><td>Unidad gabroica</td><td>Gabro</td></tr><tr><td>MN-25-002</td><td>Unidad gabroica</td><td>Leucosoma</td></tr><tr><td>MN-25-003</td><td>Diorita</td><td>Diorita</td></tr></table></div>
-        <div class="warn-box"><b>3 filas para revisar</b><span>2 códigos repetidos y 1 fila sin coordenadas. Puedes importarlas igual y corregir después.</span></div>
-        <button class="btn pri block">Importar 86 muestras</button>`;
+    if (kind === 'excel' || kind === 'resultados') {
+      view.innerHTML = `${head}${projSel}<label class="drop"><input type="file" accept=".xlsx,.xls,.csv,.tsv,.txt" hidden id="i-file">${ICON.up}<b>Elige la planilla</b><span>Excel (.xlsx, .xls) o CSV</span></label><div id="i-out"></div>`;
+      bindP();
+      $('#i-file').addEventListener('change', async (e) => {
+        const f = e.target.files[0]; if (!f) return; $('#i-out').innerHTML = '<p class="empty">Leyendo…</p>';
+        try { const tb = await readTable(f); if (!tb.rows.length) throw new Error('La planilla no tiene filas'); (kind === 'excel' ? mapTable : matchResults)(pid, f.name, tb); }
+        catch (err) { $('#i-out').innerHTML = `<div class="warn-box"><b>No se pudo leer</b><span>${esc(err.message)}</span></div>`; }
+      });
+      return;
     }
     if (kind === 'fotos') {
-      const ph = [['MN-25-014_afloramiento.jpg', 'MN-25-014', 'nombre'], ['MN-25-014_detalle.jpg', 'MN-25-014', 'nombre'], ['IMG_4471.jpg', 'MN-25-015', 'GPS y hora'], ['IMG_4480.jpg', null, '']];
-      view.innerHTML = `${head}<h1 class="big" style="font-size:28px">48 fotos</h1><p class="lead">45 asociadas solas · 3 por asignar</p>
-        <div class="photo-grid">${ph.map(([n, c, how], i) => `<div class="pg ${c ? '' : 'todo'}"><div class="pg-img dark">${hyphae(60 + i * 7, 200, 160, 2)}</div><b>${esc(n)}</b><span>${c ? `→ ${esc(c)} <i>por ${how}</i>` : '<button class="mini">Asignar</button>'}</span></div>`).join('')}</div>
-        <p class="note">Consejo: si nombras las fotos con el código (MN-25-014_algo.jpg) se asocian solas. Las del celular se ubican por su GPS y hora, comparándolas con tus muestras del día.</p>
-        <button class="btn pri block">Guardar fotos cifradas</button>`;
+      view.innerHTML = `${head}${projSel}<label class="drop"><input type="file" accept="image/*" multiple hidden id="i-file">${ICON.cam}<b>Elige las fotos</b><span>Si el nombre del archivo tiene el código (MN-25-014_afloramiento.jpg), se asocian solas.</span></label><div id="i-out"></div>`;
+      bindP();
+      $('#i-file').addEventListener('change', (e) => matchPhotos(pid, [...e.target.files]));
     }
-    if (kind === 'archivos') {
-      view.innerHTML = `${head}<div class="file-pill">${ICON.exp}<div><b>ALS_resultados_lote7.xlsx</b><span>Tabla de laboratorio · 24 filas</span></div></div>
-        <div class="tl-card" style="margin-top:14px"><div class="tl-h"><div><b>Encontré la columna "Sample"</b><span>22 códigos coinciden con tus muestras</span></div><span class="tag ok">22/24</span></div>
-        <p class="note" style="margin-top:0">Cada fila quedará en su muestra, dentro del análisis "Roca total", y ese análisis pasará a Resultados.</p></div>
-        <div class="warn-box"><b>2 códigos no existen</b><span>"MN25-07" y "STD-BHVO". Puedes ignorarlos (estándares) o crear las muestras.</span></div>
-        <div class="file-pill" style="margin-top:14px">${ICON.exp}<div><b>Informe_UPb_Macquarie.pdf</b><span>Se adjunta al proyecto y a las muestras que elijas</span></div></div>
-        <button class="btn pri block">Asociar resultados</button>`;
-    }
+  }
+  function mapTable(pid, fname, tb) {
+    const fields = fieldsOf(pid), opts = [['', 'No importar'], ['code', 'Código'], ['date', 'Fecha'], ['lat', 'Latitud'], ['lon', 'Longitud'], ['alt', 'Altura'], ...fields.map((f) => [f.k, f.l]), ['an', 'Análisis (columna sí/no)']];
+    const map = Object.fromEntries(tb.head.map((h) => [h, guessField(h, fields)]));
+    const draw = () => {
+      const codeCol = Object.keys(map).find((h) => map[h] === 'code');
+      const codes = codeCol ? tb.rows.map((r) => squash(r[codeCol])) : [];
+      const dup = codes.filter((c, i) => c && codes.indexOf(c) !== i).length, exist = codes.filter((c) => c && itemsOf(pid).some((s) => squash(s.data.code) === c)).length;
+      const latCol = Object.keys(map).find((h) => map[h] === 'lat'), noC = latCol ? tb.rows.filter((r) => parseCoord(r[latCol]) === '').length : tb.rows.length;
+      $('#i-out').innerHTML = `<div class="file-pill">${ICON.file}<div><b>${esc(fname)}</b><span>${tb.sheet ? `Hoja "${esc(tb.sheet)}" · ` : ''}${tb.rows.length} filas · ${tb.head.length} columnas</span></div></div>
+        <h3 class="tpl-h">Columnas</h3><p class="note" style="margin-top:0">Revisa que cada columna vaya al campo correcto.</p>
+        <div class="map-list">${tb.head.map((h) => `<div class="map-row"><span class="src" title="${esc(h)}">${esc(h)}</span><span class="arrow">→</span><select class="dst" data-h="${esc(h)}">${opts.map(([k, l]) => `<option value="${k}" ${map[h] === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`).join('')}</div>
+        <h3 class="tpl-h">Vista previa</h3><div class="prev-tbl"><table><tr>${tb.head.slice(0, 4).map((h) => `<th>${esc(h)}</th>`).join('')}</tr>${tb.rows.slice(0, 3).map((r) => `<tr>${tb.head.slice(0, 4).map((h) => `<td>${esc(r[h])}</td>`).join('')}</tr>`).join('')}</table></div>
+        ${!codeCol ? '<div class="warn-box"><b>Falta la columna de código</b><span>Elige cuál columna tiene el código de cada registro.</span></div>' : dup || exist || noC ? `<div class="warn-box"><b>Para revisar</b><span>${[dup ? `${dup} códigos repetidos en la planilla` : '', exist ? `${exist} ya existen en el proyecto (se actualizarán)` : '', noC ? `${noC} filas sin coordenadas` : ''].filter(Boolean).join(' · ')}. Puedes importar igual y corregir después.</span></div>` : ''}
+        <button class="btn pri block" id="i-go" ${codeCol ? '' : 'disabled'}>Importar ${tb.rows.length} registros</button>`;
+      $$('.dst').forEach((s) => s.addEventListener('change', () => { map[s.dataset.h] = s.value; draw(); }));
+      const go = $('#i-go'); if (go) go.addEventListener('click', () => {
+        let n = 0, upd = 0;
+        for (const r of tb.rows) {
+          const code = String(r[codeCol] || '').trim(); if (!code) continue;
+          const ex = itemsOf(pid).find((s) => squash(s.data.code) === squash(code));
+          const d = ex ? JSON.parse(JSON.stringify(ex.data)) : { code, date: today(), lat: '', lon: '', alt: '', analyses: [], photos: [], x: {}, by: user.id, parent: '' };
+          for (const [h, k] of Object.entries(map)) {
+            const v = r[h]; if (!k || v === '' || v == null) continue;
+            if (k === 'lat' || k === 'lon') d[k] = parseCoord(v); else if (k === 'date') d.date = parseDate(v) || d.date; else if (k === 'code') continue;
+            else if (k === 'an') { if (/^(s[ií]|x|yes|y|1|true|✓)$/i.test(String(v).trim()) && !d.analyses.some((a) => a.t === h)) d.analyses.push({ id: M.uuid(), t: h.replace(/\?$/, '').trim(), lab: '', st: 0, d: [d.date] }); }
+            else if (k.startsWith('x:')) d.x[k.slice(2)] = v; else d[k] = v;
+          }
+          putItem(pid, 'sample', d, ex ? ex.id : M.uuid()); ex ? upd++ : n++;
+        }
+        logAct(pid, `importó ${n} registros${upd ? ` y actualizó ${upd}` : ''} desde ${fname}`);
+        toast(`Listo: ${n} nuevos${upd ? `, ${upd} actualizados` : ''}`); location.hash = `#/p/${pid}`;
+      });
+    };
+    draw();
+  }
+  function matchPhotos(pid, files) {
+    const ss = itemsOf(pid).map((s) => ({ s, k: squash(s.data.code) })).filter((x) => x.k.length >= 3).sort((a, b) => b.k.length - a.k.length);
+    const list = files.map((f) => { const n = squash(f.name.replace(/\.[^.]+$/, '')); const hit = ss.find((x) => n.includes(x.k)); return { f, sid: hit ? hit.s.id : '' }; });
+    const draw = () => {
+      const ok = list.filter((x) => x.sid).length;
+      $('#i-out').innerHTML = `<h1 class="big" style="font-size:26px;margin-top:14px">${list.length} ${list.length === 1 ? 'foto' : 'fotos'}</h1><p class="lead">${ok} ${ok === 1 ? 'asociada' : 'asociadas'} · ${list.length - ok} por asignar</p>
+        <div class="photo-grid">${list.map((x, i) => `<div class="pg ${x.sid ? '' : 'todo'}"><div class="pg-img" style="background-image:url(${URL.createObjectURL(x.f)})"></div><b>${esc(x.f.name)}</b><select data-i="${i}"><option value="">Sin asignar</option>${itemsOf(pid).sort((a, b) => a.data.code.localeCompare(b.data.code)).map((s) => `<option value="${s.id}" ${x.sid === s.id ? 'selected' : ''}>${esc(s.data.code)}</option>`).join('')}</select></div>`).join('')}</div>
+        <p class="note">Consejo: si nombras las fotos con el código (MN-25-014_algo.jpg) se asocian solas.</p>
+        <button class="btn pri block" id="i-go" ${ok ? '' : 'disabled'}>Guardar ${ok} ${ok === 1 ? 'foto cifrada' : 'fotos cifradas'}</button>`;
+      $$('.pg select').forEach((s) => s.addEventListener('change', () => { list[+s.dataset.i].sid = s.value; draw(); }));
+      const go = $('#i-go'); if (go) go.addEventListener('click', async () => {
+        go.disabled = true; go.textContent = 'Guardando…'; const touched = new Set();
+        for (const x of list.filter((y) => y.sid)) { const s = cache.items[x.sid]; const bytes = await compressImage(x.f); (s.data.photos = s.data.photos || []).push(await storeFile(pid, bytes, x.f.name, 'image/jpeg')); touched.add(x.sid); }
+        touched.forEach((sid) => putItem(pid, 'sample', cache.items[sid].data, sid));
+        logAct(pid, `agregó ${list.filter((y) => y.sid).length} fotos`); toast('Fotos guardadas'); location.hash = `#/p/${pid}`;
+      });
+    };
+    draw();
+  }
+  function matchResults(pid, fname, tb) {
+    const ss = itemsOf(pid), byCode = new Map(ss.map((s) => [squash(s.data.code), s]));
+    const scores = tb.head.map((h) => ({ h, n: tb.rows.filter((r) => byCode.has(squash(r[h]))).length })).sort((a, b) => b.n - a.n);
+    let col = scores[0] && scores[0].n ? scores[0].h : tb.head[0];
+    const ans = [...new Set([...(P(pid).meta.tpl.analyses || []), ...ss.flatMap((s) => (s.data.analyses || []).map((a) => a.t))])];
+    let an = ans[0] || 'Análisis';
+    const draw = () => {
+      const hits = tb.rows.filter((r) => byCode.has(squash(r[col]))), miss = tb.rows.filter((r) => String(r[col] || '').trim() && !byCode.has(squash(r[col])));
+      $('#i-out').innerHTML = `<div class="file-pill">${ICON.file}<div><b>${esc(fname)}</b><span>${tb.rows.length} filas</span></div></div>
+        <label class="fl" style="margin-top:14px"><span>Columna con los códigos</span><select id="r-col">${tb.head.map((h) => `<option ${h === col ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select></label>
+        <label class="fl"><span>¿De qué análisis son estos resultados?</span><select id="r-an">${ans.map((a) => `<option ${a === an ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
+        <div class="tl-card" style="margin-top:14px"><div class="tl-h"><div><b>${hits.length} filas coinciden</b><span>Cada fila quedará en su registro y "${esc(an)}" pasará a Resultados</span></div><span class="tag ok">${hits.length}/${tb.rows.length}</span></div></div>
+        ${miss.length ? `<div class="warn-box"><b>${miss.length} ${miss.length === 1 ? "código no existe" : "códigos no existen"} en el proyecto</b><span>${esc(miss.slice(0, 5).map((r) => r[col]).join(', '))}${miss.length > 5 ? '…' : ''}. Suelen ser estándares o blancos; se ignorarán.</span></div>` : ''}
+        <label class="check"><input type="checkbox" id="r-file" checked> Guardar también la planilla original cifrada en cada análisis</label>
+        <button class="btn pri block" id="i-go" ${hits.length ? '' : 'disabled'}>Asociar resultados</button>`;
+      $('#r-col').addEventListener('change', (e) => { col = e.target.value; draw(); });
+      $('#r-an').addEventListener('change', (e) => { an = e.target.value; draw(); });
+      const go = $('#i-go'); if (go) go.addEventListener('click', async () => {
+        go.disabled = true; let fmeta = null;
+        if ($('#r-file').checked) { const f = $('#i-file').files[0]; fmeta = await storeFile(pid, new Uint8Array(await f.arrayBuffer()), f.name, f.type); }
+        const touched = new Set();
+        for (const r of hits) {
+          const s = byCode.get(squash(r[col])); const d = s.data; d.analyses = d.analyses || [];
+          let a = d.analyses.find((x) => x.t === an); if (!a) { a = { id: M.uuid(), t: an, lab: '', st: 0, d: [d.date] }; d.analyses.push(a); }
+          a.res = Object.fromEntries(Object.entries(r).filter(([k, v]) => k !== col && String(v).trim()));
+          for (let i = a.st + 1; i <= 3; i++) a.d[i] = a.d[i] || today(); a.st = 3;
+          if (fmeta && !(a.files || []).some((x) => x.path === fmeta.path)) (a.files = a.files || []).push(fmeta);
+          touched.add(s.id);
+        }
+        touched.forEach((sid) => putItem(pid, 'sample', cache.items[sid].data, sid));
+        logAct(pid, `asoció resultados de ${an} a ${touched.size} registros`); toast(`Resultados en ${touched.size} registros`); location.hash = `#/p/${pid}`;
+      });
+    };
+    draw();
+  }
+
+  // ---------- perfil ----------
+  function profileView() {
+    const n = cache.queue.length;
+    view.innerHTML = `<header class="page-h"><h1>Perfil</h1></header>
+      <div class="me-card dark">${hyphae(3, 360, 160, 4)}${av(user.id, 'lg')}<div><b>${esc(me.name)}</b><span>${esc(user.email)} · cuenta de matinavea-lab</span></div></div>
+      <div class="list menu">
+        <button class="mrow" id="pf-name"><div><b>Nombre visible</b><span>${esc(me.name)}</span></div>${ICON.chev}</button>
+        <button class="mrow" id="pf-sync"><div><b>Sincronización</b><span>${!navigator.onLine ? 'Sin señal' : n ? `${n} cambios por subir` : 'Todo al día'}${cache.lastSync ? ` · ${ago(cache.lastSync)}` : ''}</span></div>${ICON.chev}</button>
+        <button class="mrow" id="pf-key"><div><b>Llave de recuperación</b><span>Descarga tu llave cifrada por si olvidas la contraseña</span></div>${ICON.chev}</button>
+        <button class="mrow" id="pf-news"><div><b>Novedades</b><span>Qué hay de nuevo en Mycelium</span></div>${ICON.chev}</button>
+        <a class="mrow" href="#/bienvenida"><div><b>Nuevo proyecto con plantilla</b><span>Elegir disciplina y campos</span></div>${ICON.chev}</a>
+        <button class="mrow" id="pf-out"><div><b>Cerrar sesión</b><span>Los cambios sin subir se perderían</span></div>${ICON.chev}</button>
+      </div>
+      <p class="note">Tus proyectos se cifran en tu teléfono. El servidor solo guarda datos ilegibles y tu llave privada cifrada con tu contraseña.</p>`;
+    $('#pf-name').addEventListener('click', async () => { const v = prompt('Tu nombre visible', me.name); if (!v || !v.trim()) return; me.name = v.trim().slice(0, 60); localStorage.setItem(ik(), JSON.stringify(me)); try { const row = await api.myKey(); await api.putKey({ user_id: user.id, name: me.name, pub: me.pub, priv_enc: row.priv_enc }); } catch (e) {} profileView(); });
+    $('#pf-news').addEventListener('click', () => window.showNews && window.showNews({ all: true }));
+    $('#pf-sync').addEventListener('click', () => { kick(); toast('Sincronizando…'); });
+    $('#pf-key').addEventListener('click', async () => { const pw = prompt('Escribe tu contraseña para proteger el archivo'); if (!pw) return; const enc = await M.reseal(pw, me.pk8); download('mycelium-llave.json', JSON.stringify({ app: 'mycelium-rp', user: user.email, pub: me.pub, priv_enc: enc }, null, 1), 'application/json'); toast('Guarda este archivo en un lugar seguro'); });
+    $('#pf-out').addEventListener('click', async () => { if (cache.queue.length && !confirm(`Tienes ${cache.queue.length} cambios sin subir. ¿Cerrar sesión igual?`)) return; if (!cache.queue.length && !confirm('¿Cerrar sesión?')) return; try { localStorage.removeItem(ik()); } catch (e) {} me = null; await api.signOut(); user = null; history.replaceState(null, '', location.pathname); authScreen('in'); });
   }
 
   // ---------- hojas ----------
-  const SHEETS = {
-    miembros: () => `<h2>Miembros</h2><div class="list">${proj('p1').members.map((m) => `<div class="mrow">${av(m)}<div><b>${esc(m.name)}</b><span>${m.role}</span></div></div>`).join('')}</div>
-      <button class="btn pri block">Invitar con link</button><p class="note">Cada persona crea su cuenta y recibe la llave del proyecto protegida con su propia contraseña. Puedes elegir si será editor o lector.</p>`,
-    exportar: () => `<h2>Exportar</h2><div class="list">${[['Excel (.xlsx)', 'Muestras, análisis y estados'], ['CSV', 'Para R, Python o tablas de papers'], ['GeoJSON', 'Para QGIS'], ['Respaldo cifrado', 'Copia completa del proyecto']].map(([a, b]) => `<button class="mrow"><div><b>${a}</b><span>${b}</span></div>${ICON.chev}</button>`).join('')}</div>`,
-    avanzar: () => '<h2>Marcar avance</h2><p class="note">Elige la fecha y, si quieres, agrega una nota o archivo. Se avisará a los miembros del proyecto.</p><button class="btn pri block">Marcar como hecho hoy</button>',
-    'nuevo-analisis': () => `<h2>Nuevo análisis</h2><div class="chips wrap">${TYPES.map((t) => `<button>${t}</button>`).join('')}</div><button class="btn pri block">Agregar</button>`,
-    hija: () => `<h2>Muestra hija</h2><div class="chips wrap">${['Corte transparente', 'Polvo', 'Concentrado de circón', 'Montaje', 'Separado mineral'].map((t) => `<button>${t}</button>`).join('')}</div><button class="btn pri block">Crear</button>`,
-    'nuevo-proyecto': () => '<h2>Nuevo proyecto</h2><label class="fl"><span>Nombre</span><input placeholder="Ej. FONDECYT 2027"></label><button class="btn pri block">Crear proyecto cifrado</button>',
-  };
-  function openSheet(k) { $('#sheet-in').innerHTML = `<div class="grab"></div>${SHEETS[k] ? SHEETS[k]() : ''}`; $('#sheet').hidden = false; $$('#sheet-in .chips button').forEach((b) => b.addEventListener('click', () => b.classList.toggle('on'))); }
+  function openSheet(k, arg) {
+    const p = P(curP), s = curS && cache.items[curS];
+    let html = '';
+    if (k === 'miembros') {
+      html = `<h2>Miembros</h2><div class="list">${(p.members || []).map((m) => `<div class="mrow">${av(m.user_id)}<div><b>${esc(nameOf(m.user_id))}</b><span>${roleName(m.role)}</span></div>${p.role === 'owner' && m.user_id !== user.id ? `<select data-role="${m.user_id}"><option value="editor" ${m.role === 'editor' ? 'selected' : ''}>Editor</option><option value="reader" ${m.role === 'reader' ? 'selected' : ''}>Lector</option><option value="x">Quitar</option></select>` : ''}</div>`).join('')}</div>
+        ${(p.requests || []).length ? `<h3 class="tpl-h">Solicitudes</h3><div class="list">${p.requests.map((r) => `<div class="mrow">${av(r.user_id)}<div><b>${esc(nameOf(r.user_id))}</b><span>Quiere unirse como ${roleName(r.role).toLowerCase()}</span></div><button class="btn pri sm" data-ok="${r.user_id}">Aprobar</button><button class="btn ghost sm" data-no="${r.user_id}">✕</button></div>`).join('')}</div>` : ''}
+        ${p.role === 'owner' ? `<h3 class="tpl-h">Invitar</h3><div class="chips"><button class="on" data-ir="editor">Como editor</button><button data-ir="reader">Como lector</button></div><button class="btn pri block" id="inv">Crear link de invitación</button><p class="note">La persona abre el link, entra con su cuenta y te llega una solicitud. Al aprobarla, tu teléfono le entrega la llave del proyecto cifrada solo para ella. El link vence en 14 días.</p>` : `<button class="btn ghost block" id="leave">Salir del proyecto</button>`}`;
+    }
+    if (k === 'exportar') html = `<h2>Exportar</h2><div class="list">${[['csv', 'Excel / CSV', 'Registros con campos y estado de análisis'], ['geo', 'GeoJSON', 'Para QGIS y otros SIG']].map(([kk, a, b]) => `<button class="mrow" data-exp="${kk}"><div><b>${a}</b><span>${b}</span></div>${ICON.chev}</button>`).join('')}</div><p class="note">Los archivos exportados quedan sin cifrar en tu equipo.</p>`;
+    if (k === 'nuevo-analisis') html = `<h2>Agregar análisis</h2><div class="chips wrap">${(p.meta.tpl.analyses || []).map((t) => `<button data-na="${esc(t)}">${esc(t)}</button>`).join('')}<button data-na="__otro">+ Otro</button></div>`;
+    if (k === 'hija') html = `<h2>Nueva submuestra</h2><p class="note" style="margin-top:0">Queda vinculada a ${esc(s.data.code)}.</p><div class="chips wrap">${(p.meta.tpl.kids || []).map((t) => `<button data-kid="${esc(t)}">${esc(t)}</button>`).join('')}<button data-kid="__otra">+ Otra</button></div>`;
+    if (k === 'nuevo-proyecto') html = `<h2>Nuevo proyecto</h2><label class="fl"><span>Nombre</span><input id="np-name" placeholder="Ej. FONDECYT 2027" maxlength="60"></label><label class="fl"><span>Descripción (opcional)</span><input id="np-sub" maxlength="100"></label><label class="fl"><span>Plantilla</span><select id="np-area">${Object.keys(TEMPLATES).map((a) => `<option ${a === (cache.area || 'Geología') ? 'selected' : ''}>${a}</option>`).join('')}</select></label><button class="btn pri block" id="np-go">Crear proyecto cifrado</button><a class="link" href="#/bienvenida" style="display:block;margin-top:10px">Elegir campos uno por uno</a>`;
+    if (k === 'editar-proyecto') html = `<h2>Proyecto</h2><label class="fl"><span>Nombre</span><input id="ep-name" value="${esc(p.meta.name)}" maxlength="60"></label><label class="fl"><span>Descripción</span><input id="ep-sub" value="${esc(p.meta.sub || '')}" maxlength="100"></label><label class="fl"><span>Prefijo de códigos</span><input id="ep-pre" value="${esc(p.meta.prefix || '')}" maxlength="8"></label><button class="btn pri block" id="ep-go">Guardar</button>${p.role === 'owner' ? '<button class="link danger" id="ep-del" style="margin-top:14px">Eliminar proyecto</button>' : ''}`;
+    if (k === 'scan') html = `<h2>Escanear etiqueta</h2><p class="note" style="margin-top:0">Abre la cámara del celular y apunta al QR de la bolsa: el link abre el registro directamente en Mycelium.</p><label class="fl"><span>O escribe el código</span><input id="sc-q" placeholder="MN-25-014" autocapitalize="characters"></label><div id="sc-r"></div>`;
+    if (k === 'foto') html = `<div class="big-photo" data-photo="${esc(arg.path)}" data-p="${curP}"></div><p class="note">${esc(arg.name || '')}</p>${canEdit(curP) ? '<button class="link danger" id="ph-del">Quitar foto</button>' : ''}`;
+    $('#sheet-in').innerHTML = `<div class="grab"></div><button class="sheet-x" data-close aria-label="Cerrar">×</button>${html}`;
+    $('#sheet').hidden = false;
+    const root = $('#sheet-in');
+    if (k === 'miembros') {
+      let ir = 'editor';
+      $$('[data-ir]', root).forEach((b) => b.addEventListener('click', () => { ir = b.dataset.ir; $$('[data-ir]', root).forEach((x) => x.classList.toggle('on', x === b)); }));
+      const inv = $('#inv', root); if (inv) inv.addEventListener('click', async () => {
+        try { const t = await api.createInvite(p.id, ir); const link = `${BASE}#/unirse/${t}`; const text = `Te invito al proyecto "${p.meta.name}" en Mycelium RP:\n${link}`;
+          if (navigator.share) { try { await navigator.share({ title: 'Mycelium RP', text }); } catch (e) {} } else { await navigator.clipboard.writeText(text).catch(() => {}); toast('Link copiado'); }
+          root.insertAdjacentHTML('beforeend', `<p class="note">Link: <span class="sel">${esc(link)}</span></p>`);
+        } catch (e) { toast(M.errText(e)); }
+      });
+      $$('[data-ok]', root).forEach((b) => b.addEventListener('click', async () => {
+        b.disabled = true; const uid = b.dataset.ok, req = p.requests.find((r) => r.user_id === uid);
+        try { const [k2] = await api.keys([uid]); if (!k2) throw new Error('Esa persona aún no tiene llave'); await api.addMember(p.id, uid, req.role, await M.wrapFor(k2.pub, p.key)); await api.dropRequest(p.id, uid); cache.names[uid] = k2.name; logAct(p.id, `agregó a ${k2.name} como ${roleName(req.role).toLowerCase()}`); p.requests = p.requests.filter((r) => r.user_id !== uid); p.members.push({ user_id: uid, role: req.role }); saveCache(); openSheet('miembros'); toast('Ahora es parte del proyecto'); }
+        catch (e) { toast(M.errText(e)); b.disabled = false; }
+      }));
+      $$('[data-no]', root).forEach((b) => b.addEventListener('click', async () => { try { await api.dropRequest(p.id, b.dataset.no); p.requests = p.requests.filter((r) => r.user_id !== b.dataset.no); saveCache(); openSheet('miembros'); } catch (e) { toast(M.errText(e)); } }));
+      $$('[data-role]', root).forEach((sel) => sel.addEventListener('change', async () => {
+        const uid = sel.dataset.role;
+        try { if (sel.value === 'x') { if (!confirm(`¿Quitar a ${nameOf(uid)}? Dejará de recibir cambios nuevos.`)) { openSheet('miembros'); return; } await api.removeMember(p.id, uid); p.members = p.members.filter((m) => m.user_id !== uid); logAct(p.id, `quitó a ${nameOf(uid)}`); } else { await api.setRole(p.id, uid, sel.value); p.members.find((m) => m.user_id === uid).role = sel.value; } saveCache(); openSheet('miembros'); } catch (e) { toast(M.errText(e)); }
+      }));
+      const lv = $('#leave', root); if (lv) lv.addEventListener('click', async () => { if (!confirm('¿Salir del proyecto? Dejarás de verlo.')) return; try { await api.removeMember(p.id, user.id); delete cache.projects[p.id]; saveCache(); closeSheet(); location.hash = '#/'; } catch (e) { toast(M.errText(e)); } });
+    }
+    if (k === 'exportar') $$('[data-exp]', root).forEach((b) => b.addEventListener('click', () => { (b.dataset.exp === 'csv' ? exportCSV : exportGeo)(p.id); closeSheet(); }));
+    if (k === 'nuevo-analisis') $$('[data-na]', root).forEach((b) => b.addEventListener('click', () => { let t = b.dataset.na; if (t === '__otro') { t = (prompt('Nombre del análisis') || '').trim(); if (!t) return; } s.data.analyses = s.data.analyses || []; s.data.analyses.push({ id: M.uuid(), t, lab: '', st: 0, d: [s.data.date || today()] }); putItem(s.p, 'sample', s.data, s.id); logAct(s.p, `agregó ${t} a ${s.data.code}`, s.id); closeSheet(); sample(s.id); }));
+    if (k === 'hija') $$('[data-kid]', root).forEach((b) => b.addEventListener('click', () => { let t = b.dataset.kid; if (t === '__otra') { t = (prompt('Tipo de submuestra') || '').trim(); if (!t) return; } closeSheet(); form(null, s.p, s.id, t); }));
+    if (k === 'nuevo-proyecto') $('#np-go', root).addEventListener('click', async (e) => { const name = $('#np-name', root).value.trim(); if (!name) { toast('Ponle nombre'); return; } e.target.disabled = true; const area = $('#np-area', root).value, b = TEMPLATES[area]; try { const pid = await createProject({ name, sub: $('#np-sub', root).value.trim(), tpl: { area, unit: b.unit, fields: b.fields, analyses: b.analyses, kids: b.kids }, prefix: ini(me.name) }); closeSheet(); location.hash = `#/p/${pid}`; } catch (err) { toast(M.errText(err)); e.target.disabled = false; } });
+    if (k === 'editar-proyecto') { $('#ep-go', root).addEventListener('click', () => { p.meta.name = $('#ep-name', root).value.trim() || p.meta.name; p.meta.sub = $('#ep-sub', root).value.trim(); p.meta.prefix = $('#ep-pre', root).value.trim().toUpperCase(); if (!cache.queue.some((x) => x.t === 'meta' && x.p === p.id)) cache.queue.push({ t: 'meta', p: p.id }); saveCache(); kick(); closeSheet(); project(p.id); });
+      const dl = $('#ep-del', root); if (dl) dl.addEventListener('click', async () => { const w = prompt(`Para eliminar el proyecto y todos sus datos para todos los miembros, escribe su nombre: ${p.meta.name}`); if (w !== p.meta.name) return; try { await api.deleteProject(p.id); delete cache.projects[p.id]; Object.keys(cache.items).forEach((x) => { if (cache.items[x].p === p.id) delete cache.items[x]; }); saveCache(); closeSheet(); location.hash = '#/'; } catch (e) { toast(M.errText(e)); } }); }
+    if (k === 'scan') $('#sc-q', root).addEventListener('input', (e) => { const t = squash(e.target.value); $('#sc-r', root).innerHTML = t ? `<div class="list">${samplesAll().filter((x) => squash(x.data.code).includes(t)).slice(0, 8).map(sampleRow).join('') || '<p class="empty">Sin coincidencias</p>'}</div>` : ''; });
+    if (k === 'foto') { paintPhotos(root); const pd = $('#ph-del', root); if (pd) pd.addEventListener('click', () => { if (!confirm('¿Quitar esta foto?')) return; s.data.photos = s.data.photos.filter((x) => x.path !== arg.path); putItem(s.p, 'sample', s.data, s.id); closeSheet(); sample(s.id); }); }
+  }
+  const closeSheet = () => { $('#sheet').hidden = true; };
   document.addEventListener('click', (e) => {
     const sh = e.target.closest('[data-sheet]'); if (sh) { e.preventDefault(); openSheet(sh.dataset.sheet); return; }
-    if (e.target.closest('[data-close]')) $('#sheet').hidden = true;
+    if (e.target.closest('[data-close]')) closeSheet();
     const g = e.target.closest('[data-go]'); if (g) location.hash = g.dataset.go;
   });
 
-  function route() {
-    $('#sheet').hidden = true;
-    const [a, b] = location.hash.replace(/^#\/?/, '').split('/');
+  // ---------- utilidades ----------
+  let tt; function toast(m) { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); } t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3000); }
+
+  // ---------- rutas ----------
+  function parseHash() { const h = location.hash.replace(/^#\/?/, ''); const [path, qs] = h.split('?'); const parts = path.split('/'); return { a: parts[0], b: parts[1], q: Object.fromEntries(new URLSearchParams(qs || '')) }; }
+  function rerender() { if (!user || !me || document.body.dataset.r === 'ob') return; if ($('#sheet').hidden && !document.activeElement.matches('input, textarea, select')) route(true); }
+  function route(keepScroll) {
+    if (!user) { const { a, b } = parseHash(); if (a === 'unirse' && b) try { sessionStorage.setItem('myc-join', b); } catch (e) {} return authScreen('in'); }
+    if (!me) return unlockScreen();
+    closeSheet();
+    const { a, b, q } = parseHash();
+    if (a === 'unirse' && b) { cache.pendingJoin = b; saveCache(); location.hash = '#/'; kick(); toast('Enviando solicitud…'); return; }
+    if (!projects().length && !cache.onboarded && a !== 'perfil' && !cache.joinSent && !cache.pendingJoin) { ob.step = 1; return onboarding(); }
+    document.body.dataset.r = a || 'inicio';
     const tab = { muestras: 'muestras', mapa: 'mapa', perfil: 'perfil' }[a] || (a ? '' : 'inicio');
     $$('.tabs [data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
-    document.body.dataset.r = a || 'inicio';
-    if (a === 'p') project(b); else if (a === 's') sample(b); else if (a === 'muestras') samples(); else if (a === 'nueva') newSample(); else if (a === 'mapa') map(); else if (a === 'perfil') profile(); else if (a === 'qr') qr(b); else if (a === 'bienvenida') { ob.step = 0; onboarding(); } else if (a === 'importar') importer(b); else home();
-    window.scrollTo(0, 0);
+    const y = window.scrollY;
+    if (a === 'p') project(b); else if (a === 's') sample(b); else if (a === 'muestras') samplesView(q.f); else if (a === 'nueva') form(null, q.p); else if (a === 'editar') form(b);
+    else if (a === 'mapa') mapView(q.p); else if (a === 'perfil') profileView(); else if (a === 'qr') qrView(b); else if (a === 'etiquetas') labelsView(b); else if (a === 'importar') importer(b, q.p);
+    else if (a === 'bienvenida') { ob.step = 1; ob.pname = ''; onboarding(); } else home();
+    if (keepScroll) window.scrollTo(0, y); else window.scrollTo(0, 0);
   }
-  window.addEventListener('hashchange', route); route();
+  window.addEventListener('hashchange', () => route(false));
+  $('.tab-add').addEventListener('click', (e) => { e.preventDefault(); location.hash = curP ? `#/nueva?p=${curP}` : '#/nueva'; });
+
+  async function start() {
+    try { const j = sessionStorage.getItem('myc-join'); if (j && cache) { cache.pendingJoin = j; sessionStorage.removeItem('myc-join'); saveCache(); } } catch (e) {}
+    route(false); sync();
+    if (window.showNews && me) window.showNews({ isNew: !cache.onboarded && !projects().length });
+  }
+  (async () => {
+    if (!api) { view.innerHTML = '<p class="empty" style="padding-top:80px">No se pudo conectar con el servidor.</p>'; return; }
+    user = await api.session().catch(() => null);
+    if (user) { loadCache(); try { me = JSON.parse(localStorage.getItem(ik()) || 'null'); } catch (e) { me = null; } }
+    start();
+  })();
+  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 })();
