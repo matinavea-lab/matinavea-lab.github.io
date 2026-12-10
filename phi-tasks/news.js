@@ -3,6 +3,10 @@
   const APP = 'Novedades de Deltask';
   const SEEN = 'phi-news-seen';
   const NEWS = [
+    { id: '2026-12-10', title: 'Ícono nuevo para Deltask', items: [
+      ['Nuevo diseño', 'El clasto entre líneas de foliación ahora lleva arriba un símbolo de lo que hace la app.'],
+      ['Ícono en tu pantalla de inicio', 'Para verlo, borra el ícono antiguo (tus datos no se borran) y vuelve a agregarlo desde Safari: Compartir → Agregar a Inicio.'],
+    ] },
     { id: '2026-12-09c', title: 'Phi Tasks ahora se llama Deltask', items: [
       ['Nuevo nombre, misma app', 'Tus tareas, tu cuenta y tu link siguen iguales. Solo cambian el nombre y el ícono, ahora con el clasto δ.'],
       ['Ícono en tu pantalla de inicio', 'Para ver el nombre y el ícono nuevos, borra el ícono antiguo (no se borran tus datos) y vuelve a agregarlo desde Safari: Compartir → Agregar a Inicio.'],

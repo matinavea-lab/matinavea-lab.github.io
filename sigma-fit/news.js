@@ -3,6 +3,10 @@
   const APP = 'Novedades de Sigma Fit';
   const SEEN = 'sigma-news-seen';
   const NEWS = [
+    { id: '2026-12-10', title: 'Ícono nuevo para Sigma Fit', items: [
+      ['Nuevo diseño', 'El clasto entre líneas de foliación ahora lleva arriba un símbolo de lo que hace la app.'],
+      ['Ícono en tu pantalla de inicio', 'Para verlo, borra el ícono antiguo (tus datos no se borran) y vuelve a agregarlo desde Safari: Compartir → Agregar a Inicio.'],
+    ] },
     { id: '2026-12-09b', title: 'Comunidad más simple: comparte lo que entrenas', action: { label: 'Ver comunidad', run: 'community' }, items: [
       ['Se comparte solo', 'Al terminar una sesión, quienes te siguen ven "hiciste Torso A hoy" con duración, series y volumen. Puedes tocar "No compartir" al final de la sesión o apagarlo en tu perfil.'],
       ['Ver rutina', 'Toca una publicación para ver lo que hizo, serie por serie, y copiarla para entrenar ahora o guardarla.'],
