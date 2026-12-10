@@ -186,3 +186,41 @@ h1.big { font-size: 38px; letter-spacing: -0.03em; line-height: 1.05; margin: 6p
 .sheet-in h2 { font-size: 22px; margin: 8px 0 12px; }
 .grab { width: 40px; height: 5px; border-radius: 3px; background: #D6D8DD; margin: 0 auto 6px; }
 .ph.dark { background: var(--dark); }
+
+/* bienvenida */
+body[data-r="ob"] .tabs { display: none; }
+.ob { padding-bottom: 30px; }
+.ob-hero { margin: 0 -20px 22px; padding: calc(env(safe-area-inset-top) + 70px) 24px 40px; border-radius: 0 0 36px 36px; text-align: left; }
+.ob-logo { width: 64px; height: 64px; border-radius: 18px; position: relative; }
+.ob-hero h1 { position: relative; font-size: 34px; letter-spacing: -0.02em; margin-top: 18px; }
+.ob-hero p { position: relative; opacity: .8; margin-top: 6px; max-width: 26ch; }
+.ob-bar { display: flex; gap: 6px; } .ob-bar i { width: 26px; height: 4px; border-radius: 4px; background: var(--line); } .ob-bar i.on { background: var(--ink); }
+.ob-h { font-size: 30px; letter-spacing: -0.02em; line-height: 1.1; margin: 10px 0 6px; }
+.opts { display: grid; gap: 10px; margin-top: 18px; }
+.opt { text-align: left; border: 1.5px solid var(--line); background: #fff; border-radius: 18px; padding: 16px 18px; font-size: 16px; font-weight: 500; cursor: pointer; }
+.opt.on { border-color: var(--ink); background: var(--ink); color: #fff; }
+.tpl { border-radius: 24px; padding: 18px 20px; margin: 18px 0 6px; display: flex; flex-direction: column; }
+.tpl span, .tpl b { position: relative; } .tpl span { font-size: 13px; opacity: .75; } .tpl b { font-size: 24px; }
+.tpl-h { font-size: 15px; margin: 18px 0 2px; }
+/* importar */
+.quick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+.quick a { background: var(--soft); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; font-weight: 500; line-height: 1.3; }
+.quick svg { width: 22px; height: 22px; }
+.imp { display: grid; gap: 12px; margin-top: 18px; }
+.imp-card { border-radius: 24px; padding: 18px; display: flex; gap: 14px; align-items: flex-start; background: var(--soft); position: relative; overflow: hidden; }
+.imp-card > div { display: flex; flex-direction: column; position: relative; } .imp-card b { font-size: 17px; } .imp-card span { font-size: 14px; opacity: .8; }
+.imp-tag { flex: none; width: 46px; height: 46px; border-radius: 14px; background: #fff; color: var(--ink); display: grid; place-items: center; font-size: 12px; font-weight: 700; position: relative; opacity: 1 !important; }
+.file-pill { display: flex; gap: 12px; align-items: center; background: var(--soft); border-radius: 18px; padding: 14px; margin-top: 6px; }
+.file-pill svg { width: 22px; height: 22px; flex: none; } .file-pill > div { display: flex; flex-direction: column; } .file-pill span { font-size: 13px; color: var(--muted); }
+.map-list { display: grid; gap: 8px; margin-top: 10px; }
+.map-row { display: grid; grid-template-columns: 1fr 20px 1.3fr; align-items: center; gap: 8px; }
+.map-row .src { font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: var(--soft); border-radius: 10px; padding: 8px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-row .arrow { color: var(--muted); text-align: center; }
+.map-row .dst { border: 1.5px solid var(--ink); background: #fff; border-radius: 10px; padding: 7px 10px; font-size: 13.5px; font-weight: 500; text-align: left; }
+.map-row .dst.off { border-color: var(--line); color: var(--muted); }
+.prev-tbl { overflow-x: auto; margin-top: 8px; } .prev-tbl table { border-collapse: collapse; width: 100%; font-size: 13.5px; } .prev-tbl th { text-align: left; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--line); padding: 6px 8px 6px 0; } .prev-tbl td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--line); }
+.warn-box { background: #FFF4D6; border-radius: 16px; padding: 12px 14px; margin-top: 14px; display: flex; flex-direction: column; font-size: 14px; } .warn-box span { color: #6B5A20; font-size: 13.5px; }
+.photo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.pg b { font-size: 12.5px; font-weight: 500; display: block; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .pg span { font-size: 12.5px; color: var(--ok); font-weight: 600; } .pg i { color: var(--muted); font-style: normal; font-weight: 400; }
+.pg-img { height: 110px; border-radius: 16px; } .pg.todo .pg-img { outline: 2px dashed #E0B341; outline-offset: -2px; }
+.imp-card.dark { background: var(--dark); color: #fff; }

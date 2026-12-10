@@ -68,6 +68,7 @@
         <button class="me" data-go="#/perfil" aria-label="Perfil">${av(ME, 'lg')}</button></section>
       <label class="search float"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="q" type="search" placeholder="Buscar código, unidad o litología" autocomplete="off"><span class="sq-btn">${ICON.qr}</span></label>
       <div id="qres"></div>
+      <div class="quick"><a href="#/importar">${ICON.exp}<span>Importar Excel, fotos o resultados</span></a><a href="#/bienvenida">${ICON.plus}<span>Ver la bienvenida</span></a></div>
       <div class="sec"><h2>Proyectos</h2><button class="link" data-sheet="nuevo-proyecto">Nuevo</button></div>
       <div class="hscroll">${DB.projects.map((p, i) => `<a class="pcard ${i ? 'light' : 'dark'}" href="#/p/${p.id}">${i ? '' : hyphae(p.seed, 220, 240, 4)}
           <span class="pc-ic">${ICON.box}</span><h3>${esc(p.name)}</h3><p>${esc(p.sub)}</p>
@@ -158,7 +159,7 @@
   function profile() {
     view.innerHTML = `<header class="page-h"><h1>Perfil</h1></header>
       <div class="me-card dark">${hyphae(3, 360, 160, 4)}${av(ME, 'lg')}<div><b>${esc(ME.name)}</b><span>matiasnavea.app@gmail.com · cuenta de matinavea-lab</span></div></div>
-      <div class="list menu">${[['Invitaciones', '1 pendiente'], ['Avisos', 'Resultados y nuevas muestras'], ['Laboratorios', 'UdeC, ALS, Macquarie'], ['Tipos de análisis', `${TYPES.length} configurados`], ['Respaldo cifrado', 'Descargar copia de mis proyectos'], ['Seguridad', 'Cifrado de extremo a extremo activo']].map(([a, b]) => `<button class="mrow"><div><b>${a}</b><span>${b}</span></div>${ICON.chev}</button>`).join('')}</div>`;
+      <div class="list menu">${[['Importar', 'Excel, fotos y resultados'], ['Plantillas', 'Campos y análisis de tu disciplina'], ['Invitaciones', '1 pendiente'], ['Avisos', 'Resultados y nuevas muestras'], ['Laboratorios', 'UdeC, ALS, Macquarie'], ['Tipos de análisis', `${TYPES.length} configurados`], ['Respaldo cifrado', 'Descargar copia de mis proyectos'], ['Seguridad', 'Cifrado de extremo a extremo activo']].map(([a, b]) => `<button class="mrow"><div><b>${a}</b><span>${b}</span></div>${ICON.chev}</button>`).join('')}</div>`;
   }
 
   function qr(id) {
@@ -171,6 +172,79 @@
         <div><b>${esc(s.code)}</b><span>${esc(s.litho)}</span><span>${fmtD(s.date)} · ${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}</span><span>Mycelium RP · ${esc(proj(s.p).name)}</span></div></div>
       <div class="row-acts"><button class="btn pri">Imprimir etiquetas</button><button class="btn ghost">Compartir PDF</button></div>
       <p class="note">El QR abre la muestra solo para miembros del proyecto. Imprime varias en una hoja adhesiva o en papel resistente al agua.</p>`;
+  }
+
+
+  // ---------- bienvenida: inicio de sesión → disciplina → plantillas ----------
+  const TEMPLATES = {
+    'Geología': { unit: 'Muestra', fields: ['Código', 'Coordenadas y altura', 'Unidad', 'Litología', 'Rumbo / manteo', 'Descripción', 'Fotos'], analyses: ['Corte transparente', 'Roca total', 'U-Pb en circón', 'Microsonda', 'Isótopos Sr-Nd'], kids: ['Corte', 'Polvo', 'Concentrado de circón'] },
+    'Biología': { unit: 'Espécimen', fields: ['Código', 'Taxón', 'Coordenadas', 'Hábitat', 'Colector', 'Preservación', 'Fotos'], analyses: ['Extracción de ADN', 'PCR', 'Secuenciación', 'Morfometría'], kids: ['Tejido', 'ADN extraído'] },
+    'Ecología': { unit: 'Parcela', fields: ['Código', 'Coordenadas', 'Tipo (parcela, transecto)', 'Cobertura', 'Especies observadas', 'Fotos'], analyses: ['Identificación', 'Biomasa', 'Análisis de suelo'], kids: ['Submuestra de suelo', 'Ejemplar de herbario'] },
+    'Química': { unit: 'Lote', fields: ['Código', 'Compuesto', 'Condiciones de síntesis', 'Rendimiento', 'Responsable'], analyses: ['RMN', 'IR', 'DRX', 'Espectrometría de masas', 'HPLC'], kids: ['Fracción', 'Cristal'] },
+    'Ciencias ambientales': { unit: 'Punto de muestreo', fields: ['Código', 'Coordenadas', 'Matriz (agua, suelo, aire)', 'pH, T°, conductividad', 'Fotos'], analyses: ['Metales (ICP-MS)', 'Aniones', 'Microbiología'], kids: ['Duplicado', 'Blanco'] },
+    'Arqueología y paleontología': { unit: 'Hallazgo', fields: ['Código', 'Unidad y capa', 'Coordenadas', 'Material', 'Contexto', 'Fotos'], analyses: ['Datación 14C', 'Petrografía', 'Identificación taxonómica'], kids: ['Fragmento', 'Molde'] },
+  };
+  let ob = { step: 0, area: 'Geología', does: ['Terreno', 'Laboratorio'], team: 'Con mi grupo' };
+  function onboarding() {
+    document.body.dataset.r = 'ob';
+    const steps = 4, bar = `<div class="ob-bar">${Array.from({ length: steps }, (_, i) => `<i class="${i <= ob.step ? 'on' : ''}"></i>`).join('')}</div>`;
+    let body = '';
+    if (ob.step === 0) body = `<div class="ob-hero dark">${hyphae(41, 360, 300, 7)}<img src="icons/logo.svg" alt="" class="ob-logo"><h1>Mycelium RP</h1><p>Tus muestras, análisis y equipo, conectados y cifrados.</p></div>
+      <div class="form"><label class="fl"><span>Correo</span><input type="email" placeholder="tu@correo.cl"></label><label class="fl"><span>Contraseña</span><input type="password" placeholder="••••••••"></label>
+      <button class="btn pri block" data-ob="next">Entrar</button><button class="btn ghost block" data-ob="next" style="margin-top:8px">Crear cuenta</button>
+      <p class="note">Es la misma cuenta de tus apps de matinavea-lab. Tus datos se cifran en tu teléfono antes de subirse.</p></div>`;
+    if (ob.step === 1) body = `<h1 class="ob-h">¿A qué te dedicas?</h1><p class="lead">Así preparo plantillas útiles para tu trabajo. Puedes cambiarlas después.</p>
+      <div class="opts">${Object.keys(TEMPLATES).concat('Otra disciplina').map((a) => `<button class="opt ${ob.area === a ? 'on' : ''}" data-area="${a}">${a}</button>`).join('')}</div><button class="btn pri block" data-ob="next">Continuar</button>`;
+    if (ob.step === 2) body = `<h1 class="ob-h">¿Cómo trabajas?</h1><p class="lead">Elige todo lo que aplique.</p>
+      <div class="chips wrap" id="ob-does">${['Terreno', 'Laboratorio', 'Colecciones', 'Docencia', 'Datos de instrumentos'].map((d) => `<button class="${ob.does.includes(d) ? 'on' : ''}">${d}</button>`).join('')}</div>
+      <p class="lead" style="margin-top:22px">¿Con quién?</p><div class="opts">${['Solo', 'Con mi grupo', 'Con varios grupos'].map((t) => `<button class="opt ${ob.team === t ? 'on' : ''}" data-team="${t}">${t}</button>`).join('')}</div><button class="btn pri block" data-ob="next">Continuar</button>`;
+    if (ob.step === 3) { const t = TEMPLATES[ob.area] || TEMPLATES['Geología'];
+      body = `<h1 class="ob-h">Tu plantilla</h1><p class="lead">Preparada para ${esc(ob.area.toLowerCase())}. Quita o agrega lo que quieras.</p>
+      <div class="tpl dark">${hyphae(9, 360, 200, 4)}<span>Cada registro será un</span><b>${t.unit}</b></div>
+      <h3 class="tpl-h">Campos</h3><div class="chips wrap">${t.fields.map((f) => `<button class="on">${f}</button>`).join('')}<button>+ Campo propio</button></div>
+      <h3 class="tpl-h">Análisis</h3><div class="chips wrap">${t.analyses.map((f) => `<button class="on">${f}</button>`).join('')}<button>+ Otro</button></div>
+      <h3 class="tpl-h">Submuestras</h3><div class="chips wrap">${t.kids.map((f) => `<button class="on">${f}</button>`).join('')}</div>
+      <button class="btn pri block" data-ob="done">Crear mi primer proyecto</button><button class="btn ghost block" data-go="#/importar" style="margin-top:8px">Importar desde Excel</button>`; }
+    view.innerHTML = `<div class="ob">${ob.step ? `<header class="top"><button class="iconbtn" data-ob="back" aria-label="Volver">${ICON.back}</button>${bar}<span></span></header>` : ''}${body}</div>`;
+    $$('[data-area]').forEach((b) => b.addEventListener('click', () => { ob.area = b.dataset.area; onboarding(); }));
+    $$('[data-team]').forEach((b) => b.addEventListener('click', () => { ob.team = b.dataset.team; onboarding(); }));
+    $$('#ob-does button, .tpl ~ .chips button').forEach((b) => b.addEventListener('click', () => b.classList.toggle('on')));
+    $$('.chips.wrap button').forEach((b) => { if (!b.closest('#ob-does')) b.addEventListener('click', () => b.classList.toggle('on')); });
+    $$('[data-ob]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.ob; if (k === 'next') ob.step++; else if (k === 'back') ob.step--; else { location.hash = '#/'; return; } onboarding(); }));
+  }
+
+  // ---------- importar: Excel, fotos y archivos ----------
+  function importer(kind) {
+    const head = `<header class="top"><a class="iconbtn" href="${kind ? '#/importar' : '#/'}" aria-label="Volver">${ICON.back}</a><span class="top-t">Importar</span><span></span></header>`;
+    if (!kind) {
+      view.innerHTML = `${head}<h1 class="big" style="font-size:30px">Trae lo que ya tienes</h1><p class="lead">Desde el celular o el computador. Nada se sube sin cifrar.</p>
+        <div class="imp">${[['excel', 'Planilla Excel o CSV', 'Cada fila se convierte en una muestra. Tú eliges qué columna es qué.', 'XLS'], ['fotos', 'Fotos', 'Se asocian solas si el nombre del archivo tiene el código de la muestra. Si traen GPS, se ubican en el mapa.', 'JPG'], ['archivos', 'Resultados y documentos', 'Tablas de laboratorio, PDF o imágenes. Si una tabla tiene una columna con códigos, cada fila queda en su muestra.', 'PDF']].map(([k, t, d, tag]) => `<a class="imp-card ${k === 'excel' ? 'dark' : ''}" href="#/importar/${k}">${k === 'excel' ? hyphae(17, 360, 160, 3) : ''}<span class="imp-tag">${tag}</span><div><b>${t}</b><span>${d}</span></div></a>`).join('')}</div>`;
+      return;
+    }
+    if (kind === 'excel') {
+      const cols = [['Sample ID', 'Código', true], ['Lat', 'Latitud', true], ['Long', 'Longitud', true], ['Fm / Unit', 'Unidad', true], ['Rock type', 'Litología', true], ['Thin section?', 'Análisis: corte transparente', true], ['Notes', 'Descripción', true], ['Box', 'Dónde está', true], ['Col I', 'No importar', false]];
+      view.innerHTML = `${head}<div class="file-pill">${ICON.exp}<div><b>muestras_tesis_2025.xlsx</b><span>Hoja "Terreno" · 86 filas · 9 columnas</span></div></div>
+        <h3 class="tpl-h">Columnas detectadas</h3><p class="note" style="margin-top:0">Reconocí casi todo; revisa lo que no corresponda.</p>
+        <div class="map-list">${cols.map(([a, b, ok]) => `<div class="map-row"><span class="src">${esc(a)}</span><span class="arrow">→</span><button class="dst ${ok ? '' : 'off'}">${esc(b)}</button></div>`).join('')}</div>
+        <h3 class="tpl-h">Vista previa</h3><div class="prev-tbl"><table><tr><th>Código</th><th>Unidad</th><th>Litología</th></tr><tr><td>MN-25-001</td><td>Unidad gabroica</td><td>Gabro</td></tr><tr><td>MN-25-002</td><td>Unidad gabroica</td><td>Leucosoma</td></tr><tr><td>MN-25-003</td><td>Diorita</td><td>Diorita</td></tr></table></div>
+        <div class="warn-box"><b>3 filas para revisar</b><span>2 códigos repetidos y 1 fila sin coordenadas. Puedes importarlas igual y corregir después.</span></div>
+        <button class="btn pri block">Importar 86 muestras</button>`;
+    }
+    if (kind === 'fotos') {
+      const ph = [['MN-25-014_afloramiento.jpg', 'MN-25-014', 'nombre'], ['MN-25-014_detalle.jpg', 'MN-25-014', 'nombre'], ['IMG_4471.jpg', 'MN-25-015', 'GPS y hora'], ['IMG_4480.jpg', null, '']];
+      view.innerHTML = `${head}<h1 class="big" style="font-size:28px">48 fotos</h1><p class="lead">45 asociadas solas · 3 por asignar</p>
+        <div class="photo-grid">${ph.map(([n, c, how], i) => `<div class="pg ${c ? '' : 'todo'}"><div class="pg-img dark">${hyphae(60 + i * 7, 200, 160, 2)}</div><b>${esc(n)}</b><span>${c ? `→ ${esc(c)} <i>por ${how}</i>` : '<button class="mini">Asignar</button>'}</span></div>`).join('')}</div>
+        <p class="note">Consejo: si nombras las fotos con el código (MN-25-014_algo.jpg) se asocian solas. Las del celular se ubican por su GPS y hora, comparándolas con tus muestras del día.</p>
+        <button class="btn pri block">Guardar fotos cifradas</button>`;
+    }
+    if (kind === 'archivos') {
+      view.innerHTML = `${head}<div class="file-pill">${ICON.exp}<div><b>ALS_resultados_lote7.xlsx</b><span>Tabla de laboratorio · 24 filas</span></div></div>
+        <div class="tl-card" style="margin-top:14px"><div class="tl-h"><div><b>Encontré la columna "Sample"</b><span>22 códigos coinciden con tus muestras</span></div><span class="tag ok">22/24</span></div>
+        <p class="note" style="margin-top:0">Cada fila quedará en su muestra, dentro del análisis "Roca total", y ese análisis pasará a Resultados.</p></div>
+        <div class="warn-box"><b>2 códigos no existen</b><span>"MN25-07" y "STD-BHVO". Puedes ignorarlos (estándares) o crear las muestras.</span></div>
+        <div class="file-pill" style="margin-top:14px">${ICON.exp}<div><b>Informe_UPb_Macquarie.pdf</b><span>Se adjunta al proyecto y a las muestras que elijas</span></div></div>
+        <button class="btn pri block">Asociar resultados</button>`;
+    }
   }
 
   // ---------- hojas ----------
@@ -196,7 +270,7 @@
     const tab = { muestras: 'muestras', mapa: 'mapa', perfil: 'perfil' }[a] || (a ? '' : 'inicio');
     $$('.tabs [data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
     document.body.dataset.r = a || 'inicio';
-    if (a === 'p') project(b); else if (a === 's') sample(b); else if (a === 'muestras') samples(); else if (a === 'nueva') newSample(); else if (a === 'mapa') map(); else if (a === 'perfil') profile(); else if (a === 'qr') qr(b); else home();
+    if (a === 'p') project(b); else if (a === 's') sample(b); else if (a === 'muestras') samples(); else if (a === 'nueva') newSample(); else if (a === 'mapa') map(); else if (a === 'perfil') profile(); else if (a === 'qr') qr(b); else if (a === 'bienvenida') { ob.step = 0; onboarding(); } else if (a === 'importar') importer(b); else home();
     window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', route); route();
