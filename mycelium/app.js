@@ -484,25 +484,80 @@
   // ---------- importar ----------
   let xlsxP = null;
   function xlsx() { if (window.XLSX) return Promise.resolve(window.XLSX); if (xlsxP) return xlsxP; xlsxP = new Promise((ok, fail) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = () => ok(window.XLSX); s.onerror = () => { xlsxP = null; fail(new Error('Necesitas conexión para leer planillas Excel la primera vez')); }; document.head.appendChild(s); }); return xlsxP; }
-  async function readTable(file) {
+  // Lee una planilla en cualquier formato razonable: busca la fila de encabezados (la más completa de las primeras),
+  // recuerda los títulos agrupadores de arriba (celdas combinadas) y permite elegir la hoja.
+  function toTable(arr, sheet, sheets) {
+    const cnt = (r) => (r || []).filter((x) => String(x ?? '').trim()).length;
+    const top = arr.slice(0, 15); let hi = 0, best = -1;
+    top.forEach((r, i) => { const c = cnt(r); if (c > best) { best = c; hi = i; } });
+    const width = Math.max(...arr.slice(hi, hi + 50).map((r) => (r || []).length), 0);
+    const clean = (h) => String(h ?? '').replace(/\s+/g, ' ').trim();
+    const raw = Array.from({ length: width }, (_, i) => clean((arr[hi] || [])[i]));
+    // títulos agrupadores: la fila de arriba, arrastrando el último título hacia la derecha (celdas combinadas)
+    const groups = []; if (hi > 0) { let g = ''; for (let i = 0; i < width; i++) { const v = clean((arr[hi - 1] || [])[i]); if (v) g = v; groups.push(g); } }
+    const seen = {}, head = raw.map((h, i) => { let x = h || `Columna ${i + 1}`; if (seen[x]) x = `${x} (${++seen[x]})`; else seen[x] = 1; return x; });
+    const rows = arr.slice(hi + 1).filter((r) => cnt(r)).map((r) => Object.fromEntries(head.map((h, i) => [h, clean((r || [])[i])])));
+    const used = head.filter((h) => rows.some((r) => r[h]));
+    return { head: used, groups: Object.fromEntries(head.map((h, i) => [h, groups[i] || ''])), rows, sheet, sheets };
+  }
+  async function readTable(file, sheetName) {
     if (/\.(csv|txt|tsv)$/i.test(file.name)) {
-      const text = await file.text(); const sep = (text.split('\n')[0].match(/;/g) || []).length > (text.split('\n')[0].match(/,/g) || []).length ? ';' : /\t/.test(text.split('\n')[0]) ? '\t' : ',';
+      const text = (await file.text()).replace(/^﻿/, ''); const l0 = text.split('\n').slice(0, 5).join('\n');
+      const sep = /\t/.test(l0) ? '\t' : (l0.match(/;/g) || []).length > (l0.match(/,/g) || []).length ? ';' : ',';
       const rows = []; let row = [], cur = '', inQ = false;
       for (let i = 0; i < text.length; i++) { const c = text[i]; if (inQ) { if (c === '"' && text[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') inQ = false; else cur += c; } else if (c === '"' && cur === '') inQ = true; else if (c === sep) { row.push(cur); cur = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; } else cur += c; }
       if (cur || row.length) { row.push(cur); rows.push(row); }
-      const head = (rows.shift() || []).map((h) => h.replace(/^﻿/, '').trim()); return { head, rows: rows.filter((r) => r.some((x) => String(x).trim())).map((r) => Object.fromEntries(head.map((h, i) => [h, (r[i] ?? '').trim()]))) };
+      return toTable(rows, '', []);
     }
     const X = await xlsx(); const wb = X.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
-    const ws = wb.Sheets[wb.SheetNames[0]]; const arr = X.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
-    let hi = arr.findIndex((r) => r.filter((x) => String(x).trim()).length >= 2); if (hi < 0) hi = 0;
-    const head = arr[hi].map((h, i) => String(h).trim() || `Columna ${i + 1}`);
-    return { head, rows: arr.slice(hi + 1).filter((r) => r.some((x) => String(x).trim())).map((r) => Object.fromEntries(head.map((h, i) => [h, String(r[i] ?? '').trim()]))), sheet: wb.SheetNames[0] };
+    const data = (n) => X.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' });
+    // por defecto, la hoja con más filas con datos
+    const sheets = wb.SheetNames.map((n) => ({ n, rows: data(n).filter((r) => r.some((x) => String(x).trim())).length }));
+    const pick = sheetName || sheets.slice().sort((x, y) => y.rows - x.rows)[0].n;
+    return toTable(data(pick), pick, sheets);
   }
-  const SYN = { code: ['codigo', 'code', 'sample', 'sampleid', 'muestra', 'id', 'idmuestra', 'nombre'], date: ['fecha', 'date', 'fechamuestreo'], lat: ['lat', 'latitud', 'latitude', 'y'], lon: ['lon', 'long', 'longitud', 'longitude', 'lng', 'x'], alt: ['alt', 'altura', 'altitud', 'elevacion', 'elevation', 'z', 'msnm'], unit: ['unidad', 'unit', 'formacion', 'fm', 'fmunit', 'habitat', 'matriz', 'capa'], litho: ['litologia', 'lithology', 'rocktype', 'roca', 'tipo', 'taxon', 'especie', 'compuesto', 'material'], strike: ['rumbo', 'rumbomanteo', 'strike', 'strikedip', 'actitud'], desc: ['descripcion', 'description', 'notas', 'notes', 'obs', 'observaciones', 'comentarios'], where: ['caja', 'box', 'ubicacion', 'donde', 'dondeesta', 'almacenamiento', 'storage'] };
-  function guessField(h, fields) {
-    const s = squash(h);
-    for (const [k, list] of Object.entries(SYN)) if (list.includes(s) || list.some((x) => x.length > 3 && s.startsWith(x))) { if (['code', 'date', 'lat', 'lon', 'alt'].includes(k) || fields.some((f) => f.k === k)) return k; }
-    const f = fields.find((ff) => squash(ff.l) === s); return f ? f.k : '';
+  // Reconoce columnas por palabras clave (español e inglés), sin importar unidades ni texto extra.
+  const KEYS = [
+    ['code', /^(codigo|code|sample|samples|sampleid|muestra|muestras|idmuestra|id|nombredemuestra|specimen|especimen)$|^(sample|muestra)(id|code|codigo|name|nombre|no|n)$/],
+    ['date', /^(fecha|date)|samplingdate|fechademuestreo|collected/],
+    ['utmE', /^(easting|este|utme|xutm|coordeste)|^e(utm|m)?$/],
+    ['utmN', /^(northing|norte|utmn|yutm|coordnorte)|^n(utm|m)?$/],
+    ['lat', /^(lat|latitud|latitude|y)$|^lat(itud|itude)?(deg|dd|wgs84)?/],
+    ['lon', /^(lon|lng|long|longitud|longitude|x)$|^lon(gitud|gitude)?(deg|dd|wgs84)?/],
+    ['alt', /^(alt|altura|altitud|elevacion|elevation|z|msnm|cota)/],
+    ['litho', /litolog|litholog|rockname|rocktype|tipoderoca|nombreroca|^roca$|^tipo$|taxon|especie|compuesto|^material/],
+    ['unit', /unidad|unit|formacion|formation|^fm|habitat|matriz|^capa/],
+    ['strike', /rumbo|strike|actitud|^dip|manteo/],
+    ['desc', /descrip|^notas?$|^notes?$|^obs|observac|comentario/],
+    ['where', /caja|^box|ubicacion|donde|almacen|storage|bodega/],
+  ];
+  const YESNO = /^(s[ií]|si|yes|y|no|n|x|1|0|true|false|✓|✔|-)$/i;
+  function guessMap(tb, fields) {
+    const has = (k) => ['code', 'date', 'lat', 'lon', 'alt', 'utmE', 'utmN'].includes(k) || fields.some((f) => f.k === k);
+    const taken = new Set(), map = {};
+    for (const h of tb.head) {
+      const s = squash(h.replace(/\(.*?\)/g, '')) || squash(h);
+      const vals = tb.rows.map((r) => r[h]).filter(Boolean);
+      let k = '';
+      const f = fields.find((ff) => squash(ff.l) === s); if (f && !taken.has(f.k)) k = f.k;
+      if (!k) for (const [key, re] of KEYS) if (re.test(s) && has(key) && !taken.has(key)) { k = key; break; }
+      if (!k && vals.length && vals.filter((v) => YESNO.test(v)).length / vals.length >= 0.8) k = 'an';
+      if (!k && vals.length) k = 'new';
+      if (k && !['an', 'new'].includes(k)) taken.add(k);
+      map[h] = k;
+    }
+    return map;
+  }
+  // UTM → latitud/longitud (WGS84)
+  function utmToLatLon(E, N, zone, south) {
+    const a = 6378137, f = 1 / 298.257223563, k0 = 0.9996, e2 = f * (2 - f), ep2 = e2 / (1 - e2);
+    const x = E - 500000, y = south ? N - 10000000 : N, m = y / k0, mu = m / (a * (1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * e2 ** 3 / 256));
+    const e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
+    const p1 = mu + (3 * e1 / 2 - 27 * e1 ** 3 / 32) * Math.sin(2 * mu) + (21 * e1 * e1 / 16 - 55 * e1 ** 4 / 32) * Math.sin(4 * mu) + (151 * e1 ** 3 / 96) * Math.sin(6 * mu) + (1097 * e1 ** 4 / 512) * Math.sin(8 * mu);
+    const n1 = a / Math.sqrt(1 - e2 * Math.sin(p1) ** 2), t1 = Math.tan(p1) ** 2, c1 = ep2 * Math.cos(p1) ** 2, r1 = a * (1 - e2) / (1 - e2 * Math.sin(p1) ** 2) ** 1.5, d = x / (n1 * k0);
+    const lat = p1 - (n1 * Math.tan(p1) / r1) * (d * d / 2 - (5 + 3 * t1 + 10 * c1 - 4 * c1 * c1 - 9 * ep2) * d ** 4 / 24 + (61 + 90 * t1 + 298 * c1 + 45 * t1 * t1 - 252 * ep2 - 3 * c1 * c1) * d ** 6 / 720);
+    const lon = (d - (1 + 2 * t1 + c1) * d ** 3 / 6 + (5 - 2 * c1 + 28 * t1 - 3 * c1 * c1 + 8 * ep2 + 24 * t1 * t1) * d ** 5 / 120) / Math.cos(p1);
+    return [lat * 180 / Math.PI, (zone - 1) * 6 - 180 + 3 + lon * 180 / Math.PI];
   }
   const parseCoord = (v) => { if (v == null || v === '') return ''; const s = String(v).trim().replace(',', '.'); const n = parseFloat(s); if (!isNaN(n) && /^-?\d+(\.\d+)?$/.test(s)) return n; const m = s.match(/(-?\d+)[°º\s]+(\d+)['’\s]*([\d.]+)?["”]?\s*([NSEWOnsewo])?/); if (m) { let x = +m[1] + (+m[2] || 0) / 60 + (+m[3] || 0) / 3600; if (/[SWOswo]/.test(m[4] || '') || m[1].startsWith('-')) x = -Math.abs(x); return x; } return isNaN(n) ? '' : n; };
   const parseDate = (v) => { if (!v) return ''; const s = String(v).trim(); let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`; m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/); if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; } return ''; };
@@ -524,7 +579,7 @@
       bindP();
       $('#i-file').addEventListener('change', async (e) => {
         const f = e.target.files[0]; if (!f) return; $('#i-out').innerHTML = '<p class="empty">Leyendo…</p>';
-        try { const tb = await readTable(f); if (!tb.rows.length) throw new Error('La planilla no tiene filas'); (kind === 'excel' ? mapTable : matchResults)(pid, f.name, tb); }
+        try { const tb = await readTable(f); if (!tb.rows.length) throw new Error('La planilla no tiene filas'); (kind === 'excel' ? mapTable : matchResults)(pid, f.name, tb, f); }
         catch (err) { $('#i-out').innerHTML = `<div class="warn-box"><b>No se pudo leer</b><span>${esc(err.message)}</span></div>`; }
       });
       return;
@@ -535,37 +590,60 @@
       $('#i-file').addEventListener('change', (e) => matchPhotos(pid, [...e.target.files]));
     }
   }
-  function mapTable(pid, fname, tb) {
-    const fields = fieldsOf(pid), opts = [['', 'No importar'], ['code', 'Código'], ['date', 'Fecha'], ['lat', 'Latitud'], ['lon', 'Longitud'], ['alt', 'Altura'], ...fields.map((f) => [f.k, f.l]), ['an', 'Análisis (columna sí/no)']];
-    const map = Object.fromEntries(tb.head.map((h) => [h, guessField(h, fields)]));
+  function mapTable(pid, fname, tb, file) {
+    const fields = fieldsOf(pid);
+    const opts = [['', 'No importar'], ['code', 'Código'], ['date', 'Fecha'], ['lat', 'Latitud'], ['lon', 'Longitud'], ['utmE', 'UTM Este'], ['utmN', 'UTM Norte'], ['alt', 'Altura'], ...fields.map((f) => [f.k, f.l]), ['an', 'Análisis (columna sí/no)'], ['new', 'Campo nuevo con este nombre']];
+    const map = guessMap(tb, fields);
+    const zm = tb.head.join(' ').match(/(?:utm|zona|zone)\s*(\d{1,2})\s*([a-z])?/i);
+    let zone = zm ? +zm[1] : 19, south = !(zm && zm[2] && /^n$/i.test(zm[2]));
+    const label = (h) => h.replace(/\s*\((yes\/no|s[ií]\/no)\)\s*/i, '').trim();
     const draw = () => {
-      const codeCol = Object.keys(map).find((h) => map[h] === 'code');
+      const col = (k) => Object.keys(map).find((h) => map[h] === k);
+      const codeCol = col('code');
       const codes = codeCol ? tb.rows.map((r) => squash(r[codeCol])) : [];
       const dup = codes.filter((c, i) => c && codes.indexOf(c) !== i).length, exist = codes.filter((c) => c && itemsOf(pid).some((s) => squash(s.data.code) === c)).length;
-      const latCol = Object.keys(map).find((h) => map[h] === 'lat'), noC = latCol ? tb.rows.filter((r) => parseCoord(r[latCol]) === '').length : tb.rows.length;
-      $('#i-out').innerHTML = `<div class="file-pill">${ICON.file}<div><b>${esc(fname)}</b><span>${tb.sheet ? `Hoja "${esc(tb.sheet)}" · ` : ''}${tb.rows.length} filas · ${tb.head.length} columnas</span></div></div>
-        <h3 class="tpl-h">Columnas</h3><p class="note" style="margin-top:0">Revisa que cada columna vaya al campo correcto.</p>
-        <div class="map-list">${tb.head.map((h) => `<div class="map-row"><span class="src" title="${esc(h)}">${esc(h)}</span><span class="arrow">→</span><select class="dst" data-h="${esc(h)}">${opts.map(([k, l]) => `<option value="${k}" ${map[h] === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`).join('')}</div>
-        <h3 class="tpl-h">Vista previa</h3><div class="prev-tbl"><table><tr>${tb.head.slice(0, 4).map((h) => `<th>${esc(h)}</th>`).join('')}</tr>${tb.rows.slice(0, 3).map((r) => `<tr>${tb.head.slice(0, 4).map((h) => `<td>${esc(r[h])}</td>`).join('')}</tr>`).join('')}</table></div>
+      const coordOk = (r) => (col('lat') && parseCoord(r[col('lat')]) !== '') || (col('utmE') && col('utmN') && r[col('utmE')] && r[col('utmN')]);
+      const noC = tb.rows.filter((r) => !coordOk(r)).length, nNew = Object.values(map).filter((k) => k === 'new').length, nAn = Object.values(map).filter((k) => k === 'an').length;
+      let lastG = null;
+      $('#i-out').innerHTML = `<div class="file-pill">${ICON.file}<div><b>${esc(fname)}</b><span>${tb.sheet ? `Hoja "${esc(tb.sheet)}" · ` : ''}${tb.rows.length} filas · ${tb.head.length} columnas con datos</span></div></div>
+        ${(tb.sheets || []).length > 1 ? `<label class="fl" style="margin-top:12px"><span>Hoja</span><select id="i-sheet">${tb.sheets.map((x) => `<option ${x.n === tb.sheet ? 'selected' : ''} value="${esc(x.n)}">${esc(x.n)} (${x.rows} filas)</option>`).join('')}</select></label>` : ''}
+        <h3 class="tpl-h">Columnas</h3><p class="note" style="margin-top:0">Ya las ordené según sus nombres. Revisa y cambia lo que no calce.${nNew ? ` Las que no tienen campo se guardan como <b>campo nuevo</b> del proyecto, para no perder información.` : ''}</p>
+        <div class="map-list">${tb.head.map((h) => { const g = tb.groups[h]; const gh = g && g !== lastG ? `<p class="map-grp">${esc(g)}</p>` : ''; lastG = g; const ex = tb.rows.map((r) => r[h]).find(Boolean) || ''; return `${gh}<div class="map-row"><span class="src" title="${esc(h)}">${esc(h)}<small>${esc(String(ex).slice(0, 40))}</small></span><span class="arrow">→</span><select class="dst" data-h="${esc(h)}">${opts.map(([k, l]) => `<option value="${k}" ${map[h] === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`; }).join('')}</div>
+        ${col('utmE') || col('utmN') ? `<div class="two" style="margin-top:12px"><label class="fl"><span>Zona UTM</span><input id="i-zone" type="number" min="1" max="60" value="${zone}"></label><label class="fl"><span>Hemisferio</span><select id="i-hem"><option value="S" ${south ? 'selected' : ''}>Sur</option><option value="N" ${south ? '' : 'selected'}>Norte</option></select></label></div><p class="note" style="margin-top:0">Si una fila no trae latitud y longitud, se calculan desde UTM (WGS84).</p>` : ''}
         ${!codeCol ? '<div class="warn-box"><b>Falta la columna de código</b><span>Elige cuál columna tiene el código de cada registro.</span></div>' : dup || exist || noC ? `<div class="warn-box"><b>Para revisar</b><span>${[dup ? `${dup} códigos repetidos en la planilla` : '', exist ? `${exist} ya existen en el proyecto (se actualizarán)` : '', noC ? `${noC} filas sin coordenadas` : ''].filter(Boolean).join(' · ')}. Puedes importar igual y corregir después.</span></div>` : ''}
-        <button class="btn pri block" id="i-go" ${codeCol ? '' : 'disabled'}>Importar ${tb.rows.length} registros</button>`;
+        <button class="btn pri block" id="i-go" ${codeCol ? '' : 'disabled'}>Importar ${tb.rows.length} registros${nAn ? ` · ${nAn} análisis` : ''}${nNew ? ` · ${nNew} campos nuevos` : ''}</button>`;
       $$('.dst').forEach((s) => s.addEventListener('change', () => { map[s.dataset.h] = s.value; draw(); }));
+      const sh = $('#i-sheet'); if (sh) sh.addEventListener('change', async () => { try { mapTable(pid, fname, await readTable(file, sh.value), file); } catch (e) { toast(e.message); } });
+      const zi = $('#i-zone'); if (zi) zi.addEventListener('change', () => { zone = Math.max(1, Math.min(60, +zi.value || 19)); });
+      const hi = $('#i-hem'); if (hi) hi.addEventListener('change', () => { south = hi.value === 'S'; });
       const go = $('#i-go'); if (go) go.addEventListener('click', () => {
+        // campos nuevos van a la plantilla del proyecto
+        const p = P(pid), tpl = p.meta.tpl; let addF = 0;
+        for (const [h, k] of Object.entries(map)) if (k === 'new') { const l = label(h).slice(0, 60); if (!tpl.fields.some((f) => f.k === 'x:' + l)) { tpl.fields.push({ k: 'x:' + l, l }); addF++; } map[h] = 'x:' + l; }
+        if (Object.values(map).includes('utmE')) ['UTM Este', 'UTM Norte'].forEach((l) => { if (!tpl.fields.some((f) => f.k === 'x:' + l)) { tpl.fields.unshift({ k: 'x:' + l, l }); addF++; } });
+        for (const [h, k] of Object.entries(map)) if (k === 'an') { const t = label(h); if (!tpl.analyses.includes(t)) tpl.analyses.push(t); }
+        if (addF || Object.values(map).includes('an')) { if (!cache.queue.some((x) => x.t === 'meta' && x.p === pid)) cache.queue.push({ t: 'meta', p: pid }); }
         let n = 0, upd = 0;
         for (const r of tb.rows) {
           const code = String(r[codeCol] || '').trim(); if (!code) continue;
           const ex = itemsOf(pid).find((s) => squash(s.data.code) === squash(code));
           const d = ex ? JSON.parse(JSON.stringify(ex.data)) : { code, date: today(), lat: '', lon: '', alt: '', analyses: [], photos: [], x: {}, by: user.id, parent: '' };
+          d.x = d.x || {}; d.analyses = d.analyses || [];
+          let E = '', N = '';
           for (const [h, k] of Object.entries(map)) {
             const v = r[h]; if (!k || v === '' || v == null) continue;
             if (k === 'lat' || k === 'lon') d[k] = parseCoord(v); else if (k === 'date') d.date = parseDate(v) || d.date; else if (k === 'code') continue;
-            else if (k === 'an') { if (/^(s[ií]|x|yes|y|1|true|✓)$/i.test(String(v).trim()) && !d.analyses.some((a) => a.t === h)) d.analyses.push({ id: M.uuid(), t: h.replace(/\?$/, '').trim(), lab: '', st: 0, d: [d.date] }); }
+            else if (k === 'utmE') E = parseFloat(String(v).replace(',', '.')); else if (k === 'utmN') N = parseFloat(String(v).replace(',', '.'));
+            else if (k === 'an') { const t = label(h); if (/^(s[ií]|si|x|yes|y|1|true|✓|✔)$/i.test(String(v).trim()) && !d.analyses.some((a) => a.t === t)) d.analyses.push({ id: M.uuid(), t, lab: '', st: 0, d: [d.date] }); }
             else if (k.startsWith('x:')) d.x[k.slice(2)] = v; else d[k] = v;
           }
+          if ((d.lat === '' || d.lat == null) && isFinite(E) && isFinite(N) && E && N) { const [la, lo] = utmToLatLon(E, N, zone, south); d.lat = +la.toFixed(6); d.lon = +lo.toFixed(6); }
+          if (isFinite(E) && E) { d.x['UTM Este'] = String(E); d.x['UTM Norte'] = String(N); }
           putItem(pid, 'sample', d, ex ? ex.id : M.uuid()); ex ? upd++ : n++;
         }
+        saveCache(); kick();
         logAct(pid, `importó ${n} registros${upd ? ` y actualizó ${upd}` : ''} desde ${fname}`);
-        toast(`Listo: ${n} nuevos${upd ? `, ${upd} actualizados` : ''}`); location.hash = `#/p/${pid}`;
+        toast(`Listo: ${n} nuevos${upd ? `, ${upd} actualizados` : ''}${addF ? ` · ${addF} campos nuevos` : ''}`); location.hash = `#/p/${pid}`;
       });
     };
     draw();

@@ -271,3 +271,7 @@ body[data-r="ob"] .tabs { display: none; }
 .ph-top { position: relative; display: flex; justify-content: space-between; align-items: center; }
 .row-acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
 .row-acts .btn { padding: 0 8px; font-size: 14px; min-width: 0; }
+.map-grp { font-size: 12px; font-weight: 700; color: var(--muted); margin: 14px 2px 4px; letter-spacing: .02em; }
+.map-row .src { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.map-row .src small { font-family: inherit; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-row .src { font-family: inherit; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }

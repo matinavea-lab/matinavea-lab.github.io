@@ -1,6 +1,6 @@
 // Service worker de Mycelium RP: guarda la app para que funcione en terreno sin señal.
 // Sube el número de versión cuando cambies archivos.
-const CACHE = 'myc-v2';
+const CACHE = 'myc-v3';
 const FILES = ['./', 'index.html', 'style.css', 'core.js', 'app.js', 'news.js', 'config.js', 'vendor/supabase.js', 'manifest.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/logo.svg',
   'fonts/plex-400.woff2', 'fonts/plex-500.woff2', 'fonts/plex-600.woff2', 'fonts/plex-700.woff2'];

@@ -3,6 +3,11 @@
   const APP = 'Novedades de Mycelium RP';
   const SEEN = 'myc-news-seen';
   const NEWS = [
+    { id: '2026-12-11b', title: 'Importa tus planillas tal como están', items: [
+      ['Cualquier formato', 'Encuentra sola la fila de encabezados aunque arriba haya títulos agrupadores, y puedes elegir la hoja del Excel.'],
+      ['Reconoce más columnas', 'Nombres en español o inglés (Sample, Rock name, Easting, Northing…). Las columnas sí/no se vuelven análisis y las demás se guardan como campos nuevos del proyecto.'],
+      ['Coordenadas UTM', 'Si la planilla trae Este y Norte, calcula latitud y longitud (WGS84; zona 19 Sur por defecto, se puede cambiar).'],
+    ] },
     { id: '2026-12-11', title: 'Tus proyectos en todos tus equipos', items: [
       ['Sin repetir la bienvenida', 'Al entrar desde otro equipo, Mycelium primero trae tus proyectos de la cuenta; la bienvenida solo aparece si todavía no tienes ninguno.'],
     ] },
