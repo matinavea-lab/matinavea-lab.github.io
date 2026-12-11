@@ -878,3 +878,11 @@ b, strong { font-weight: 600; }
 .sub-bar b { display: block; height: 100%; background: var(--ok); }
 .sub-grip { flex: none; width: 22px; text-align: center; color: var(--faint); font-size: 14px; letter-spacing: -2px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; padding: 6px 0; }
 .sub.dragging { position: relative; z-index: 2; background: var(--surface); border-radius: 10px; box-shadow: var(--shadow); }
+
+/* campos de la hoja de tareas del proyecto con los colores de la app (sin fondo negro del sistema) */
+.settings input[type=date], .settings textarea { font: inherit; font-size: 15px; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 11px; -webkit-appearance: none; appearance: none; }
+.settings input[type=date] { min-width: 150px; min-height: 40px; }
+.settings textarea::placeholder { color: var(--muted); }
+.cb-sheet .ct-title { background: none; border: 0; padding: 4px 40px 4px 0; font-size: 20px; font-weight: 700; width: 100%; resize: none; }
+#collab-sheet { overflow-y: auto; overscroll-behavior: contain; }
+#collab-sheet form { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
