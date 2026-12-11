@@ -135,6 +135,7 @@
       saveCache();
     } catch (e) { console.warn('sync', e); if (!/conexión/.test(M.errText(e))) toast(M.errText(e)); }
     syncing = false; setSync();
+    if (projects().length && !cache.onboarded) { cache.onboarded = true; saveCache(); if (document.body.dataset.r === 'ob' && ob.step === 1 && !/bienvenida/.test(location.hash)) { document.body.dataset.r = ''; route(false); return; } }
     if (syncAgain) { syncAgain = false; kick(); } else rerender();
   }
   function setSync() { const b = $('#sync'); if (!b) return; const n = cache ? cache.queue.length : 0; b.classList.toggle('busy', syncing); b.classList.toggle('off', !navigator.onLine); b.title = !navigator.onLine ? `Sin señal · ${n} cambios por subir` : syncing ? 'Sincronizando' : n ? `${n} cambios por subir` : 'Al día'; b.dataset.n = n || ''; }
@@ -728,6 +729,13 @@
 
   async function start() {
     try { const j = sessionStorage.getItem('myc-join'); if (j && cache) { cache.pendingJoin = j; sessionStorage.removeItem('myc-join'); saveCache(); } } catch (e) {}
+    // equipo nuevo: primero traer los proyectos de la cuenta y recién ahí decidir si mostrar la bienvenida
+    if (me && cache && !projects().length && !cache.onboarded && navigator.onLine) {
+      document.body.dataset.r = 'ob';
+      view.innerHTML = `<div class="ob"><div class="ob-hero dark">${hyphae(13, 360, 260, 6)}<img src="icons/logo.svg" alt="" class="ob-logo"><h1>Buscando tus proyectos…</h1><p>Descifrando lo que ya tienes en tu cuenta.</p></div></div>`;
+      await sync();
+      if (projects().length) { cache.onboarded = true; saveCache(); }
+    }
     route(false); sync();
     if (window.showNews && me) window.showNews({ isNew: !cache.onboarded && !projects().length });
   }

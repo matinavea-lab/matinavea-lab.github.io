@@ -3,6 +3,9 @@
   const APP = 'Novedades de Mycelium RP';
   const SEEN = 'myc-news-seen';
   const NEWS = [
+    { id: '2026-12-11', title: 'Tus proyectos en todos tus equipos', items: [
+      ['Sin repetir la bienvenida', 'Al entrar desde otro equipo, Mycelium primero trae tus proyectos de la cuenta; la bienvenida solo aparece si todavía no tienes ninguno.'],
+    ] },
     { id: '2026-12-10', title: 'Mycelium RP ya funciona de verdad', items: [
       ['Cuenta y proyectos cifrados', 'Entras con tu cuenta de matinavea-lab. Cada proyecto se cifra en tu teléfono: el servidor solo guarda datos ilegibles.'],
       ['Equipo con roles', 'Invita con un link como editor o lector. Tú apruebas cada solicitud y tu teléfono le entrega la llave del proyecto.'],
