@@ -3,6 +3,11 @@
   const APP = 'Novedades de Deltask';
   const SEEN = 'phi-news-seen';
   const NEWS = [
+    { id: '2026-12-11c', title: 'Proyectos colaborativos', items: [
+      ['Trabaja en equipo', 'En el menú, "Proyectos colaborativos": crea un proyecto e invita con un código por WhatsApp. Cada tarea tiene responsable, fecha límite, estado, pasos y comentarios.'],
+      ['Tus tareas en Hoy', 'Lo que te asignan con fecha aparece en Hoy, bajo "De tus proyectos". Puedes apagarlo en Perfil → Preferencias.'],
+      ['Avisos', 'Te avisa cuando te asignan una tarea, cuando alguien termina una y el día antes y el día de la fecha límite (activa los avisos en Perfil → Cuenta).'],
+    ] },
     { id: '2026-12-11b', title: 'Ajustes ahora es Perfil', items: [
       ['Tu perfil arriba a la derecha', 'Donde estaba la ruedita ahora aparece tu inicial. Ahí está todo lo que antes era Ajustes.'],
       ['Más ordenado', 'Secciones claras: Cuenta, Preferencias, Tema, Privacidad y seguridad, Datos y respaldo, y Acerca de Deltask.'],

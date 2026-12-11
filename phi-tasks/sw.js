@@ -1,7 +1,7 @@
 // Service worker: guarda la app en caché para que funcione sin conexión.
 // Sube el número de versión cuando cambies archivos, para que el iPhone baje la nueva.
-const CACHE = 'phi-v33';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'news.js', 'config.js', 'vendor/supabase.js', 'manifest.json',
+const CACHE = 'phi-v34';
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'collab.js', 'news.js', 'config.js', 'vendor/supabase.js', 'manifest.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/logo.svg'];
 
 self.addEventListener('install', (e) => {
@@ -31,7 +31,9 @@ self.addEventListener('push', (e) => {
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
+    const url = (e.notification.data && e.notification.data.url) || './';
     const c = cs.find((x) => x.url.startsWith(self.registration.scope));
-    return c ? c.focus() : self.clients.openWindow('./');
+    if (c) { if (url !== './') c.postMessage({ open: url }); return c.focus(); }
+    return self.clients.openWindow(url);
   }));
 });

@@ -90,6 +90,7 @@
   const longDate = (k) => parseKey(k).toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' });
   const projectOf = (id) => state.projects.find((p) => p.id === id) || null;
 
+  let Collab = null;              // proyectos colaborativos (collab.js)
   let selected = dayKey();          // día seleccionado en Tasks, o 'inbox'
   let calMode = 'week';
   let calCursor = new Date();
@@ -118,7 +119,7 @@
   const praise = () => PRAISE[Math.floor(Math.random() * PRAISE.length)];
 
   // ---------- Navegación ----------
-  const titles = { tasks: 'Tasks', focus: 'Focus', habits: 'Habits', goals: 'Goals', health: 'Health', summary: 'Summary', report: 'Reporte' };
+  const titles = { collab: 'Proyectos', tasks: 'Tasks', focus: 'Focus', habits: 'Habits', goals: 'Goals', health: 'Health', summary: 'Summary', report: 'Reporte' };
   function showTab(name) {
     $$('.tabbar button').forEach((x) => x.classList.toggle('on', x.dataset.tab === name));
     $$('.tab').forEach((t) => t.classList.toggle('active', t.id === 'tab-' + name));
@@ -129,6 +130,7 @@
     if (name === 'report') renderReport();
     if (name === 'habits') renderHabits();
     if (name === 'goals') renderGoals();
+    if (name === 'collab' && Collab) Collab.show();
     window.scrollTo(0, 0);
   }
   $$('.tabbar button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
@@ -562,6 +564,7 @@
       enableGestures(li, t);
       ul.appendChild(li);
     });
+    if (Collab) Collab.renderToday();
   }
   function editTask(t) {
     openTasks.add(t.id);
@@ -1479,6 +1482,7 @@
     $('#set-focus').value = s.focusMin; $('#set-break').value = s.breakMin; $('#set-water').value = s.waterGoal;
     $('#set-wstart').value = s.workStart; $('#set-wend').value = s.workEnd;
     $('#set-theme').value = s.theme || 'auto';
+    $('#set-collab').checked = s.collabToday !== false;
     renderProjectSettings();
     dlg.showModal();
   }
@@ -1489,6 +1493,7 @@
     s.breakMin = clamp($('#set-break').value, 1, 60, s.breakMin);
     s.waterGoal = clamp($('#set-water').value, 1, 20, s.waterGoal);
     s.theme = $('#set-theme').value; applyTheme();
+    s.collabToday = $('#set-collab').checked;
     if (/^\d\d:\d\d$/.test($('#set-wstart').value)) s.workStart = $('#set-wstart').value;
     if (/^\d\d:\d\d$/.test($('#set-wend').value)) s.workEnd = $('#set-wend').value;
     if ((old.focusMin !== s.focusMin || old.breakMin !== s.breakMin) && !timer().running) setMode(timer().mode);
@@ -1948,7 +1953,8 @@
       async getOther() { const a = await c.from('app_backups').select('data').eq('app', 'sigma-fit').maybeSingle(); if (a.data) return a.data; const b = await c.from('backups').select('data').maybeSingle(); return b.data; },
       async savePush(sub) { chk(await c.from('push_subscriptions').upsert({ user_id: user.id, app: 'phi', ...sub }, { onConflict: 'endpoint' })); },
       async deletePush(endpoint) { await c.from('push_subscriptions').delete().eq('endpoint', endpoint); },
-      async clearScheduled() { await c.from('scheduled_pushes').delete().eq('user_id', user.id).eq('app', 'phi'); },
+      async clearScheduled() { await c.from('scheduled_pushes').delete().eq('user_id', user.id).eq('app', 'phi').eq('tag', 'pomodoro'); },
+      client: c,
       async schedule(row) { chk(await c.from('scheduled_pushes').insert({ user_id: user.id, app: 'phi', ...row })); },
     };
   }
@@ -2071,6 +2077,7 @@
   }
   async function afterLogin(u, pw) {
     user = u;
+    if (Collab) Collab.onLogin();
     try { await unlockVault(pw); } catch (err) { toast(errText(err)); needsUnlock = true; }
     await syncNow(true);
     renderAccount();
@@ -2101,13 +2108,15 @@
     const ub = $('#ac-unlock', box); if (ub) ub.addEventListener('click', async () => { const pw = $('#ac-pass', box).value; if (!pw) return; try { await api.signIn(user.email, pw); await unlockVault(pw); await syncNow(true); renderAccount(); toast('Respaldo protegido'); } catch (e) { toast(errText(e)); } });
     $('#ac-push', box).addEventListener('click', async () => { if (pushOn()) { await disablePush(); toast('Avisos desactivados'); } else if (await enablePush(false)) { toast('Listo: el aviso llegará aunque bloquees el teléfono'); schedulePomodoroPush(); } renderAccount(); });
     $('#ac-sync', box).addEventListener('click', async () => { await syncNow(true); renderAccount(); toast('Todo al día'); });
-    $('#ac-out', box).addEventListener('click', async () => { if (!confirm('¿Cerrar sesión? Tus tareas quedan en este teléfono y en tu cuenta.')) return; await syncNow(); await disablePush(); try { localStorage.removeItem(vaultKey()); } catch (e) {} vault = null; try { await api.signOut(); } catch (e) {} user = null; renderAccount(); toast('Sesión cerrada'); });
+    $('#ac-out', box).addEventListener('click', async () => { if (!confirm('¿Cerrar sesión? Tus tareas quedan en este teléfono y en tu cuenta.')) return; await syncNow(); await disablePush(); try { localStorage.removeItem(vaultKey()); } catch (e) {} vault = null; try { await api.signOut(); } catch (e) {} user = null; if (Collab) Collab.onLogout(); renderAccount(); toast('Sesión cerrada'); });
   }
   document.addEventListener('click', (e) => { if (e.target.closest('[data-go="settings"]')) setTimeout(renderAccount, 30); }, true);
   (async () => {
     api = makeApi();
+    if (window.CollabInit) Collab = window.CollabInit({ esc, toast, dayKey, state, showTab, authDialog, errText, cfg: CFG, user: () => user, client: () => api && api.client, selected: () => selected });
     if (!api) return;
     try { user = await api.session(); } catch (e) { user = null; }
+    if (user && Collab) Collab.onLogin();
     if (user) { vault = await loadVault().catch(() => null); await syncNow(); enablePush(true);
       if (state.profile.onboarded && $('#onboard').classList.contains('on') && !(ob && ob.editing)) { closeOnboarding(); renderAll(); } }
   })();

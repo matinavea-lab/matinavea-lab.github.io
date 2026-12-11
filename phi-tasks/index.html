@@ -18,7 +18,7 @@
 <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/splash-828x1792.png?v=4">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=4">
 <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=202612091402">
+<link rel="stylesheet" href="style.css?v=202612091403">
 <script>/* aplicar el tema antes de dibujar, para evitar parpadeo */
 try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
   var light = t === 'light' || (t !== 'dark' && matchMedia('(prefers-color-scheme: light)').matches);
@@ -56,6 +56,7 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
     <button data-go="inbox">Bandeja sin fecha</button>
     <button data-go="habits">Hábitos</button>
     <button data-go="goals">Metas y desafíos</button>
+    <button data-go="collab">Proyectos colaborativos</button>
     <button data-go="focus">Pomodoro</button>
     <button data-go="summary">Resumen</button>
     <hr>
@@ -101,6 +102,7 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
     <div class="chip-row filter" id="proj-filter"></div>
 
     <ul id="task-list" class="tasks"></ul>
+    <div id="collab-today"></div>
     <p class="hint muted small" id="drag-hint">Consejo: mantén presionada una tarea para cambiar su prioridad, o deslízala a la izquierda para borrarla.</p>
 
     <p class="hint muted small" id="sched-note">Las horas se calculan desde ahora (o desde tu inicio de jornada) sumando el tiempo estimado de cada tarea, en el orden de la lista.</p>
@@ -211,6 +213,8 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
 
   <!-- REPORTE -->
   <!-- GOALS -->
+  <section id="tab-collab" class="tab"><div id="collab-view"></div></section>
+
   <section id="tab-goals" class="tab">
     <div class="card level-card" id="level-card"></div>
     <div id="goals-active"></div>
@@ -414,6 +418,7 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
     <h3>Horario laboral</h3>
     <label>Inicio <input type="time" id="set-wstart"></label>
     <label>Término <input type="time" id="set-wend"></label>
+    <label class="check-row"><input type="checkbox" id="set-collab"> Mostrar en Hoy las tareas que me asignan en proyectos colaborativos</label>
     <h3>Etiquetas</h3>
     <ul id="set-projects" class="set-projects"></ul>
     <div class="sub-form"><input id="new-project" placeholder="Nueva etiqueta…" maxlength="30"><button type="button" id="add-project" aria-label="Agregar etiqueta">+</button></div>
@@ -447,8 +452,9 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
 
 <script src="config.js?v=1"></script>
 <script src="vendor/supabase.js?v=1"></script>
-<script src="news.js?v=6"></script>
-<script src="app.js?v=202612091912"></script>
+<script src="news.js?v=7"></script>
+<script src="collab.js?v=1"></script>
+<script src="app.js?v=202612111900"></script>
 <script>addEventListener('load',function(){setTimeout(function(){var s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(function(){s.remove()},500)}},300)});</script>
 </body>
 </html>
