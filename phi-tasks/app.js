@@ -486,11 +486,11 @@
             <span class="prio">${lead}</span>
             <button class="check ${t.done ? 'on' : ''}" aria-label="Completar">${CHECK_SVG}</button>
             <div class="task-body">
-              <div class="task-title">${esc(t.title)}</div>
+              <div class="task-title">${esc(t.title)}${t.subs.length ? ` <span class="pct ${subsDone === t.subs.length ? 'full' : ''}">${Math.round(subsDone / t.subs.length * 100)}%</span>` : ''}</div>
               <div class="task-meta">${[
                 proj ? `<span class="m-proj"><i style="background:${proj.color}"></i>${esc(proj.name)}</span>` : '',
                 `<span>${real ? `🍅 ${fmtMin(real)} de ${fmtMin(t.est)}` : fmtMin(t.est)}</span>`,
-                t.subs.length ? `<span>${subsDone}/${t.subs.length} subtareas</span>` : '',
+                t.subs.length ? `<span class="sub-meta"><i class="sub-bar"><b style="width:${Math.round(subsDone / t.subs.length * 100)}%"></b></i>${subsDone}/${t.subs.length}</span>` : '',
                 tpl ? `<span>↻ ${REPEAT_LABEL[tpl.rule].toLowerCase()}</span>` : '',
                 !t.done && t.date && t.date < today ? '<span class="late">atrasada</span>' : '',
               ].filter(Boolean).join('<span class="sep">·</span>')}</div>
@@ -503,6 +503,7 @@
             <input class="title-edit" value="${esc(t.title)}" maxlength="120" aria-label="Nombre de la tarea" enterkeyhint="done">
             <ul class="subs">${t.subs.map((s) => `
               <li class="sub ${s.done ? 'done' : ''}" data-sid="${s.id}">
+                <span class="sub-grip" aria-label="Mover subtarea" role="button">⋮⋮</span>
                 <button class="check ${s.done ? 'on' : ''}" aria-label="Completar subtarea">${CHECK_SVG}</button>
                 <span>${esc(s.title)}</span><button class="del" aria-label="Borrar subtarea">×</button>
               </li>`).join('')}</ul>
@@ -527,12 +528,15 @@
       $$('.sub', li).forEach((sl) => {
         const s = t.subs.find((x) => x.id === sl.dataset.sid);
         $('.check', sl).onclick = () => {
-          s.done = !s.done; save();
-          if (s.done && t.subs.every((x) => x.done) && !t.done) toast('Subtareas listas. ¿Marcas la tarea como hecha?');
-          renderTasks();
+          s.done = !s.done;
+          const all = t.subs.every((x) => x.done);
+          if (all && !t.done) { openTasks.delete(t.id); toggleTask(t); return; }      // última subtarea: la tarea queda hecha sola
+          if (!s.done && t.done) { toggleTask(t); toast('Tarea reabierta: le queda una subtarea'); return; }
+          save(); renderTasks();
         };
         $('.del', sl).onclick = () => { t.subs = t.subs.filter((x) => x !== s); save(); renderTasks(); };
       });
+      enableSubDrag($('.subs', li), t);
       $('.ai-sub', li).onclick = (e) => { e.stopPropagation(); openAi(t); };
       $('.sub-form', li).onsubmit = (e) => {
         e.preventDefault();
@@ -602,6 +606,35 @@
     if (state.focusTask === t.id) state.focusTask = null;
     save(); renderTasks(); renderCal();
     toast('Tarea borrada', snap);
+  }
+
+  // Ordenar subtareas arrastrando el asa ⋮⋮ (dedo o mouse)
+  function enableSubDrag(ul, t) {
+    $$('.sub-grip', ul).forEach((g) => {
+      g.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const li = g.closest('.sub'); let lastY = e.clientY, startY = e.clientY, startTop = li.offsetTop;
+        li.classList.add('dragging'); if (navigator.vibrate) navigator.vibrate(10);
+        const move = (ev) => {
+          lastY = ev.clientY;
+          const r = li.getBoundingClientRect(), mid = r.top + r.height / 2;
+          for (const o of $$('.sub:not(.dragging)', ul)) {
+            const orr = o.getBoundingClientRect(), om = orr.top + orr.height / 2;
+            const before = o.compareDocumentPosition(li) & Node.DOCUMENT_POSITION_FOLLOWING;
+            if (before && mid < om) { ul.insertBefore(li, o); break; }
+            if (!before && mid > om) ul.insertBefore(li, o.nextSibling);
+          }
+          li.style.transform = `translateY(${(lastY - startY) - (li.offsetTop - startTop)}px)`;
+        };
+        const up = () => {
+          window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+          li.classList.remove('dragging'); li.style.transform = '';
+          const ids = $$('.sub', ul).map((x) => x.dataset.sid);
+          t.subs.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)); save(); renderTasks();
+        };
+        window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+      });
+    });
   }
 
   // ---------- Gestos: mantener presionado para ordenar, deslizar a la izquierda para borrar ----------

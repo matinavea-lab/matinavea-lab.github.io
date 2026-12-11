@@ -869,3 +869,12 @@ b, strong { font-weight: 600; }
 .ct-steps label { justify-content: flex-start !important; font-size: 15px; }
 .cb-sheet label:has(textarea) { flex-direction: column; align-items: stretch; gap: 6px; }
 .cb-sheet label textarea { width: 100%; }
+
+/* % de avance y subtareas que se mueven */
+.pct { display: inline-block; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent); background: var(--accent-soft); border-radius: 99px; padding: 1px 7px; margin-left: 4px; vertical-align: 1px; text-decoration: none; }
+.pct.full { color: var(--on-active); background: var(--ok); }
+.sub-meta { display: inline-flex; align-items: center; gap: 6px; }
+.sub-bar { display: inline-block; width: 38px; height: 4px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.sub-bar b { display: block; height: 100%; background: var(--ok); }
+.sub-grip { flex: none; width: 22px; text-align: center; color: var(--faint); font-size: 14px; letter-spacing: -2px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; padding: 6px 0; }
+.sub.dragging { position: relative; z-index: 2; background: var(--surface); border-radius: 10px; box-shadow: var(--shadow); }

@@ -3,6 +3,12 @@
   const APP = 'Novedades de Deltask';
   const SEEN = 'phi-news-seen';
   const NEWS = [
+    { id: '2026-12-11d', title: 'Subtareas más prácticas', items: [
+      ['Se completa sola', 'Al marcar la última subtarea, la tarea queda hecha. Si desmarcas una, se reabre.'],
+      ['% de avance', 'Junto al nombre de cada tarea ves el porcentaje de subtareas listas.'],
+      ['Ordena las subtareas', 'Arrastra el asa ⋮⋮ para cambiar su orden. Las tareas se ordenan manteniéndolas presionadas y moviéndolas.'],
+      ['Proyectos abajo', 'Los proyectos colaborativos ahora tienen su botón en la barra de abajo.'],
+    ] },
     { id: '2026-12-11c', title: 'Proyectos colaborativos', items: [
       ['Trabaja en equipo', 'En el menú, "Proyectos colaborativos": crea un proyecto e invita con un código por WhatsApp. Cada tarea tiene responsable, fecha límite, estado, pasos y comentarios.'],
       ['Tus tareas en Hoy', 'Lo que te asignan con fecha aparece en Hoy, bajo "De tus proyectos". Puedes apagarlo en Perfil → Preferencias.'],

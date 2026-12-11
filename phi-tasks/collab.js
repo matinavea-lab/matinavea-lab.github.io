@@ -69,7 +69,7 @@ window.CollabInit = (D) => {
     const steps = t.steps || [], sd = steps.filter((s) => s.done).length;
     return `<li class="cb-task st-${t.status}" data-t="${t.id}">
       <button class="cb-st" data-cycle="${t.id}" aria-label="Cambiar estado (${ST[t.status]})"></button>
-      <div class="cb-tb"><b>${esc(t.title)}</b><span class="small">${t.assignee ? `<span class="cb-who">${esc(ini(nameOf(t.project_id, t.assignee)))}</span>${esc(t.assignee === me() ? 'Tú' : nameOf(t.project_id, t.assignee).split(' ')[0])}` : '<span class="muted">Sin responsable</span>'}${t.due ? ` · <span class="${overdue(t) ? 'cb-late' : ''}">${fmtDue(t.due)}</span>` : ''}${steps.length ? ` · ${sd}/${steps.length} pasos` : ''}</span></div></li>`;
+      <div class="cb-tb"><b>${esc(t.title)}${steps.length ? ` <span class="pct ${sd === steps.length ? 'full' : ''}">${Math.round(sd / steps.length * 100)}%</span>` : ''}</b><span class="small">${t.assignee ? `<span class="cb-who">${esc(ini(nameOf(t.project_id, t.assignee)))}</span>${esc(t.assignee === me() ? 'Tú' : nameOf(t.project_id, t.assignee).split(' ')[0])}` : '<span class="muted">Sin responsable</span>'}${t.due ? ` · <span class="${overdue(t) ? 'cb-late' : ''}">${fmtDue(t.due)}</span>` : ''}${steps.length ? ` · ${sd}/${steps.length} pasos` : ''}</span></div></li>`;
   }
 
   function renderProject(pid) {
@@ -184,7 +184,13 @@ window.CollabInit = (D) => {
       <div class="row-center" style="justify-content:space-between;margin-top:8px"><button type="button" class="btn ghost danger" id="ct-del">Eliminar</button><button type="button" class="btn primary" id="ct-ok">Listo</button></div>`, (root, dlg) => {
       const drawSteps = () => {
         $('#ct-steps', root).innerHTML = (t.steps || []).map((s, i) => `<li><label><input type="checkbox" data-si="${i}" ${s.done ? 'checked' : ''}><span>${esc(s.t)}</span></label><button type="button" class="ghost-ic" data-sx="${i}" aria-label="Quitar paso">×</button></li>`).join('') || '<li class="muted small">Divide la tarea en pasos si te ayuda.</li>';
-        $$('[data-si]', root).forEach((c) => c.addEventListener('change', () => { const steps = t.steps.map((s, i) => (i === +c.dataset.si ? { ...s, done: c.checked } : s)); saveTask(t, { steps }); }));
+        $$('[data-si]', root).forEach((c) => c.addEventListener('change', () => {
+          const steps = t.steps.map((s, i) => (i === +c.dataset.si ? { ...s, done: c.checked } : s)), all = steps.every((s) => s.done);
+          const patch = { steps };
+          if (all && t.status !== 'done') patch.status = 'done'; else if (!all && t.status === 'done') patch.status = 'doing';
+          saveTask(t, patch); if (patch.status === 'done') D.toast(`Lista: ${t.title}`);
+          $$('[data-s]', root).forEach((x) => x.classList.toggle('on', x.dataset.s === t.status));
+        }));
         $$('[data-sx]', root).forEach((b) => b.addEventListener('click', () => { saveTask(t, { steps: t.steps.filter((_, i) => i !== +b.dataset.sx) }); drawSteps(); }));
       };
       drawSteps();
