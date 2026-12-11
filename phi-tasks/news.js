@@ -10,7 +10,7 @@
       ['Proyectos abajo', 'Los proyectos colaborativos ahora tienen su botón en la barra de abajo.'],
     ] },
     { id: '2026-12-11c', title: 'Proyectos colaborativos', items: [
-      ['Trabaja en equipo', 'En el menú, "Proyectos colaborativos": crea un proyecto e invita con un código por WhatsApp. Cada tarea tiene responsable, fecha límite, estado, pasos y comentarios.'],
+      ['Trabaja en equipo', 'Con el botón Proyectos de la barra de abajo: crea un proyecto e invita con un código por WhatsApp. Cada tarea tiene responsable, fecha límite, estado, pasos y comentarios.'],
       ['Tus tareas en Hoy', 'Lo que te asignan con fecha aparece en Hoy, bajo "De tus proyectos". Puedes apagarlo en Perfil → Preferencias.'],
       ['Avisos', 'Te avisa cuando te asignan una tarea, cuando alguien termina una y el día antes y el día de la fecha límite (activa los avisos en Perfil → Cuenta).'],
     ] },
