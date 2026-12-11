@@ -800,3 +800,7 @@ b, strong { font-weight: 600; }
 .ai-prev input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
 .ai-sub { margin-top: 6px; }
 #ai-text { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; outline: none; box-sizing: border-box; }
+.ob-login { display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; margin: 6px 0 18px; }
+.ob-login div { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.ob-login span { font-size: 13px; color: var(--muted); line-height: 1.35; }
+.ob-login .btn { flex: none; padding: 10px 14px; }

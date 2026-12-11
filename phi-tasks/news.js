@@ -3,6 +3,9 @@
   const APP = 'Novedades de Deltask';
   const SEEN = 'phi-news-seen';
   const NEWS = [
+    { id: '2026-12-11', title: 'Entra con tu cuenta desde el inicio', items: [
+      ['Sin repetir la bienvenida', 'Si reinstalas Deltask o lo abres en otro teléfono, toca "Iniciar sesión" en la primera pantalla: vuelven tus tareas, tu nombre y tus etiquetas, sin responder las preguntas otra vez.'],
+    ] },
     { id: '2026-12-10', title: 'Ícono nuevo para Deltask', items: [
       ['Nuevo diseño', 'El clasto entre líneas de foliación ahora lleva arriba un símbolo de lo que hace la app.'],
       ['Ícono en tu pantalla de inicio', 'Para verlo, borra el ícono antiguo (tus datos no se borran) y vuelve a agregarlo desde Safari: Compartir → Agregar a Inicio.'],

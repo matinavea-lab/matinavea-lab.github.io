@@ -1559,6 +1559,7 @@
     let body = '';
     if (step === 'welcome') body = `
       <div class="ob-hero"><svg class="ob-fol" viewBox="0 0 400 130" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1"><path d="M0 22 C80 14 140 44 200 36 S320 8 400 20"/><path d="M0 46 C70 38 150 68 210 60 S330 30 400 44"/><path d="M0 70 C90 62 140 94 200 86 S310 56 400 68"/><path d="M0 94 C60 88 160 114 220 104 S340 80 400 92"/><path d="M0 118 C80 112 150 130 210 126 S320 104 400 114"/></g></svg><img src="icons/icon-192.png" alt=""></div>
+      ${ob.editing ? '' : `<div class="ob-login"><div><b>¿Ya tienes cuenta?</b><span>Entra y recupera tus tareas y tu perfil sin responder nada.</span></div><button type="button" class="btn" id="ob-login">Iniciar sesión</button></div>`}
       <h2>${ob.editing ? 'Tu perfil' : 'Bienvenido a Deltask'}</h2>
       <p class="ob-sub">${ob.editing ? 'Ajusta la app a cómo trabajas.' : 'Organiza tus tareas, tu foco y tu salud en un solo lugar. Te haré unas preguntas rápidas para adaptarla a ti.'}</p>
       <label class="ob-label">¿Cómo te llamas?</label>
@@ -1593,6 +1594,7 @@
       ${ob.editing ? '' : '<p class="ob-sub small">Consejo: mantén presionada una tarea para cambiar su prioridad y deslízala a la izquierda para borrarla.</p>'}
       <p class="ob-sub small">Próximamente: crea tu cuenta y recibe un informe semanal en tu correo.</p>`;
     setTimeout(() => { const b = $('#ob-import'); if (b) b.onclick = () => $('#import').click(); }, 0);
+    setTimeout(() => { const b = $('#ob-login'); if (b) b.onclick = () => authDialog('login'); }, 0);
     const last = ob.step === STEPS.length - 1;
     el.innerHTML = `
       <div class="ob-bars">${STEPS.map((_, i) => `<i class="${i <= ob.step ? 'on' : ''}"></i>`).join('')}</div>
@@ -2060,8 +2062,15 @@
     user = u;
     try { await unlockVault(pw); } catch (err) { toast(errText(err)); needsUnlock = true; }
     await syncNow(true);
-    toast('Sesión iniciada: tus tareas quedan respaldadas');
     renderAccount();
+    if ($('#onboard').classList.contains('on') && !(ob && ob.editing)) {
+      if (state.profile.onboarded) { closeOnboarding(); renderAll(); toast(`Hola de nuevo${state.profile.name ? ', ' + state.profile.name : ''}: tus tareas están aquí`); return; }
+      // cuenta sin respaldo de Deltask: seguir con la bienvenida, con el nombre ya puesto
+      if (!ob.name && u && u.name) { ob.name = u.name; renderOnboarding(); }
+      toast('Sesión iniciada. Termina de configurar Deltask');
+      return;
+    }
+    toast('Sesión iniciada: tus tareas quedan respaldadas');
   }
   function renderAccount() {
     const box = $('#account-box'); if (!box) return;
@@ -2087,7 +2096,8 @@
     api = makeApi();
     if (!api) return;
     try { user = await api.session(); } catch (e) { user = null; }
-    if (user) { vault = await loadVault().catch(() => null); await syncNow(); enablePush(true); }
+    if (user) { vault = await loadVault().catch(() => null); await syncNow(); enablePush(true);
+      if (state.profile.onboarded && $('#onboard').classList.contains('on') && !(ob && ob.editing)) { closeOnboarding(); renderAll(); } }
   })();
   document.addEventListener('visibilitychange', () => { if (!document.hidden && user) syncNow(); });
 
