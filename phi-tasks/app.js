@@ -1462,9 +1462,20 @@
     state.projects.push({ id: 'p-' + uid(), name: v, color });
     inp.value = ''; save(); renderProjectSettings();
   });
+  function meIni() { const n = (state.profile.name || (user && user.name) || '').trim(); return n ? n.split(/\s+/).slice(0, 2).map((w) => w[0].toUpperCase()).join('') : ''; }
+  const PERSON = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6"/></svg>';
+  function renderMe() {
+    const ini = meIni(), b = $('#btn-me');
+    if (b) b.innerHTML = ini ? `<span class="me-ini">${esc(ini)}</span>` : PERSON;
+    const h = $('#pf-hero'); if (!h) return;
+    const nm = (state.profile.name || (user && user.name) || '').trim(), occ = OCCUPATIONS[state.profile.occupation];
+    h.innerHTML = `<span class="pf-av">${ini ? esc(ini) : PERSON}</span><div><b>${esc(nm || 'Tu perfil')}</b><span>${occ ? esc(occ.label) + ' · ' : ''}${user ? esc(user.email) : 'Sin cuenta · tus datos están solo en este teléfono'}</span></div>`;
+  }
+  $('#btn-me').addEventListener('click', () => openSettings());
+  $('#edit-profile').addEventListener('click', () => { dlg.close(); openOnboarding(true); });
   function openSettings() {
     const s = state.settings;
-    renderAccount();
+    renderAccount(); renderMe(); applySupport();
     $('#set-focus').value = s.focusMin; $('#set-break').value = s.breakMin; $('#set-water').value = s.waterGoal;
     $('#set-wstart').value = s.workStart; $('#set-wend').value = s.workEnd;
     $('#set-theme').value = s.theme || 'auto';
@@ -1656,7 +1667,7 @@
     Object.assign(state.settings, { workStart: ob.workStart, workEnd: ob.workEnd, workDays: ob.workDays.sort(), waterGoal: ob.waterGoal, focusMin: ob.focusMin, breakMin: ob.breakMin });
     ob.habits.forEach((i) => { const h = SUGGESTED_HABITS[i]; if (!state.habits.some((x) => x.name === h.name)) state.habits.push({ id: uid(), name: h.name, group: h.group, done: {} }); });
     if (!timer().running) state.timer = null;
-    save(); closeOnboarding(); renderAll();
+    save(); closeOnboarding(); renderAll(); renderMe();
     toast(ob.editing ? 'Perfil actualizado' : `¡Bienvenido${ob.name ? ', ' + ob.name : ''}! Agrega tu primera tarea`);
   }
 
@@ -2073,16 +2084,17 @@
     toast('Sesión iniciada: tus tareas quedan respaldadas');
   }
   function renderAccount() {
+    try { renderMe(); } catch (e) {}
     const box = $('#account-box'); if (!box) return;
     if (!api) { box.innerHTML = ''; return; }
     if (!user) {
-      box.innerHTML = `<h3>Cuenta</h3><p class="small muted">Respalda tus tareas cifradas, úsalas en otro teléfono y recibe el aviso del pomodoro con el teléfono bloqueado. Es la misma cuenta de Phinance y Sigma Fit.</p>
+      box.innerHTML = `<p class="small muted">Respalda tus tareas cifradas, úsalas en otro teléfono y recibe el aviso del pomodoro con el teléfono bloqueado. Es la misma cuenta de Phinance y Sigma Fit.</p>
         <div class="row-center"><button type="button" class="btn" id="ac-signup">Crear cuenta</button><button type="button" class="btn ghost" id="ac-login">Iniciar sesión</button></div><hr>`;
       $('#ac-signup', box).addEventListener('click', () => authDialog('signup'));
       $('#ac-login', box).addEventListener('click', () => authDialog('login'));
       return;
     }
-    box.innerHTML = `<h3>Cuenta</h3><p class="small muted">${esc(user.email)} · ${needsUnlock ? 'confirma tu contraseña para respaldar' : `respaldo cifrado ${state.meta && state.meta.lastSync ? 'al día' : 'pendiente'}`}</p>
+    box.innerHTML = `<p class="small muted">${esc(user.email)} · ${needsUnlock ? 'confirma tu contraseña para respaldar' : `respaldo cifrado ${state.meta && state.meta.lastSync ? 'al día' : 'pendiente'}`}</p>
       ${needsUnlock ? '<label>Contraseña <input id="ac-pass" type="password" autocomplete="current-password"></label><div class="row-center"><button type="button" class="btn" id="ac-unlock">Confirmar</button></div>' : ''}
       <label class="au-check"><span style="flex:1">Aviso del pomodoro con el teléfono bloqueado</span><button type="button" class="btn ghost" id="ac-push">${pushOn() ? 'Desactivar' : 'Activar'}</button></label>
       <div class="row-center"><button type="button" class="btn ghost" id="ac-sync">Sincronizar</button><button type="button" class="btn ghost" id="ac-out">Cerrar sesión</button></div><hr>`;
@@ -2111,6 +2123,7 @@
   ensureRecurring([dayKey()]);
   renderAll();
   showTab('tasks');
+  renderMe();
   if (!state.profile.onboarded) openOnboarding(false);
   if (window.showNews) showNews({ isNew: !state.profile.onboarded });
   $('#see-news').addEventListener('click', () => { const d = $('#see-news').closest('dialog'); if (d && d.open) d.close(); setTimeout(() => window.showNews && showNews({ all: true }), 80); });

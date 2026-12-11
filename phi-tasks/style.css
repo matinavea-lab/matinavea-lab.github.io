@@ -804,3 +804,18 @@ b, strong { font-weight: 600; }
 .ob-login div { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .ob-login span { font-size: 13px; color: var(--muted); line-height: 1.35; }
 .ob-login .btn { flex: none; padding: 10px 14px; }
+
+/* Perfil */
+.avatar-btn { flex: none; }
+.avatar-btn .me-ini { font-weight: 700; font-size: 14px; }
+.avatar-btn svg, .pf-av svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+#btn-month { margin-left: auto; }
+.pf-top { display: flex; justify-content: space-between; align-items: center; }
+.pf-top .btn { padding: 8px 14px; }
+.pf-hero { display: flex; align-items: center; gap: 14px; margin: 6px 0 2px; }
+.pf-av { width: 60px; height: 60px; border-radius: 50%; background: var(--accent); color: var(--bg); display: grid; place-items: center; font-size: 22px; font-weight: 700; flex: none; }
+.pf-av svg { width: 28px; height: 28px; }
+.pf-hero div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pf-hero b { font-size: 19px; }
+.pf-hero span:not(.pf-av) { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.settings h3.grp { font-size: 19px; font-weight: 700; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }

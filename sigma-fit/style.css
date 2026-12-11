@@ -598,3 +598,23 @@ h1 { font-weight: 600; }
 .stat.tap { border: 0; font: inherit; color: inherit; cursor: pointer; }
 .wk-thumbs .wk-img.ph { display: grid; place-items: center; background: var(--surface-2); color: var(--muted); font-weight: 600; }
 .stat.tap { text-align: left; }
+
+/* Perfil */
+.avatar-btn { background-size: cover; background-position: center; overflow: hidden; }
+.avatar-btn.has-img { border: 0; }
+.avatar-btn .me-ini { font-weight: 700; font-size: 15px; }
+.avatar-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.av.has-img { background-size: cover; background-position: center; }
+.pf-hero { display: flex; align-items: center; gap: 16px; padding: 8px 4px 4px; }
+.pf-av { position: relative; width: 84px; height: 84px; border-radius: 50%; background: var(--surface) center/cover no-repeat; border: 1px solid var(--line); display: grid; place-items: center; font-size: 30px; font-weight: 700; flex: none; cursor: pointer; }
+.pf-av i { position: absolute; right: -2px; bottom: -2px; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #000; display: grid; place-items: center; }
+.pf-av i svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.pf-hero > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pf-hero b { font-size: 21px; }
+.pf-hero > div > span:not(.pf-acts) { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.pf-acts { display: flex; gap: 14px; margin-top: 4px; }
+.pf-acts .link { font-size: 14px; cursor: pointer; padding: 0; }
+h2.grp { font-size: 22px; font-weight: 700; margin: 34px 4px 2px; }
+h2.grp + .sec, h2.grp + .card { margin-top: 10px; }
+.howto summary { cursor: pointer; font-weight: 600; }
+.howto ul { margin: 10px 0 0 18px; display: grid; gap: 8px; font-size: 14px; color: var(--muted); }

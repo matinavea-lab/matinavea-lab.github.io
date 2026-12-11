@@ -18,7 +18,7 @@
 <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/splash-828x1792.png?v=4">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=4">
 <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=202612091401">
+<link rel="stylesheet" href="style.css?v=202612091402">
 <script>/* aplicar el tema antes de dibujar, para evitar parpadeo */
 try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
   var light = t === 'light' || (t !== 'dark' && matchMedia('(prefers-color-scheme: light)').matches);
@@ -40,6 +40,7 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
     <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
     <span id="month-label">Ver mes</span>
   </button>
+  <button id="btn-me" class="round avatar-btn" aria-label="Perfil"></button>
 </header>
 
 <!-- Menú lateral -->
@@ -58,8 +59,7 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
     <button data-go="focus">Pomodoro</button>
     <button data-go="summary">Resumen</button>
     <hr>
-    <button data-go="profile">Perfil y preferencias</button>
-    <button data-go="settings">Ajustes y respaldo</button>
+    <button data-go="settings">Perfil</button>
     <button data-go="report" class="report-link">Reporte del día</button>
   </nav>
 </aside>
@@ -402,42 +402,44 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
 
 <dialog id="settings">
   <form method="dialog" class="settings">
-    <h2>Ajustes</h2>
+    <div class="pf-top"><h2>Perfil</h2><button class="btn ghost sm" value="save">Listo</button></div>
+    <div class="pf-hero" id="pf-hero"></div>
+    <h3 class="grp">Cuenta</h3>
     <div id="account-box"></div>
-    <label>Tema <select id="set-theme"><option value="auto">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label>
+    <h3 class="grp">Preferencias</h3>
+    <div class="row-center" style="justify-content:flex-start"><button type="button" class="btn ghost" id="edit-profile">Editar nombre, ocupación y metas</button></div>
     <label>Minutos de foco <input type="number" id="set-focus" min="1" max="120"></label>
     <label>Minutos de descanso <input type="number" id="set-break" min="1" max="60"></label>
     <label class="hidden">Meta de agua (vasos) <input type="number" id="set-water" min="1" max="20"></label>
-    <hr>
     <h3>Horario laboral</h3>
     <label>Inicio <input type="time" id="set-wstart"></label>
     <label>Término <input type="time" id="set-wend"></label>
-    <hr>
     <h3>Etiquetas</h3>
     <ul id="set-projects" class="set-projects"></ul>
     <div class="sub-form"><input id="new-project" placeholder="Nueva etiqueta…" maxlength="30"><button type="button" id="add-project" aria-label="Agregar etiqueta">+</button></div>
-    <hr>
-    <h3>Novedades</h3>
-    <div class="row-center"><button type="button" id="see-news" class="btn ghost">Ver novedades de la app</button></div>
-    <hr>
+    <h3 class="grp">Tema</h3>
+    <label>Apariencia <select id="set-theme"><option value="auto">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label>
+    <h3 class="grp">Privacidad y seguridad</h3>
+    <p class="small muted">Tus tareas, hábitos y metas se guardan en este teléfono y, si tienes cuenta, en la nube <b>cifrados con tu contraseña</b>: nadie más puede leerlos, ni el administrador. No se venden ni se comparten datos.</p>
+    <h3 class="grp">Datos y respaldo</h3>
+    <p class="small muted">Haz un respaldo en un archivo de vez en cuando.</p>
+    <div class="row-center">
+      <button type="button" id="export" class="btn ghost">Exportar respaldo</button>
+      <label class="btn ghost file">Importar<input type="file" id="import" accept="application/json" hidden></label>
+    </div>
     <h3>Agua, sueño y ánimo</h3>
-    <p class="small muted">Ahora viven en Sigma Fit, junto a tu entrenamiento y alimentación. Exporta tu historial y en Sigma Fit ve a Ajustes → "Traer agua, sueño y ánimo desde Deltask".</p>
+    <p class="small muted">Ahora viven en Sigma Fit. Exporta tu historial y en Sigma Fit ve a Perfil → "Traer agua, sueño y ánimo desde Deltask".</p>
     <div class="row-center">
       <button type="button" id="export-health" class="btn ghost">Exportar salud</button>
       <a class="btn ghost" href="https://matinavea-lab.github.io/sigma-fit/" target="_blank" rel="noopener">Abrir Sigma Fit</a>
     </div>
-    <hr>
+    <h3 class="grp">Acerca de Deltask</h3>
+    <div class="row-center" style="justify-content:flex-start"><button type="button" id="see-news" class="btn ghost">Ver novedades de la app</button></div>
     <h3>Apoya el proyecto</h3>
     <p class="small muted">Deltask es gratis y sin publicidad. Si te sirve, cuéntalo en una opinión o ayuda a mantenerla.</p>
     <div class="row-center">
       <a class="btn ghost" href="https://matinavea-lab.github.io/apps/phi-tasks/#opiniones" target="_blank" rel="noopener">Dejar una opinión</a>
       <a class="btn hidden" data-donate target="_blank" rel="noopener">Aportar</a>
-    </div>
-    <hr>
-    <p class="small muted">Tus datos se guardan solo en este teléfono. Haz un respaldo de vez en cuando.</p>
-    <div class="row-center">
-      <button type="button" id="export" class="btn ghost">Exportar respaldo</button>
-      <label class="btn ghost file">Importar<input type="file" id="import" accept="application/json" hidden></label>
     </div>
     <div class="row-end"><button class="btn" value="save">Listo</button></div>
   </form>
@@ -445,8 +447,8 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
 
 <script src="config.js?v=1"></script>
 <script src="vendor/supabase.js?v=1"></script>
-<script src="news.js?v=5"></script>
-<script src="app.js?v=202612091911"></script>
+<script src="news.js?v=6"></script>
+<script src="app.js?v=202612091912"></script>
 <script>addEventListener('load',function(){setTimeout(function(){var s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(function(){s.remove()},500)}},300)});</script>
 </body>
 </html>

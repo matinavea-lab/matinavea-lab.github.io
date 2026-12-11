@@ -277,14 +277,15 @@
   }
 
   // ---------- Navegación ----------
-  const TITLES = { home: 'Hoy', train: 'Entreno', food: 'Comida', progress: 'Progreso', community: 'Comunidad', settings: 'Ajustes' };
+  const TITLES = { home: 'Hoy', train: 'Entreno', food: 'Comida', progress: 'Progreso', community: 'Comunidad', settings: 'Perfil' };
   let tab = 'home';
   function go(t) {
     tab = t;
     $$('.tab').forEach((s) => s.classList.toggle('active', s.id === `tab-${t}`));
     $$('#tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
     $('#title').textContent = TITLES[t];
-    render();
+    $('#btn-settings').classList.toggle('on', t === 'settings');
+    render(); renderMe();
     window.scrollTo(0, 0);
   }
   $('#tabbar').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
@@ -991,12 +992,45 @@
   // =====================================================================
   // ---------- Ajustes ----------
   // =====================================================================
+  function meIni() { const n = (P().name || (profile && profile.display_name) || (user && user.name) || '').trim(); return n ? n.split(/\s+/).slice(0, 2).map((w) => w[0].toUpperCase()).join('') : ''; }
+  function renderMe() {
+    const b = $('#btn-settings'); if (!b) return;
+    const ph = P().photo, ini = meIni();
+    b.classList.toggle('has-img', !!ph);
+    b.style.backgroundImage = ph ? `url('${ph}')` : '';
+    b.innerHTML = ph ? '' : ini ? `<span class="me-ini">${esc(ini)}</span>` : '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6"/></svg>';
+  }
+  // foto de perfil: recortada al centro y comprimida (cabe en el respaldo y en la comunidad)
+  function squarePhoto(file, size = 256) {
+    return new Promise((ok, fail) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => { const m = Math.min(img.width, img.height), cv = document.createElement('canvas'); cv.width = cv.height = size; cv.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, size, size); URL.revokeObjectURL(url); ok(cv.toDataURL('image/jpeg', 0.82)); };
+      img.onerror = () => { URL.revokeObjectURL(url); fail(new Error('No se pudo leer la foto')); };
+      img.src = url;
+    });
+  }
+  async function setPhoto(file) {
+    try {
+      P().photo = file ? await squarePhoto(file) : '';
+      save(); renderSettings(); renderMe();
+      if (api && user && profile) {
+        try { profile = await api.saveProfile({ username: profile.username, display_name: profile.display_name, avatar: file ? await squarePhoto(file, 160) : null }); toast(file ? 'Foto actualizada' : 'Foto quitada'); }
+        catch (e) { toast(file ? 'Foto guardada en tu perfil; en la comunidad se verá pronto' : 'Foto quitada'); }
+      } else toast(file ? 'Foto actualizada' : 'Foto quitada');
+    } catch (e) { toast(e.message || 'No se pudo usar esa foto'); }
+  }
   function renderSettings() {
     const p = P(), t = targets(), a = t.auto;
-    $('#tab-settings').innerHTML = `${accountHtml()}
+    const ph = P().photo, nm = (p.name || (profile && profile.display_name) || (user && user.name) || '').trim();
+    $('#tab-settings').innerHTML = `<div class="pf-hero">
+        <label class="pf-av ${ph ? 'has-img' : ''}" ${ph ? `style="background-image:url('${ph}')"` : ''} aria-label="Cambiar foto de perfil">${ph ? '' : esc(meIni() || '+')}<input type="file" accept="image/*" id="pf-photo" hidden><i><svg viewBox="0 0 24 24"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></i></label>
+        <div><b>${esc(nm || 'Tu perfil')}</b><span>${user ? esc(user.email) + (profile ? ` · @${esc(profile.username)}` : '') : 'Sin cuenta · tus datos están solo en este teléfono'}</span>
+        <span class="pf-acts"><label class="link">${ph ? 'Cambiar foto' : 'Poner foto'}<input type="file" accept="image/*" id="pf-photo2" hidden></label>${ph ? '<button class="link" id="pf-nophoto">Quitar</button>' : ''}</span></div></div>
+      <h2 class="grp">Cuenta</h2>${(accountHtml() || '<div class="card"><p class="small muted">Sin conexión al servidor.</p></div>').replace('<div class="sec"><h3>Cuenta</h3></div>', '')}
+      <h2 class="grp">Preferencias</h2>
       <div class="sec"><h3>Metas</h3></div>
       <div class="card">${goalsHtml() || '<p class="empty">Sin metas definidas.</p>'}<button class="btn block" id="s-goals" style="margin-top:10px">Editar metas</button></div>
-      <div class="sec"><h3>Perfil</h3></div>
+      <div class="sec"><h3>Datos personales</h3></div>
       <div class="card">
         <div class="set-row"><label for="s-name">Nombre</label><input id="s-name" value="${esc(p.name)}"></div>
         <div class="set-row"><label>Sexo</label><select data-p="sex"><option value="m" ${p.sex === 'm' ? 'selected' : ''}>Hombre</option><option value="f" ${p.sex === 'f' ? 'selected' : ''}>Mujer</option></select></div>
@@ -1024,17 +1058,23 @@
         <div class="set-row"><label>Grasas (g)</label><input data-c="f" inputmode="numeric" value="${state.custom.f || ''}" placeholder="${a.f}"></div>
         <p class="note">Calculado con tu metabolismo basal (${fmt(a.bmr)} kcal, fórmula Mifflin-St Jeor) y tu actividad (${fmt(a.tdee)} kcal). Es una estimación: deja un campo vacío para usar el cálculo automático. Si tienes una condición de salud, sigue lo que te indique tu nutricionista o médico.</p>
       </div>
-      <div class="sec"><h3>Apariencia</h3></div>
+      <h2 class="grp">Tema</h2>
       <div class="card"><div class="seg" id="s-theme">${[['dark', 'Oscuro'], ['light', 'Claro']].map(([v, n]) => `<button data-t="${v}" class="${(localStorage.getItem('sigma-fit-theme') === 'light' ? 'light' : 'dark') === v ? 'on' : ''}">${n}</button>`).join('')}</div></div>
-      <div class="sec"><h3>Tus datos</h3></div>
+      <h2 class="grp">Privacidad y seguridad</h2>
+      <details class="card howto"><summary>Quién puede ver tus datos</summary><ul>
+        <li><b>Tus entrenamientos, comidas y medidas</b> se guardan en tu teléfono y, si tienes cuenta, en la nube <b>cifrados con tu contraseña</b>. Nadie más puede leerlos, ni el administrador.</li>
+        <li><b>La comunidad</b> es pública para quienes tienen cuenta: tu nombre, usuario, foto de perfil y lo que publicas.</li>
+        <li>Puedes dejar de compartir tus entrenos en Comunidad → Editar perfil, y borrar tu cuenta cuando quieras.</li></ul></details>
+      <div class="card"><button class="btn block danger" id="s-wipe">Borrar todo de este teléfono</button></div>
+      <h2 class="grp">Datos y respaldo</h2>
       <div class="card">
         <p class="small muted">${user ? 'Tus datos están en este teléfono y respaldados cifrados en tu cuenta.' : 'Sin cuenta, todo se guarda solo en este teléfono. Exporta un respaldo de vez en cuando.'}</p>
         <div class="row-btns"><button class="btn" id="s-export">Exportar respaldo</button><button class="btn" id="s-import">Importar</button></div>
         <input type="file" id="s-file" accept="application/json,.json" class="hidden">
         <button class="btn block" id="s-phi" style="margin-top:8px">Traer agua, sueño y ánimo desde Deltask</button>
-        <button class="btn block" id="s-news" style="margin-top:8px">Ver novedades de la app</button>
-        <button class="btn block danger" id="s-wipe" style="margin-top:8px">Borrar todo de este teléfono</button>
       </div>
+      <h2 class="grp">Acerca de Sigma Fit</h2>
+      <div class="card"><button class="btn block" id="s-news">Ver novedades de la app</button></div>
       <div class="sec"><h3>Apoya el proyecto</h3></div>
       <div class="card"><p class="small muted">Sigma Fit es gratis y sin publicidad. Si te sirve, cuéntalo en una opinión o ayuda a mantenerla.</p>
         <div class="row-btns"><a class="btn" href="https://matinavea-lab.github.io/apps/sigma-fit/#opiniones" target="_blank" rel="noopener">Dejar una opinión</a><a class="btn primary hidden" data-donate target="_blank" rel="noopener">Aportar</a></div></div>
@@ -1042,6 +1082,8 @@
     bindAccount($('#tab-settings'));
     applySupport($('#tab-settings'));
     $('#s-goals').addEventListener('click', openGoals);
+    ['#pf-photo', '#pf-photo2'].forEach((sel) => { const inp = $(sel); if (inp) inp.addEventListener('change', () => { if (inp.files[0]) setPhoto(inp.files[0]); }); });
+    const np = $('#pf-nophoto'); if (np) np.addEventListener('click', () => setPhoto(null));
     $('#s-name').addEventListener('change', (e) => { p.name = e.target.value.trim(); save(); });
     $$('[data-p]').forEach((x) => x.addEventListener('change', () => {
       const k = x.dataset.p, v = x.value;
@@ -1729,7 +1771,7 @@
       async getProfile(uid) { return chk(await c.from('profiles').select('*').eq('user_id', uid).maybeSingle()); },
       async saveProfile(p) { return chk(await c.from('profiles').upsert({ ...p, user_id: user.id, updated_at: new Date().toISOString() }).select('*').single()); },
       async usernameFree(u) { const r = chk(await c.from('profiles').select('user_id').eq('username', u).maybeSingle()); return !r || r.user_id === user.id; },
-      async search(q) { q = clean(q); if (!q) return []; return chk(await c.from('profiles').select('user_id, username, display_name').or(`username.ilike.%${q}%,display_name.ilike.%${q}%`).limit(20)); },
+      async search(q) { q = clean(q); if (!q) return []; return chk(await c.from('profiles').select('*').or(`username.ilike.%${q}%,display_name.ilike.%${q}%`).limit(20)); },
       async following() { return chk(await c.from('follows').select('followee').eq('follower', user.id)).map((r) => r.followee); },
       async counts(uid) {
         const a = await c.from('follows').select('*', { count: 'exact', head: true }).eq('followee', uid);
@@ -1745,12 +1787,12 @@
         const col = which === 'followers' ? 'follower' : 'followee', by = which === 'followers' ? 'followee' : 'follower';
         const ids = chk(await c.from('follows').select(col).eq(by, uid).limit(200)).map((r) => r[col]);
         if (!ids.length) return [];
-        return chk(await c.from('profiles').select('user_id, username, display_name').in('user_id', ids));
+        return chk(await c.from('profiles').select('*').in('user_id', ids));
       },
       async deletePost(id) { chk(await c.from('posts').delete().eq('id', id)); },
       async like(pid) { chk(await c.from('post_likes').insert({ post_id: pid, user_id: user.id })); },
       async unlike(pid) { chk(await c.from('post_likes').delete().eq('post_id', pid).eq('user_id', user.id)); },
-      async comments(pid) { return chk(await c.from('post_comments').select('*, profiles!post_comments_user_id_fkey(username, display_name)').eq('post_id', pid).order('created_at')); },
+      async comments(pid) { return chk(await c.from('post_comments').select('*, profiles!post_comments_user_id_fkey(*)').eq('post_id', pid).order('created_at')); },
       async comment(pid, body) { chk(await c.from('post_comments').insert({ post_id: pid, user_id: user.id, body })); },
       async deleteComment(id) { chk(await c.from('post_comments').delete().eq('id', id)); },
       async countCopy(pid) { await c.rpc('count_copy', { pid }); },
@@ -1979,7 +2021,7 @@
   // =====================================================================
   const comm = { pane: 0, following: new Set(), feed: [], loaded: false, loading: false, results: null };
   const ago = (iso) => { const s = Math.round((Date.now() - Date.parse(iso)) / 1000); if (s < 60) return 'recién'; if (s < 3600) return `hace ${Math.round(s / 60)} min`; if (s < 86400) return `hace ${Math.round(s / 3600)} h`; if (s < 7 * 86400) return `hace ${Math.round(s / 86400)} d`; return new Date(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'short' }); };
-  function avatar(name, cls = 'av') { const n = String(name || '?'); let h = 0; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) % 360; return `<span class="${cls}" style="background:hsl(${h} 45% 30%)">${esc(n.replace('@', '').charAt(0).toUpperCase())}</span>`; }
+  function avatar(name, cls = 'av', img) { if (img) return `<span class="${cls} has-img" style="background-image:url('${String(img).replace(/'/g, '')}')"></span>`; const n = String(name || '?'); let h = 0; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) % 360; return `<span class="${cls}" style="background:hsl(${h} 45% 30%)">${esc(n.replace('@', '').charAt(0).toUpperCase())}</span>`; }
   const isValidUser = (u) => /^[a-z0-9._]{3,20}$/.test(u);
   async function loadFeed(force) {
     if (!api || !user || !profile || comm.loading || (comm.loaded && !force)) return;
@@ -1998,7 +2040,7 @@
     const saved = (state.savedRecipes || []).some((x) => x.post === p.id);
     const meta = [r.min ? `${r.min} min` : '', r.meal ? mealName(r.meal) : '', r.kcal ? `${fmt(r.kcal)} kcal aprox.` : ''].filter(Boolean).join(' · ');
     return `<article class="card post" data-post="${p.id}">
-      <header class="post-h" data-prof="${p.user_id}">${avatar(pr.display_name || pr.username)}<div><b>${esc(pr.display_name || pr.username)}</b><span>@${esc(pr.username)} · ${ago(p.created_at)}</span></div></header>
+      <header class="post-h" data-prof="${p.user_id}">${avatar(pr.display_name || pr.username, 'av', pr.avatar)}<div><b>${esc(pr.display_name || pr.username)}</b><span>@${esc(pr.username)} · ${ago(p.created_at)}</span></div></header>
       <h3 class="post-t">${esc(p.title)}</h3>${meta ? `<p class="small muted">${esc(meta)}</p>` : ''}${p.body ? `<p class="post-b">${esc(p.body)}</p>` : ''}
       <ul class="post-ing">${ing.slice(0, 5).map((x) => `<li>${esc(x)}</li>`).join('')}${ing.length > 5 ? `<li class="muted">y ${ing.length - 5} ingredientes más</li>` : ''}</ul>
       <button class="link" data-rview="${p.id}">Ver receta completa</button>
@@ -2030,7 +2072,7 @@
     const line = wk ? `<b>${who}</b> hizo <b>${esc(p.title)}</b> ${dayWord(r.date)}` : `<b>${who}</b> compartió la rutina <b>${esc(p.title)}</b>`;
     const meta = wk ? [r.min ? `${r.min} min` : '', r.sets ? `${r.sets} series` : '', r.vol ? `${fmt(r.vol)} kg` : ''].filter(Boolean).join(' · ') : `${items.length} ejercicios`;
     return `<article class="card post wk" data-post="${p.id}">
-      <header class="post-h" data-prof="${p.user_id}">${avatar(pr.display_name || pr.username)}<div><p class="wk-line">${line}</p><span>@${esc(pr.username)} · ${ago(p.created_at)}</span></div></header>
+      <header class="post-h" data-prof="${p.user_id}">${avatar(pr.display_name || pr.username, 'av', pr.avatar)}<div><p class="wk-line">${line}</p><span>@${esc(pr.username)} · ${ago(p.created_at)}</span></div></header>
       <p class="wk-meta">${esc(meta)}${r.prs ? ` <span class="pr-badge">${r.prs} ${r.prs === 1 ? 'récord' : 'récords'}</span>` : ''}</p>
       <div class="wk-thumbs" data-view="${p.id}">${items.slice(0, 4).map((it) => thumbHtml(it.ex, 'wk-img')).join('')}${items.length > 4 ? `<span class="wk-more">+${items.length - 4}</span>` : ''}</div>
       <footer class="post-a"><button class="pa ${liked ? 'on' : ''}" data-like="${p.id}" aria-label="Me gusta">${liked ? '♥' : '♡'} ${likes || ''}</button><button class="pa" data-comm="${p.id}" aria-label="Comentarios">💬 ${nc || ''}</button><span class="grow"></span><button class="pa copy" data-view="${p.id}">Ver rutina</button></footer></article>`;
@@ -2090,7 +2132,7 @@
       const box = $('#cm-list', b); box.innerHTML = '<p class="empty">Cargando…</p>';
       try {
         const cs = await api.comments(p.id);
-        box.innerHTML = cs.length ? cs.map((c) => `<div class="cm">${avatar((c.profiles || {}).display_name || (c.profiles || {}).username, 'av sm')}<div class="grow"><b>${esc((c.profiles || {}).display_name || '')}</b> <span class="muted small">@${esc((c.profiles || {}).username || '')} · ${ago(c.created_at)}</span><p>${esc(c.body)}</p></div>${c.user_id === user.id || p.user_id === user.id ? `<button class="ic-btn" data-cdel="${c.id}" aria-label="Borrar comentario">${ICON.x}</button>` : ''}</div>`).join('') : '<p class="empty">Sé el primero en comentar.</p>';
+        box.innerHTML = cs.length ? cs.map((c) => `<div class="cm">${avatar((c.profiles || {}).display_name || (c.profiles || {}).username, 'av sm', (c.profiles || {}).avatar)}<div class="grow"><b>${esc((c.profiles || {}).display_name || '')}</b> <span class="muted small">@${esc((c.profiles || {}).username || '')} · ${ago(c.created_at)}</span><p>${esc(c.body)}</p></div>${c.user_id === user.id || p.user_id === user.id ? `<button class="ic-btn" data-cdel="${c.id}" aria-label="Borrar comentario">${ICON.x}</button>` : ''}</div>`).join('') : '<p class="empty">Sé el primero en comentar.</p>';
         p.post_comments = [{ count: cs.length }];
         $$('[data-cdel]', b).forEach((x) => x.addEventListener('click', async () => { try { await api.deleteComment(x.dataset.cdel); draw(b); } catch (e) { toast(errText(e)); } }));
       } catch (e) { box.innerHTML = `<p class="empty">${esc(errText(e))}</p>`; }
@@ -2107,7 +2149,7 @@
     openSheet(`<div class="sheet-head"><h2>${title}</h2></div><p class="muted small">@${esc(pr.username)}</p><div id="fl-list"><p class="empty">Cargando…</p></div>`, async (b) => {
       try {
         const rs = await api.followList(uid, which);
-        $('#fl-list', b).innerHTML = rs.length ? `<div class="card list">${rs.map((r) => `<div class="list-row tap" data-prof="${r.user_id}">${avatar(r.display_name || r.username, 'av sm')}<div class="grow"><b>${esc(r.display_name || r.username)}</b><span>@${esc(r.username)}</span></div><span class="small ${comm.following.has(r.user_id) ? 'muted' : 'up'}">${r.user_id === user.id ? 'Tú' : comm.following.has(r.user_id) ? 'Siguiendo' : 'Ver'}</span></div>`).join('')}</div>`
+        $('#fl-list', b).innerHTML = rs.length ? `<div class="card list">${rs.map((r) => `<div class="list-row tap" data-prof="${r.user_id}">${avatar(r.display_name || r.username, 'av sm', r.avatar)}<div class="grow"><b>${esc(r.display_name || r.username)}</b><span>@${esc(r.username)}</span></div><span class="small ${comm.following.has(r.user_id) ? 'muted' : 'up'}">${r.user_id === user.id ? 'Tú' : comm.following.has(r.user_id) ? 'Siguiendo' : 'Ver'}</span></div>`).join('')}</div>`
           : `<p class="empty">${which === 'followers' ? 'Aún no tiene seguidores.' : 'Aún no sigue a nadie.'}</p>`;
         $$('[data-prof]', b).forEach((x) => x.addEventListener('click', () => openProfile(x.dataset.prof)));
       } catch (e) { $('#fl-list', b).innerHTML = `<p class="empty">${esc(errText(e))}</p>`; }
@@ -2119,7 +2161,7 @@
       const [pr, cnt, posts] = await Promise.all([api.getProfile(uid), api.counts(uid), api.userPosts(uid)]);
       if (!pr) { openSheet('<p class="empty">Este perfil ya no existe.</p>'); return; }
       const me = uid === user.id, st = pr.stats || {}, follows = comm.following.has(uid);
-      const draw = () => openSheet(`<div class="prof-h">${avatar(pr.display_name || pr.username, 'av lg')}<div><h2>${esc(pr.display_name || pr.username)}</h2><span class="muted">@${esc(pr.username)}</span></div></div>
+      const draw = () => openSheet(`<div class="prof-h">${avatar(pr.display_name || pr.username, 'av lg', pr.avatar)}<div><h2>${esc(pr.display_name || pr.username)}</h2><span class="muted">@${esc(pr.username)}</span></div></div>
         ${pr.bio ? `<p class="post-b">${esc(pr.bio)}</p>` : ''}
         <div class="stat-grid"><button type="button" class="stat tap" data-fl="followers"><b class="num">${cnt.followers}</b><span>seguidores</span></button><button type="button" class="stat tap" data-fl="following"><b class="num">${cnt.following}</b><span>siguiendo</span></button><div class="stat"><b class="num">${posts.length}</b><span>publicaciones</span></div></div>
         ${me ? '<button class="btn block" id="pf-edit" style="margin-top:12px">Editar perfil</button>' : `<button class="btn ${comm.following.has(uid) ? '' : 'primary'} block" id="pf-follow" style="margin-top:12px">${comm.following.has(uid) ? 'Siguiendo' : 'Seguir'}</button>`}
@@ -2249,7 +2291,7 @@
     }
     box.innerHTML = `<div class="cm-top">
         <div class="cm-tabs" id="cm-seg" role="tablist"><button role="tab" data-p="0" class="${comm.pane ? '' : 'on'}">Ejercicio</button><button role="tab" data-p="1" class="${comm.pane ? 'on' : ''}">Comidas</button></div>
-        <button class="cm-me" id="cm-me" aria-label="Mi perfil">${avatar(profile.display_name || profile.username, 'av sm')}</button>
+        <button class="cm-me" id="cm-me" aria-label="Mi perfil">${avatar(profile.display_name || profile.username, 'av sm', P().photo || profile.avatar)}</button>
       </div>
       <label class="cm-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="cm-q" type="search" placeholder="Buscar personas" autocomplete="off" autocapitalize="none"></label>
       <div id="cm-res"></div>
@@ -2281,7 +2323,7 @@
       qt = setTimeout(async () => {
         try {
           const rs = (await api.search(q.replace(/^@/, ''))).filter((r) => r.user_id !== user.id);
-          $('#cm-res').innerHTML = `<div class="card list">${rs.length ? rs.map((r) => `<div class="list-row tap" data-prof="${r.user_id}">${avatar(r.display_name || r.username, 'av sm')}<div class="grow"><b>${esc(r.display_name || r.username)}</b><span>@${esc(r.username)}</span></div><span class="small ${comm.following.has(r.user_id) ? 'muted' : 'up'}">${comm.following.has(r.user_id) ? 'Siguiendo' : 'Ver'}</span></div>`).join('') : '<p class="empty">No encontré a nadie con ese nombre.</p>'}</div>`;
+          $('#cm-res').innerHTML = `<div class="card list">${rs.length ? rs.map((r) => `<div class="list-row tap" data-prof="${r.user_id}">${avatar(r.display_name || r.username, 'av sm', r.avatar)}<div class="grow"><b>${esc(r.display_name || r.username)}</b><span>@${esc(r.username)}</span></div><span class="small ${comm.following.has(r.user_id) ? 'muted' : 'up'}">${comm.following.has(r.user_id) ? 'Siguiendo' : 'Ver'}</span></div>`).join('') : '<p class="empty">No encontré a nadie con ese nombre.</p>'}</div>`;
           $$('[data-prof]', $('#cm-res')).forEach((x) => x.addEventListener('click', () => openProfile(x.dataset.prof)));
         } catch (err) { $('#cm-res').innerHTML = `<p class="empty">${esc(errText(err))}</p>`; }
       }, 300);
@@ -2402,7 +2444,7 @@
       const t = autoTargets(), tpl = D.TEMPLATES.find((x) => x.id === suggestTemplate());
       body = `<h2>Tu alimentación</h2><p class="muted">¿Cómo prefieres registrar lo que comes?</p>
       <div class="opt-list" id="ob-mode" style="margin-top:16px"><button class="opt ${p.foodMode === 'simple' ? 'on' : ''}" data-v="simple"><b>Porciones simples</b><span>Marcas proteínas, verduras, frutas… sin contar calorías</span></button><button class="opt ${p.foodMode === 'macros' ? 'on' : ''}" data-v="macros"><b>Macros y calorías</b><span>Más preciso: gramos, calorías, proteína, carbos y grasas</span></button></div>
-      <div class="target-box"><b>Tu meta estimada: ${fmt(t.kcal)} kcal al día</b><div class="macro-line"><span>Proteína <b>${t.p} g</b></span><span>Carbos <b>${t.c} g</b></span><span>Grasas <b>${t.f} g</b></span></div><p class="note" style="margin-top:6px">Es una estimación; puedes ajustarla en Ajustes.</p></div>
+      <div class="target-box"><b>Tu meta estimada: ${fmt(t.kcal)} kcal al día</b><div class="macro-line"><span>Proteína <b>${t.p} g</b></span><span>Carbos <b>${t.c} g</b></span><span>Grasas <b>${t.f} g</b></span></div><p class="note" style="margin-top:6px">Es una estimación; puedes ajustarla en tu Perfil.</p></div>
       ${state.routines.length ? '' : `<button class="opt ${obTpl ? 'on' : ''}" id="ob-tpl"><b>${obTpl ? '✓ ' : ''}Crear mi plan: ${esc(tpl.name)}</b><span>${tpl.routines.length} rutinas listas para usar, adaptadas a tu objetivo</span></button>`}`;
     }
     $('#ob-body').innerHTML = `${bar}${body}${next ? `<div class="row-btns" style="margin-top:22px">${back}<button class="btn primary" id="ob-next">${next}</button></div>` : back ? `<div class="row-btns" style="margin-top:22px">${back}</div>` : ''}`;
@@ -2448,7 +2490,7 @@
     if (!P().onboarded) openOnboarding();
     if (window.showNews) showNews({ isNew: !P().onboarded, actions: { community: () => go('community') } });
     checkAchievements(true);
-    render();
+    render(); renderMe();
     if (state.active) showSession();
     resumeTrackingIfAny();
     if (user) { syncNow(); enablePush(true); }

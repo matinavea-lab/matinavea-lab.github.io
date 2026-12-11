@@ -3,6 +3,10 @@
   const APP = 'Novedades de Deltask';
   const SEEN = 'phi-news-seen';
   const NEWS = [
+    { id: '2026-12-11b', title: 'Ajustes ahora es Perfil', items: [
+      ['Tu perfil arriba a la derecha', 'Donde estaba la ruedita ahora aparece tu inicial. Ahí está todo lo que antes era Ajustes.'],
+      ['Más ordenado', 'Secciones claras: Cuenta, Preferencias, Tema, Privacidad y seguridad, Datos y respaldo, y Acerca de Deltask.'],
+    ] },
     { id: '2026-12-11', title: 'Entra con tu cuenta desde el inicio', items: [
       ['Sin repetir la bienvenida', 'Si reinstalas Deltask o lo abres en otro teléfono, toca "Iniciar sesión" en la primera pantalla: vuelven tus tareas, tu nombre y tus etiquetas, sin responder las preguntas otra vez.'],
     ] },

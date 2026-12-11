@@ -149,3 +149,6 @@ grant execute on function public.social_targets(uuid, text, uuid) to authenticat
 -- Opiniones: Sigma Fit también puede recibir reseñas
 alter table public.app_reviews drop constraint if exists app_reviews_app_check;
 alter table public.app_reviews add constraint app_reviews_app_check check (app in ('delta-finance', 'phi-tasks', 'sigma-fit'));
+
+-- Foto de perfil (pequeña, en formato de texto) visible en la comunidad
+alter table public.profiles add column if not exists avatar text check (avatar is null or char_length(avatar) <= 60000);
