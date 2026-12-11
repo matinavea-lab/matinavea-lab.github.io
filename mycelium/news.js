@@ -3,6 +3,11 @@
   const APP = 'Novedades de Mycelium RP';
   const SEEN = 'myc-news-seen';
   const NEWS = [
+    { id: '2026-12-11c', title: 'Resultados de laboratorio completos', items: [
+      ['Todas las filas', 'Si una muestra tiene varios puntos de microsonda, granos o métodos, se guardan todos como una tabla dentro del análisis.'],
+      ['Muestras de otros autores', 'Al importar una compilación puedes crear registros para los códigos que no están, con coordenadas, unidad y referencia.'],
+      ['Sin duplicar', 'Si vuelves a importar la misma hoja, se reemplazan esos datos.'],
+    ] },
     { id: '2026-12-11b', title: 'Importa tus planillas tal como están', items: [
       ['Cualquier formato', 'Encuentra sola la fila de encabezados aunque arriba haya títulos agrupadores, y puedes elegir la hoja del Excel.'],
       ['Reconoce más columnas', 'Nombres en español o inglés (Sample, Rock name, Easting, Northing…). Las columnas sí/no se vuelven análisis y las demás se guardan como campos nuevos del proyecto.'],

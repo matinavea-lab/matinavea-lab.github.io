@@ -342,7 +342,7 @@
       ${(d.analyses || []).map((a, ai) => `<section class="tl-card">
           <div class="tl-h"><div><b>${esc(a.t)}</b><span>${esc(a.lab || 'Sin laboratorio')}</span></div><span class="tag ${a.st === 3 ? 'ok' : ''}">${STEPS[a.st]}</span></div>
           <ol class="tl">${STEPS.map((st, i) => `<li class="${i < a.st ? 'done' : i === a.st ? 'now' : ''}"><span class="node"></span><div><b>${st}</b><span>${a.d[i] ? fmtD(a.d[i]) : i === a.st + 1 && ed ? `<button class="mini" data-adv="${ai}">Marcar</button>` : '—'}</span></div></li>`).join('')}</ol>
-          ${a.res ? `<details class="res"><summary>Datos de resultados</summary><dl>${Object.entries(a.res).slice(0, 40).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></details>` : ''}
+          ${resultsHtml(a)}
           ${(a.files || []).map((f, fi) => `<button class="file" data-af="${ai}:${fi}">${ICON.file} ${esc(f.name)}</button>`).join('')}
           ${ed ? `<div class="tl-acts">${a.st > 0 ? `<button class="link sm" data-undo="${ai}">Deshacer paso</button>` : ''}<label class="link sm">Adjuntar archivo<input type="file" hidden data-attach="${ai}"></label><button class="link sm" data-labedit="${ai}">Laboratorio</button><button class="link sm danger" data-adel="${ai}">Quitar</button></div>` : ''}
         </section>`).join('') || '<p class="empty">Sin análisis todavía.</p>'}
@@ -366,6 +366,13 @@
     const del = $('#del-s'); if (del) del.addEventListener('click', () => { if (!confirm(`¿Eliminar ${d.code}? No se puede deshacer.`)) return; delItem(id); logAct(s.p, `eliminó ${d.code}`); location.hash = `#/p/${s.p}`; });
   }
   let curS = null;
+  function resultsHtml(a) {
+    const ts = a.tables || [];
+    if (!ts.length) return a.res ? `<details class="res"><summary>Datos de resultados</summary><dl>${Object.entries(a.res).slice(0, 60).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></details>` : '';
+    return ts.map((t) => t.rows.length === 1
+      ? `<details class="res"><summary>Resultados · ${esc(t.src)}</summary><dl>${t.cols.map((h, i) => [h, t.rows[0][i]]).filter(([, v]) => String(v).trim()).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></details>`
+      : `<details class="res"><summary>${t.rows.length} filas · ${esc(t.src)}</summary><div class="res-tbl"><table><tr>${t.cols.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>${t.rows.map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table></div></details>`).join('');
+  }
 
   // ---------- formulario ----------
   function nextCode(pid) {
@@ -496,7 +503,7 @@
     // títulos agrupadores: la fila de arriba, arrastrando el último título hacia la derecha (celdas combinadas)
     const groups = []; if (hi > 0) { let g = ''; for (let i = 0; i < width; i++) { const v = clean((arr[hi - 1] || [])[i]); if (v) g = v; groups.push(g); } }
     const seen = {}, head = raw.map((h, i) => { let x = h || `Columna ${i + 1}`; if (seen[x]) x = `${x} (${++seen[x]})`; else seen[x] = 1; return x; });
-    const rows = arr.slice(hi + 1).filter((r) => cnt(r)).map((r) => Object.fromEntries(head.map((h, i) => [h, clean((r || [])[i])])));
+    const rows = arr.slice(hi + 1).filter((r) => cnt(r) >= 2).map((r) => Object.fromEntries(head.map((h, i) => [h, clean((r || [])[i])])));
     const used = head.filter((h) => rows.some((r) => r[h]));
     return { head: used, groups: Object.fromEntries(head.map((h, i) => [h, groups[i] || ''])), rows, sheet, sheets };
   }
@@ -660,44 +667,87 @@
       $$('.pg select').forEach((s) => s.addEventListener('change', () => { list[+s.dataset.i].sid = s.value; draw(); }));
       const go = $('#i-go'); if (go) go.addEventListener('click', async () => {
         go.disabled = true; go.textContent = 'Guardando…'; const touched = new Set();
-        for (const x of list.filter((y) => y.sid)) { const s = cache.items[x.sid]; const bytes = await compressImage(x.f); (s.data.photos = s.data.photos || []).push(await storeFile(pid, bytes, x.f.name, 'image/jpeg')); touched.add(x.sid); }
+        for (const x of list.filter((y) => y.sid)) { const s = cache.items[x.sid]; const bytes = await compressImage(x.f, /(lpp|ppl|xpl|nc|scan|corte)/i.test(x.f.name) ? 2600 : 1600, 0.82); (s.data.photos = s.data.photos || []).push(await storeFile(pid, bytes, x.f.name, 'image/jpeg')); touched.add(x.sid); }
         touched.forEach((sid) => putItem(pid, 'sample', cache.items[sid].data, sid));
         logAct(pid, `agregó ${list.filter((y) => y.sid).length} fotos`); toast('Fotos guardadas'); location.hash = `#/p/${pid}`;
       });
     };
     draw();
   }
-  function matchResults(pid, fname, tb) {
-    const ss = itemsOf(pid), byCode = new Map(ss.map((s) => [squash(s.data.code), s]));
-    const scores = tb.head.map((h) => ({ h, n: tb.rows.filter((r) => byCode.has(squash(r[h]))).length })).sort((a, b) => b.n - a.n);
-    let col = scores[0] && scores[0].n ? scores[0].h : tb.head[0];
-    const ans = [...new Set([...(P(pid).meta.tpl.analyses || []), ...ss.flatMap((s) => (s.data.analyses || []).map((a) => a.t))])];
-    let an = ans[0] || 'Análisis';
+  // Resultados de laboratorio: cada fila va a su muestra por código. Si una muestra tiene varias filas
+  // (puntos de microsonda, granos, métodos), se guardan todas como una tabla dentro del análisis.
+  function matchResults(pid, fname, tb, file) {
+    const byCode = () => new Map(itemsOf(pid).map((s) => [squash(s.data.code), s]));
+    let codes = byCode();
+    const scores = tb.head.map((h) => ({ h, n: tb.rows.filter((r) => codes.has(squash(r[h]))).length })).sort((a, b) => b.n - a.n);
+    const first = tb.head.find((h) => /^(sample|muestra|codigo|code|id)/.test(squash(h))) || tb.head[0];
+    let col = scores[0] && scores[0].n ? scores[0].h : first;
+    const ans = [...new Set([...itemsOf(pid).flatMap((s) => (s.data.analyses || []).map((a) => a.t)), ...(P(pid).meta.tpl.analyses || [])])];
+    const fn = norm(fname + ' ' + (tb.sheet || ''));
+    const guessAn = () => ans.find((a) => fn.includes(norm(a))) || (/epma|microsond|mineral/.test(fn) && ans.find((a) => /epma|microsond/i.test(a))) || (/geochron|geocron|u-pb|ar-ar|edad/.test(fn) && ans.find((a) => /geochron|geocron|u-pb/i.test(norm(a)))) || (/whole|roca total|geoquim/.test(fn) && ans.find((a) => /whole|roca total|geoquim/i.test(norm(a)))) || ans[0] || 'Análisis';
+    let an = guessAn(), create = false;
+    const src = `${fname}${tb.sheet ? ' · ' + tb.sheet : ''}`;
     const draw = () => {
-      const hits = tb.rows.filter((r) => byCode.has(squash(r[col]))), miss = tb.rows.filter((r) => String(r[col] || '').trim() && !byCode.has(squash(r[col])));
-      $('#i-out').innerHTML = `<div class="file-pill">${ICON.file}<div><b>${esc(fname)}</b><span>${tb.rows.length} filas</span></div></div>
+      codes = byCode();
+      const hits = tb.rows.filter((r) => codes.has(squash(r[col])));
+      const missRows = tb.rows.filter((r) => { const c = String(r[col] || '').trim(); return c && c.length <= 30 && !codes.has(squash(r[col])); });
+      const missCodes = [...new Set(missRows.map((r) => String(r[col]).trim()))];
+      const per = {}; hits.forEach((r) => { const k = squash(r[col]); per[k] = (per[k] || 0) + 1; });
+      const nS = Object.keys(per).length, maxRows = Math.max(0, ...Object.values(per));
+      const total = hits.length + (create ? missRows.length : 0), totS = nS + (create ? missCodes.length : 0);
+      $('#i-out').innerHTML = `<div class="file-pill">${ICON.file}<div><b>${esc(fname)}</b><span>${tb.sheet ? `Hoja "${esc(tb.sheet)}" · ` : ''}${tb.rows.length} filas · ${tb.head.length} columnas</span></div></div>
+        ${(tb.sheets || []).length > 1 ? `<label class="fl" style="margin-top:12px"><span>Hoja</span><select id="i-sheet">${tb.sheets.map((x) => `<option ${x.n === tb.sheet ? 'selected' : ''} value="${esc(x.n)}">${esc(x.n)} (${x.rows} filas)</option>`).join('')}</select></label>` : ''}
         <label class="fl" style="margin-top:14px"><span>Columna con los códigos</span><select id="r-col">${tb.head.map((h) => `<option ${h === col ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select></label>
-        <label class="fl"><span>¿De qué análisis son estos resultados?</span><select id="r-an">${ans.map((a) => `<option ${a === an ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
-        <div class="tl-card" style="margin-top:14px"><div class="tl-h"><div><b>${hits.length} filas coinciden</b><span>Cada fila quedará en su registro y "${esc(an)}" pasará a Resultados</span></div><span class="tag ok">${hits.length}/${tb.rows.length}</span></div></div>
-        ${miss.length ? `<div class="warn-box"><b>${miss.length} ${miss.length === 1 ? "código no existe" : "códigos no existen"} en el proyecto</b><span>${esc(miss.slice(0, 5).map((r) => r[col]).join(', '))}${miss.length > 5 ? '…' : ''}. Suelen ser estándares o blancos; se ignorarán.</span></div>` : ''}
-        <label class="check"><input type="checkbox" id="r-file" checked> Guardar también la planilla original cifrada en cada análisis</label>
-        <button class="btn pri block" id="i-go" ${hits.length ? '' : 'disabled'}>Asociar resultados</button>`;
+        <label class="fl"><span>¿De qué análisis son estos resultados?</span><select id="r-an">${[...new Set([...ans, an])].map((a) => `<option ${a === an ? 'selected' : ''}>${esc(a)}</option>`).join('')}<option value="__new">+ Otro análisis…</option></select></label>
+        <div class="tl-card" style="margin-top:14px"><div class="tl-h"><div><b>${hits.length} filas en ${nS} ${nS === 1 ? 'registro' : 'registros'}</b><span>${maxRows > 1 ? `Hay muestras con varias filas (hasta ${maxRows}): se guardan todas como tabla dentro de "${esc(an)}".` : `Cada fila queda en su registro dentro de "${esc(an)}".`} El análisis pasa a Resultados.</span></div><span class="tag ok">${hits.length}/${tb.rows.length}</span></div></div>
+        ${missCodes.length ? `<div class="warn-box"><b>${missCodes.length} ${missCodes.length === 1 ? 'código no está' : 'códigos no están'} en el proyecto (${missRows.length} filas)</b><span>${esc(missCodes.slice(0, 8).join(', '))}${missCodes.length > 8 ? '…' : ''}. Pueden ser muestras de otros autores, estándares o blancos.</span></div>
+          <label class="check"><input type="checkbox" id="r-create" ${create ? 'checked' : ''}> Crear un registro para cada uno, con sus coordenadas, unidad y referencia si la planilla las trae</label>` : ''}
+        <label class="check"><input type="checkbox" id="r-file" checked> Guardar también la planilla original cifrada en el análisis</label>
+        <p class="note">Si vuelves a importar la misma hoja, se reemplazan esos datos (no se duplican).</p>
+        <button class="btn pri block" id="i-go" ${total ? '' : 'disabled'}>Asociar ${total} filas a ${totS} registros</button>`;
+      const sh = $('#i-sheet'); if (sh) sh.addEventListener('change', async () => { try { matchResults(pid, fname, await readTable(file, sh.value), file); } catch (e) { toast(e.message); } });
       $('#r-col').addEventListener('change', (e) => { col = e.target.value; draw(); });
-      $('#r-an').addEventListener('change', (e) => { an = e.target.value; draw(); });
+      $('#r-an').addEventListener('change', (e) => { if (e.target.value === '__new') { const t = (prompt('Nombre del análisis (ej. EPMA, U-Pb en circón)') || '').trim(); if (t) an = t.slice(0, 60); } else an = e.target.value; draw(); });
+      const cr = $('#r-create'); if (cr) cr.addEventListener('change', () => { create = cr.checked; draw(); });
       const go = $('#i-go'); if (go) go.addEventListener('click', async () => {
-        go.disabled = true; let fmeta = null;
-        if ($('#r-file').checked) { const f = $('#i-file').files[0]; fmeta = await storeFile(pid, new Uint8Array(await f.arrayBuffer()), f.name, f.type); }
-        const touched = new Set();
-        for (const r of hits) {
-          const s = byCode.get(squash(r[col])); const d = s.data; d.analyses = d.analyses || [];
-          let a = d.analyses.find((x) => x.t === an); if (!a) { a = { id: M.uuid(), t: an, lab: '', st: 0, d: [d.date] }; d.analyses.push(a); }
-          a.res = Object.fromEntries(Object.entries(r).filter(([k, v]) => k !== col && String(v).trim()));
-          for (let i = a.st + 1; i <= 3; i++) a.d[i] = a.d[i] || today(); a.st = 3;
-          if (fmeta && !(a.files || []).some((x) => x.path === fmeta.path)) (a.files = a.files || []).push(fmeta);
-          touched.add(s.id);
+        go.disabled = true; go.textContent = 'Guardando…';
+        const tpl = P(pid).meta.tpl; let metaCh = false;
+        if (!tpl.analyses.includes(an)) { tpl.analyses.push(an); metaCh = true; }
+        // registros nuevos para códigos que no están (muestras de otros autores, etc.)
+        let created = 0;
+        if (create && missCodes.length) {
+          const fm = guessMap(tb, fieldsOf(pid)), refCol = tb.head.find((h) => /^(reference|referencia|ref|fuente|source|autor|author)/.test(squash(h)));
+          const zm = tb.head.join(' ').match(/(?:utm|zona|zone)\s*(\d{1,2})/i), zone = zm ? +zm[1] : 19;
+          if (refCol && !tpl.fields.some((f) => f.k === 'x:Referencia')) { tpl.fields.push({ k: 'x:Referencia', l: 'Referencia' }); metaCh = true; }
+          for (const c of missCodes) {
+            const r = missRows.find((x) => String(x[col]).trim() === c), d = { code: c, date: '', lat: '', lon: '', alt: '', analyses: [], photos: [], x: {}, by: user.id, parent: '' };
+            let E = NaN, N = NaN;
+            for (const [h, k] of Object.entries(fm)) { const v = r[h]; if (!v || h === col) continue; if (k === 'lat' || k === 'lon') d[k] = parseCoord(v); else if (k === 'utmE') E = parseFloat(v); else if (k === 'utmN') N = parseFloat(v); else if (['unit', 'litho', 'desc', 'strike', 'where', 'alt'].includes(k)) d[k] = d[k] || v; }
+            if (E > 100000 && N > 1000000 && (d.lat === '' || d.lat == null)) { const [la, lo] = utmToLatLon(E, N, zone, true); d.lat = +la.toFixed(6); d.lon = +lo.toFixed(6); }
+            if (refCol && r[refCol]) d.x.Referencia = r[refCol];
+            putItem(pid, 'sample', d); created++;
+          }
+          codes = byCode();
         }
-        touched.forEach((sid) => putItem(pid, 'sample', cache.items[sid].data, sid));
-        logAct(pid, `asoció resultados de ${an} a ${touched.size} registros`); toast(`Resultados en ${touched.size} registros`); location.hash = `#/p/${pid}`;
+        if (metaCh && !cache.queue.some((x) => x.t === 'meta' && x.p === pid)) cache.queue.push({ t: 'meta', p: pid });
+        let fmeta = null;
+        if ($('#r-file').checked && file) fmeta = await storeFile(pid, new Uint8Array(await file.arrayBuffer()), file.name, file.type);
+        const groups = new Map();
+        for (const r of tb.rows) { const s = codes.get(squash(r[col])); if (!s) continue; if (!groups.has(s.id)) groups.set(s.id, []); groups.get(s.id).push(r); }
+        const cols = tb.head.filter((h) => h !== col);
+        for (const [sid, rows] of groups) {
+          const s = cache.items[sid], d = s.data; d.analyses = d.analyses || [];
+          let a = d.analyses.find((x) => x.t === an); if (!a) { a = { id: M.uuid(), t: an, lab: '', st: 0, d: [d.date || today()] }; d.analyses.push(a); }
+          const used = cols.filter((h) => rows.some((r) => String(r[h] ?? '').trim()));
+          a.tables = (a.tables || []).filter((t) => t.src !== src);
+          a.tables.push({ src, cols: used, rows: rows.map((r) => used.map((h) => r[h] ?? '')) });
+          if (rows.length === 1) a.res = Object.fromEntries(used.map((h) => [h, rows[0][h]]).filter(([, v]) => String(v).trim()));
+          for (let i = a.st + 1; i <= 3; i++) a.d[i] = a.d[i] || today(); a.st = 3;
+          if (fmeta && !(a.files || []).some((x) => x.name === fmeta.name)) (a.files = a.files || []).push(fmeta);
+          putItem(pid, 'sample', d, sid);
+        }
+        logAct(pid, `asoció resultados de ${an} (${src}) a ${groups.size} registros${created ? `; creó ${created}` : ''}`);
+        toast(`Resultados en ${groups.size} registros${created ? ` · ${created} nuevos` : ''}`); location.hash = `#/p/${pid}`;
       });
     };
     draw();
