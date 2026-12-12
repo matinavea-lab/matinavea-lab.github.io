@@ -207,8 +207,10 @@
   function mas() {
     view.innerHTML = `<h2 class="sec">Mapa y más</h2>${IMGS.map(([t, imgs, d], i) => `<button class="row" data-img="${i}"><img src="img/${imgs[0]}.webp" alt="" loading="lazy"><div><b>${esc(t)}</b>${d ? `<span>${esc(d)}</span>` : ''}</div></button>`).join('')}
       <h2 class="sec">Salas de las charlas</h2><div class="rooms">${D.rooms.map((r) => `<div><b>${esc((ROOM[r] || [r])[0])}</b><span>${esc(r)} · edificio ${(ROOM[r] || [])[1]}</span></div>`).join('')}</div>
+      <button class="row" id="see-news"><div><b>Novedades</b><span>Lo que ha cambiado en la app</span></div></button>
       <p class="note">Programa tomado del documento oficial del XVII Congreso Geológico Chileno. Si ves un error, avisa a quien te compartió la app. Hecha por matinavea-lab; no es una app oficial del congreso.</p>`;
     $$('[data-img]').forEach((b) => b.addEventListener('click', () => { const [t, imgs] = IMGS[+b.dataset.img]; openImages(t, imgs); }));
+    $('#see-news').addEventListener('click', () => window.showNews && window.showNews({ all: true }));
   }
 
   // ---------- detalle ----------
@@ -257,5 +259,6 @@
   // refrescar "Ahora" cada minuto
   setInterval(() => { if (st.tab === 'ahora' && $('#sheet').hidden) render(); }, 60000);
   render();
+  if (window.showNews) window.showNews();
   if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 })();

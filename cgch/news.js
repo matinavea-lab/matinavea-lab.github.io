@@ -1,0 +1,53 @@
+// Novedades de cada actualización. Para agregar una: ponerla arriba de la lista, con fecha (id) más reciente.
+(() => {
+  const SEEN = 'cgch-news-seen';
+  const NEWS = [
+    { id: '2026-12-12', title: 'Nueva cara y programa más completo', items: [
+      ['Colores nuevos', 'Paleta cálida de beige, durazno y siena, también en modo oscuro.'],
+      ['Diseño más limpio', 'Menos cajas y globos: las charlas se separan con líneas finas y se leen mejor.'],
+      ['5 charlas que faltaban', 'Estaban en la grilla diaria del programa pero no en el listado por sesión. Ya aparecen en Charlas y en Ahora.'],
+      ['Novedades', 'Cada vez que la app cambie verás este aviso. Puedes volver a verlo en Mapa y más.'],
+    ] },
+  ];
+  let firstVisit = false; try { firstVisit = !localStorage.getItem('cgch26') && !localStorage.getItem(SEEN); } catch (e) {}
+  const CSS = `
+.news-dlg { border: 0; padding: 0; background: transparent; max-width: min(420px, calc(100vw - 32px)); width: 100%; color: var(--ink); }
+.news-dlg::backdrop { background: rgba(40,20,10,.45); }
+.news-card { position: relative; background: var(--bg); border-radius: 18px; padding: 22px 20px 18px; max-height: 80vh; overflow-y: auto; }
+.news-x { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border: 0; background: none; color: var(--muted); font: 400 24px/1 system-ui, sans-serif; }
+.news-tag { font-size: 13px; color: var(--primary); font-weight: 600; margin: 0 40px 4px 0; }
+.news-card h2 { font-size: 21px; line-height: 1.25; margin: 0 40px 10px 0; font-weight: 600; }
+.news-list { list-style: none; margin: 0; padding: 0; }
+.news-list li { padding: 10px 0; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.4; }
+.news-list b { display: block; font-weight: 600; }
+.news-list span { color: var(--muted); font-size: 14px; }
+.news-more { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+.news-x:focus:not(:focus-visible) { outline: none; }
+.news-ok { display: block; width: 100%; margin-top: 16px; border: 0; border-radius: 999px; padding: 12px 16px; font: inherit; font-weight: 600; background: var(--primary); color: var(--on-primary); }`;
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const setSeen = () => { try { localStorage.setItem(SEEN, NEWS[0].id); } catch (e) {} };
+  const fmt = (id) => { const [y, m, d] = id.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('es-CL', { day: 'numeric', month: 'long' }); };
+  const body = (e) => `<ul class="news-list">${e.items.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')}</ul>`;
+  function open(list, all) {
+    if (!document.getElementById('news-css')) { const s = document.createElement('style'); s.id = 'news-css'; s.textContent = CSS; document.head.appendChild(s); }
+    let dlg = document.getElementById('news-dlg');
+    if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'news-dlg'; dlg.className = 'news-dlg'; document.body.appendChild(dlg); }
+    dlg.innerHTML = `<div class="news-card"><button class="news-x" type="button" aria-label="Cerrar">×</button>
+      ${all ? `<p class="news-tag">Novedades</p><h2>Cambios en la app</h2>${list.map((e) => `<p class="news-tag" style="margin-top:16px">${fmt(e.id)} · ${esc(e.title)}</p>${body(e)}`).join('')}`
+        : `<p class="news-tag">Nuevo · ${fmt(list[0].id)}</p><h2>${esc(list[0].title)}</h2>${body(list[0])}${list.length > 1 ? `<p class="news-more">Y ${list.length - 1} ${list.length === 2 ? 'novedad anterior' : 'novedades anteriores'} en Mapa y más → Novedades.</p>` : ''}`}
+      <button class="news-ok" type="button">Entendido</button></div>`;
+    const close = () => { setSeen(); dlg.close(); };
+    dlg.querySelector('.news-x').onclick = close; dlg.querySelector('.news-ok').onclick = close;
+    dlg.oncancel = setSeen; dlg.onclick = (e) => { if (e.target === dlg) close(); };
+    if (!dlg.open) dlg.showModal();
+  }
+  window.showNews = ({ all = false } = {}) => {
+    if (!NEWS.length) return;
+    if (all) return open(NEWS, true);
+    if (firstVisit) return setSeen(); // quien recién llega no necesita novedades
+    let seen = ''; try { seen = localStorage.getItem(SEEN) || ''; } catch (e) {}
+    const fresh = NEWS.filter((e) => e.id > seen);
+    if (fresh.length) setTimeout(() => { if ($sheetClosed()) open(fresh, false); }, 900);
+  };
+  const $sheetClosed = () => { const s = document.getElementById('sheet'); return !s || s.hidden; };
+})();
