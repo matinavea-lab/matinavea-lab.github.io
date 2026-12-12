@@ -2,6 +2,9 @@
 (() => {
   const SEEN = 'cgch-news-seen';
   const NEWS = [
+    { id: '2026-12-12c', title: 'Avisos en iPhone', items: [
+      ['Instala la app primero', 'En iPhone los avisos solo funcionan con la app en tu pantalla de inicio: Compartir → Agregar a inicio, y ábrela desde ese ícono. En Mi agenda verás los pasos.'],
+    ] },
     { id: '2026-12-12b', title: 'Avisos y cómo llegar a cada sala', items: [
       ['Avisos antes de cada charla', 'En Mi agenda toca Activar: te llega una notificación 5, 10 o 15 min antes de cada charla marcada, y antes de la sesión de tus pósters, aunque la app esté cerrada. En iPhone, primero agrega la app a tu pantalla de inicio.'],
       ['Ir a la sala', 'En cada charla toca "Ir a la sala": un mapa del campus marca la ruta a pie y cuántos minutos te toma.'],

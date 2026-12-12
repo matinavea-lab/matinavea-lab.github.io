@@ -214,3 +214,5 @@ mark { background: color-mix(in srgb, var(--star) 35%, transparent); color: inhe
 .r-info b { color: var(--primary); }
 #r-svg .p, #r-svg .rl, #r-svg .rl-bg { vector-effect: non-scaling-stroke; }
 #r-svg .walker, #r-svg .me { transform-box: fill-box; transform-origin: center; }
+.push.ios { display: block; box-shadow: inset 3px 0 0 var(--primary); padding-left: 12px; }
+.push.ios span b { display: inline; font-size: inherit; color: var(--ink); }

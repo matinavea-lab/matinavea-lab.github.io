@@ -97,6 +97,7 @@
       st.push = false; save(); toast('Avisos desactivados'); render();
     }
     function box() {
+      if (isIOS && !standalone()) return `<div class="push ios"><div><b>Avisos antes de cada charla</b><span>En iPhone solo funcionan con la app en tu pantalla de inicio: toca <b>Compartir</b> (el cuadrado con flecha) → <b>Agregar a inicio</b>, y abre la app desde ese ícono. Ahí podrás activarlos.</span></div></div>`;
       const n = on() ? items().length : 0;
       return `<div class="push"><div><b>Avisos antes de cada charla</b><span>${on() ? `${n} ${n === 1 ? 'aviso' : 'avisos'} · <select id="push-lead" aria-label="Minutos de anticipación">${[5, 10, 15].map((m) => `<option value="${m}" ${(st.lead || 10) === m ? 'selected' : ''}>${m} min antes</option>`).join('')}</select>` : 'Te llega una notificación aunque tengas la app cerrada.'}</span></div><button class="btn ${on() ? 'ghost' : ''}" id="push-tg">${on() ? 'Desactivar' : 'Activar'}</button></div>`;
     }
