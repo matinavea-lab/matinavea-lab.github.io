@@ -18,7 +18,7 @@
 <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/splash-828x1792.png?v=3">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=3">
 <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 <script>
 try { var t = localStorage.getItem('sigma-fit-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
   var light = t === 'light';
@@ -29,7 +29,7 @@ try { var t = localStorage.getItem('sigma-fit-theme'); if (t === 'light' || t ==
 <script data-goatcounter="https://matinavea.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
 <body>
-<div id="splash" style="background:var(--bg);color:var(--text)" aria-hidden="true"><img src="icons/icon-192.png?v=3" alt=""><span>Sigma Fit</span></div>
+<div id="splash" style="background:#000000" aria-hidden="true"><svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="26" fill="#141414"/><g class="sp-sym"><g fill="none" stroke="#16B981" stroke-width="2.2" stroke-linecap="round"><path d="M55 19h10"/><path d="M53 15v8M67 15v8"/><path d="M50.5 16.8v4.4M69.5 16.8v4.4"/><path d="M48.5 18v2M71.5 18v2"/></g></g><g fill="none" stroke="#ECE4D4" stroke-width="2.1" stroke-linecap="round" class="sp-top"><path d="M12 46.5 C30 45 42 38.5 60 38.3 C78 38.2 92 42.5 108 41.5"/><path d="M12 61.5 C28 60 40 47 58 46.2 C76 45.4 90 50 108 48.5"/></g><g fill="none" stroke="#ECE4D4" stroke-width="2.1" stroke-linecap="round" class="sp-bot"><path d="M12 85.5 C30 84 46 88 62 85 C78 82 92 74 108 73"/><path d="M12 93 C30 92 46 97.5 64 95 C82 92.5 94 88 108 88"/></g><g class="sp-clast"><path fill="#16B981" d="M12 76.5 L30 74 C37 73 41 64 50 58 C56 54 64 52.6 70.5 54.2 C74.5 55.2 77.5 55 82 54.3 L108 51 L108 55.8 L84 59.6 C80 60.4 78.5 62 76.5 65.5 C72.5 73 64.5 80 56 81.6 C50 82.6 44 80.6 38 80.4 L12 82 Z"/></g></svg><span>Sigma Fit</span></div>
 
 <header class="top">
   <h1 id="title">Hoy</h1>
@@ -82,9 +82,9 @@ try { var t = localStorage.getItem('sigma-fit-theme'); if (t === 'light' || t ==
 <script src="vendor/supabase.js?v=5"></script>
 <script src="data.js?v=5"></script>
 <script src="images.js?v=5"></script>
-<script src="news.js?v=5"></script>
+<script src="news.js?v=6"></script>
 <script src="app.js?v=18"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
-<script>addEventListener('load',function(){setTimeout(function(){var s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(function(){s.remove()},500)}},300)});</script>
+<script>(function(){var t0=Date.now();function go(){setTimeout(function(){var s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(function(){s.remove()},450)}},Math.max(150,1400-(Date.now()-t0)))}if(document.readyState==='complete')go();else addEventListener('load',go)})();</script>
 </body>
 </html>

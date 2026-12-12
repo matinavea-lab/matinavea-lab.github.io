@@ -3,6 +3,9 @@
   const APP = 'Novedades de Deltask';
   const SEEN = 'phi-news-seen';
   const NEWS = [
+    { id: '2026-12-11e', title: 'Una entrada con movimiento', items: [
+      ['Cizalle sinestral', 'Al abrir Deltask, las líneas de foliación se deslizan (las de arriba hacia la izquierda, las de abajo hacia la derecha) y el porfiroclasto rota, como en una zona de cizalle.'],
+    ] },
     { id: '2026-12-11d', title: 'Subtareas más prácticas', items: [
       ['Se completa sola', 'Al marcar la última subtarea, la tarea queda hecha. Si desmarcas una, se reabre.'],
       ['% de avance', 'Junto al nombre de cada tarea ves el porcentaje de subtareas listas.'],
