@@ -1,7 +1,7 @@
-@font-face { font-family: 'Raleway'; font-weight: 400; font-display: swap; src: url('fonts/raleway-400.woff2') format('woff2'); }
-@font-face { font-family: 'Raleway'; font-weight: 500; font-display: swap; src: url('fonts/raleway-500.woff2') format('woff2'); }
-@font-face { font-family: 'Raleway'; font-weight: 600; font-display: swap; src: url('fonts/raleway-600.woff2') format('woff2'); }
-@font-face { font-family: 'Raleway'; font-weight: 700; font-display: swap; src: url('fonts/raleway-700.woff2') format('woff2'); }
+@font-face { font-family: 'Raleway'; font-weight: 400; font-display: swap; src: url('../fonts/raleway-400.woff2') format('woff2'); }
+@font-face { font-family: 'Raleway'; font-weight: 500; font-display: swap; src: url('../fonts/raleway-500.woff2') format('woff2'); }
+@font-face { font-family: 'Raleway'; font-weight: 600; font-display: swap; src: url('../fonts/raleway-600.woff2') format('woff2'); }
+@font-face { font-family: 'Raleway'; font-weight: 700; font-display: swap; src: url('../fonts/raleway-700.woff2') format('woff2'); }
 /* Paleta: Beige F5F5DC · Wheat FADFBB · Peach FEC89A · Sandy FFA85D · Burnt sienna EB7347 */
 :root {
   --bg: #F5F5DC; --surface: #FFFDF3; --soft: #FADFBB; --ink: #3A2318; --muted: #80604C; --line: #EFD9B6;
