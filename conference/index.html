@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Conference</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Los congresos a los que puedes asistir, con su programa completo en el teléfono.">
+<meta name="theme-color" content="#2D3250">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Conference">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+@font-face { font-family: 'Raleway'; font-weight: 400; font-display: swap; src: url('fonts/raleway-400.woff2') format('woff2'); }
+@font-face { font-family: 'Raleway'; font-weight: 600; font-display: swap; src: url('fonts/raleway-600.woff2') format('woff2'); }
+@font-face { font-family: 'Raleway'; font-weight: 700; font-display: swap; src: url('fonts/raleway-700.woff2') format('woff2'); }
+:root { --bg: #2D3250; --ink: #FFFFFF; --muted: #AEB3DA; --line: #454A70; --soft: #424769; --primary: #F9B17A; --on-primary: #2D3250; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Raleway', -apple-system, system-ui, sans-serif; font-variant-numeric: lining-nums tabular-nums; line-height: 1.4; -webkit-font-smoothing: antialiased; }
+main { max-width: 640px; margin: 0 auto; padding: calc(28px + env(safe-area-inset-top)) 20px calc(32px + env(safe-area-inset-bottom)); }
+header { display: flex; align-items: center; gap: 12px; }
+header img { border-radius: 10px; }
+h1 { font-size: 30px; font-weight: 700; margin: 0; letter-spacing: -.01em; }
+.lead { color: var(--muted); margin: 10px 0 24px; font-size: 15px; }
+h2 { font-size: 14px; font-weight: 600; color: var(--muted); margin: 28px 0 0; padding-bottom: 8px; border-bottom: 1px solid #676FAD; }
+.ev { display: block; color: inherit; text-decoration: none; padding: 18px 0; border-bottom: 1px solid var(--line); }
+.ev:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
+.status { font-size: 13px; font-weight: 600; color: var(--primary); margin: 0 0 4px; display: flex; align-items: center; gap: 6px; }
+.status.live::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+.ev h3 { font-size: 20px; font-weight: 600; margin: 0; line-height: 1.25; }
+.ev .when { color: var(--muted); font-size: 14.5px; margin: 6px 0 0; }
+.ev .go { display: inline-block; margin-top: 12px; font-size: 14.5px; font-weight: 600; color: var(--on-primary); background: var(--primary); border-radius: 999px; padding: 8px 16px; }
+.ev.past .status, .ev.past h3 { color: var(--muted); }
+.ev.past .go { background: none; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
+.empty { color: var(--muted); font-size: 14px; padding: 14px 0; }
+.foot { color: var(--muted); font-size: 12.5px; margin-top: 32px; }
+</style>
+</head>
+<body>
+<main>
+  <header><img src="icons/logo.svg" alt="" width="44" height="44"><h1>Conference</h1></header>
+  <p class="lead">Tus congresos en el teléfono: programa, agenda, avisos y cómo llegar a cada sala.</p>
+  <div id="list"></div>
+  <p class="foot">Hecha por matinavea-lab. No es una app oficial de ningún congreso.</p>
+</main>
+<script>
+// Eventos: para agregar uno, sumar un objeto a la lista (fechas en hora local del evento).
+const EVENTS = [
+  { name: 'XVII Congreso Geológico Chileno', short: 'CGCh - 2026', city: 'Valdivia, Chile', start: '2026-12-13', end: '2026-12-18', url: '../cgch/?desde=conference' },
+];
+(() => {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
+  const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+  const fmt = (d, o) => new Date(d + 'T12:00:00').toLocaleDateString('es-CL', o);
+  const range = (e) => {
+    const [a, b] = [new Date(e.start + 'T12:00:00'), new Date(e.end + 'T12:00:00')];
+    return a.getMonth() === b.getMonth() ? `${a.getDate()}–${b.getDate()} de ${fmt(e.end, { month: 'long', year: 'numeric' })}` : `${fmt(e.start, { day: 'numeric', month: 'short' })} – ${fmt(e.end, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  };
+  const status = (e) => {
+    if (today > e.end) return ['Terminó', ''];
+    if (today >= e.start) { const n = days(e.start, today) + 1, t = days(e.start, e.end) + 1; return [`En curso · día ${n} de ${t}`, 'live']; }
+    const n = days(today, e.start);
+    return [n === 1 ? 'Empieza mañana' : `Faltan ${n} días`, ''];
+  };
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const card = (e, past) => { const [s, c] = status(e); return `<a class="ev ${past ? 'past' : ''}" href="${esc(e.url)}"><p class="status ${c}">${s}</p><h3>${esc(e.name)}</h3><p class="when">${esc(range(e))} · ${esc(e.city)}</p><span class="go">${past ? 'Ver programa' : 'Abrir programa'}</span></a>`; };
+  const up = EVENTS.filter((e) => today <= e.end).sort((a, b) => a.start.localeCompare(b.start));
+  const past = EVENTS.filter((e) => today > e.end).sort((a, b) => b.start.localeCompare(a.start));
+  document.getElementById('list').innerHTML = `<h2>Próximos y en curso</h2>${up.length ? up.map((e) => card(e)).join('') : '<p class="empty">No hay eventos próximos por ahora.</p>'}${past.length ? `<h2>Eventos pasados</h2>${past.map((e) => card(e, true)).join('')}` : ''}`;
+  if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+})();
+</script>
+</body>
+</html>

@@ -2,6 +2,10 @@
 (() => {
   const SEEN = 'cgch-news-seen';
   const NEWS = [
+    { id: '2026-12-12e', title: 'Ahora dentro de Conference', items: [
+      ['Conference', 'Esta app ahora es parte de Conference, la lista de congresos a los que puedes ir. Si entraste desde ahí, la flecha arriba a la izquierda te lleva de vuelta.'],
+      ['Nada cambia aquí', 'Tu agenda, tus notas, los avisos y el link de siempre siguen funcionando igual.'],
+    ] },
     { id: '2026-12-12d', title: 'Tema nuevo y mucho más', items: [
       ['Tema nuevo', 'Azul noche con letra Raleway, y un ícono con el símbolo de rumbo y manteo.'],
       ['Plenarias y conferencias especiales', 'Ahora son charlas: puedes buscarlas, marcarlas con ★ y recibir su aviso.'],

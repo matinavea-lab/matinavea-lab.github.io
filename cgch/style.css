@@ -236,3 +236,7 @@ body { font-variant-numeric: lining-nums tabular-nums; }
 .push-b { display: flex; gap: 6px; flex: none; }
 .d-item.sess { grid-template-columns: 64px 1fr auto; }
 .d-item.sess i { color: var(--muted); font-style: normal; font-size: 12.5px; }
+
+.to-conf { display: grid; place-items: center; width: 30px; height: 34px; margin-left: -8px; color: var(--muted); }
+.to-conf svg { width: 22px; height: 22px; }
+.to-conf[hidden] { display: none; }

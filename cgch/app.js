@@ -400,6 +400,8 @@
   render();
   if (window.showNews) window.showNews();
   Push.later(2000);
+  // si llegó desde Conference, mostrar la flecha para volver a la lista
+  try { if (new URLSearchParams(location.search).has('desde')) { sessionStorage.setItem('cgch-conf', '1'); localStorage.setItem('cgch-conf', '1'); history.replaceState(null, '', location.pathname + location.search.replace(/[?&]desde=[^&]*/, '').replace(/^&/, '?')); } if (localStorage.getItem('cgch-conf')) $('#to-conf').hidden = false; } catch (e) {}
   const agp = new URLSearchParams(location.search).get('ag'); if (agp) { history.replaceState(null, '', location.pathname); setTimeout(() => importAgenda(agp), 300); }
   const ab = new URLSearchParams(location.search).get('abrir'); if (ab && byId[ab]) { openItem(ab); history.replaceState(null, '', location.pathname); }
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { const u = e.data && e.data.open; if (u) { const id = new URL(u, location.href).searchParams.get('abrir'); if (id && byId[id]) openItem(id); } });
