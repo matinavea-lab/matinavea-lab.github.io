@@ -79,9 +79,8 @@
       const app = el.dataset.usageFor;
       const [all, week, month] = await Promise.all([visits(app), visits(app, 'week'), visits(app, 'month')]);
       const acc = st ? st[app] : null, parts = [];
-      if (all != null) parts.push(plural(all, 'visita', 'visitas'));
-      if (week != null && all) parts.push(`${nf(week)} en 7 días`);
-      if (month != null && all) parts.push(`${nf(month)} en 30 días`);
+      // solo mostrar lo que agrega información: si todo fue esta semana, no repetir la misma cifra
+      if (all != null) parts.push(all && week != null && week < all ? `${plural(all, 'visita', 'visitas')} (${nf(week)} esta semana)` : plural(all, 'visita', 'visitas'));
       if (acc != null) parts.push(plural(acc, 'persona con cuenta', 'personas con cuenta'));
       el.textContent = parts.join(' · ');
       return { all, week, month };
@@ -93,18 +92,19 @@
     const sec = $('#uso'); if (sec) sec.hidden = false;
     const cells = [
       [sum('all'), 'veces que se abrieron las apps', 'desde que empezamos a contar'],
-      [sum('week'), 'en los últimos 7 días', sum('month') != null ? `${nf(sum('month'))} en 30 días` : ''],
+      ...(sum('week') != null && sum('week') < sum('all') ? [[sum('week'), 'en los últimos 7 días', sum('month') != null && sum('month') > sum('week') && sum('month') < sum('all') ? `${nf(sum('month'))} en 30 días` : '']] : []),
       [st && st.total != null ? st.total : null, st && st.total === 1 ? 'persona con cuenta' : 'personas con cuenta', 'una cuenta sirve para todas'],
-      [home, 'visitas a esta página', homeWeek ? `${nf(homeWeek)} esta semana` : ''],
+      [home, 'visitas a esta página', homeWeek && homeWeek < home ? `${nf(homeWeek)} esta semana` : ''],
     ].filter(([v]) => v != null);
+    const hist = APPS.some((x) => x.week != null && x.all && x.week < x.all);
     const maxAll = Math.max(1, ...APPS.map((x) => x.all || 0)), maxAcc = Math.max(1, ...APPS.map((x) => x.acc || 0));
-    const bar = (x) => { const w = x.week || 0, m = Math.max(0, (x.month || 0) - w), o = Math.max(0, (x.all || 0) - (x.month || 0)); const t = maxAll;
+    const bar = (x) => { if (!hist) return `<span class="sbar"><i style="width:${(x.all || 0) / maxAll * 100}%;background:${x.color}"></i></span>`; const w = x.week || 0, m = Math.max(0, (x.month || 0) - w), o = Math.max(0, (x.all || 0) - (x.month || 0)); const t = maxAll;
       return `<span class="sbar" role="img" aria-label="${esc(x.name)}: ${nf(x.all || 0)} visitas, ${nf(w)} en 7 días, ${nf(x.month || 0)} en 30 días"><i style="width:${w / t * 100}%;background:${x.color}"></i><i style="width:${m / t * 100}%;background:${x.color};opacity:.55"></i><i style="width:${o / t * 100}%;background:${x.color};opacity:.22"></i></span>`; };
     total.innerHTML = `<div class="stats-strip">${cells.map(([v, l, sub]) => `<div><b>${nf(v)}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ''}</div>`).join('')}</div>
       <div class="stats-grid">
-        <figure class="chart"><figcaption><b>Visitas por app</b><span>El tramo más intenso es la última semana; el más claro, lo anterior a 30 días.</span></figcaption>
+        <figure class="chart"><figcaption><b>Visitas por app</b><span>${hist ? 'El tramo más intenso es la última semana; el más claro, lo anterior a 30 días.' : 'Cuántas veces se abrió cada app.'}</span></figcaption>
           ${APPS.map((x) => `<div class="crow"><span class="cname"><img src="${x.id}.svg?v=2" alt="">${esc(x.name)}</span>${bar(x)}<span class="cval">${nf(x.all || 0)}</span></div>`).join('')}
-          <p class="legend"><span><i class="k1"></i>7 días</span><span><i class="k2"></i>8 a 30 días</span><span><i class="k3"></i>antes</span></p></figure>
+          ${hist ? '<p class="legend"><span><i class="k1"></i>7 días</span><span><i class="k2"></i>8 a 30 días</span><span><i class="k3"></i>antes</span></p>' : ''}</figure>
         ${st ? `<figure class="chart"><figcaption><b>Personas con cuenta</b><span>Quienes guardan sus datos en la nube, cifrados. Sin cuenta también se puede usar todo.</span></figcaption>
           ${APPS.map((x) => `<div class="crow"><span class="cname"><img src="${x.id}.svg?v=2" alt="">${esc(x.name)}</span><span class="sbar"><i style="width:${(x.acc || 0) / maxAcc * 100}%;background:${x.color}"></i></span><span class="cval">${nf(x.acc || 0)}</span></div>`).join('')}</figure>` : ''}
         <figure class="chart wide" id="daily" hidden><figcaption><b>Visitas de cada día</b><span>Últimas dos semanas, sumando las tres apps.</span></figcaption><div class="daily"></div></figure>
