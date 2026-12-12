@@ -2,8 +2,8 @@
 (() => {
   const SEEN = 'cgch-news-seen';
   const NEWS = [
-    { id: '2026-12-12d', title: 'Rumbo: nuevo nombre y mucho más', items: [
-      ['Nuevo nombre y tema', 'La app ahora se llama Rumbo, con tema azul noche y letra Raleway.'],
+    { id: '2026-12-12d', title: 'Tema nuevo y mucho más', items: [
+      ['Tema nuevo', 'Azul noche con letra Raleway, y un ícono con el símbolo de rumbo y manteo.'],
       ['Plenarias y conferencias especiales', 'Ahora son charlas: puedes buscarlas, marcarlas con ★ y recibir su aviso.'],
       ['Actividades y reuniones', 'Acreditación, ceremonias, foto oficial, documental, cena, teatro y reuniones están en Mapa y más, y se pueden agregar a tu agenda.'],
       ['Mis notas', 'Cada charla tiene un espacio para tus apuntes. Desde Mi agenda puedes compartirlos todos.'],

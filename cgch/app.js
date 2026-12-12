@@ -392,7 +392,7 @@
     if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     location.href = 'https://wa.me/?text=' + encodeURIComponent(text);
   }
-  $('#share').addEventListener('click', () => shareText(`Rumbo: el programa del XVII Congreso Geológico Chileno en el teléfono: busca charlas y pósters por tema, autor o sala, arma tu agenda y mira qué pasa en cada sala ahora.\n${LINK}\n(Se instala con Compartir → Agregar a inicio)`));
+  $('#share').addEventListener('click', () => shareText(`El programa del XVII Congreso Geológico Chileno en el teléfono: busca charlas y pósters por tema, autor o sala, arma tu agenda y mira qué pasa en cada sala ahora.\n${LINK}\n(Se instala con Compartir → Agregar a inicio)`));
   function go(tab) { st.tab = tab; save(); window.scrollTo(0, 0); render(); }
   $$('.tabs button').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
   // refrescar "Ahora" cada minuto
