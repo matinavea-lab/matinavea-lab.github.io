@@ -2,6 +2,12 @@
 (() => {
   const SEEN = 'cgch-news-seen';
   const NEWS = [
+    { id: '2026-12-12b', title: 'Avisos y cómo llegar a cada sala', items: [
+      ['Avisos antes de cada charla', 'En Mi agenda toca Activar: te llega una notificación 5, 10 o 15 min antes de cada charla marcada, y antes de la sesión de tus pósters, aunque la app esté cerrada. En iPhone, primero agrega la app a tu pantalla de inicio.'],
+      ['Ir a la sala', 'En cada charla toca "Ir a la sala": un mapa del campus marca la ruta a pie y cuántos minutos te toma.'],
+      ['Desde donde estés', 'La ruta parte de la sala de tu charla anterior, del edificio que elijas o de tu ubicación GPS.'],
+      ['Mapa del campus', 'En Mapa y más → Cómo llegar a cada edificio, toca un número para ver la ruta.'],
+    ] },
     { id: '2026-12-12', title: 'Nueva cara y programa más completo', items: [
       ['Colores nuevos', 'Paleta cálida de beige, durazno y siena, también en modo oscuro.'],
       ['Diseño más limpio', 'Menos cajas y globos: las charlas se separan con líneas finas y se leen mejor.'],

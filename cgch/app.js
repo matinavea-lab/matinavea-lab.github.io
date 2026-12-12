@@ -44,9 +44,68 @@
     st.stars = starred(id) ? st.stars.filter((x) => x !== id) : st.stars.concat(id); save();
     $$(`[data-star="${id}"]`).forEach((b) => { b.classList.toggle('on', starred(id)); b.setAttribute('aria-pressed', starred(id)); });
     if (st.tab === 'agenda') render();
+    Push.later();
     const it = byId[id]; if (starred(id) && it.kind === 'talk') { const c = clashes(it); toast(c.length ? `Agregada · choca con ${c.length} ${c.length === 1 ? 'otra charla' : 'otras charlas'} de tu agenda` : 'Agregada a tu agenda'); }
   }
   const clashes = (t) => st.stars.map((id) => byId[id]).filter((x) => x && x.kind === 'talk' && x.id !== t.id && x.day === t.day && x.start < t.end && t.start < x.end);
+
+  // ---------- avisos push antes de cada charla ----------
+  const Push = (() => {
+    const SB = 'https://vlkozhwajjfdrqrermzt.supabase.co', KEY = 'sb_publishable_GOLZZ8gigevPvxHzzG081g_oUQZpNnQ';
+    const VAPID = 'BIHNsdFPlGK5jNIAM1mQdDu9pp3nPPGSztA1lMDX_zNcZFzTXnENQb7mEVSVaaEpvLBzHnxDHa5oVdQj_ZOTM7E';
+    const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    const on = () => st.push && supported() && Notification.permission === 'granted';
+    const dev = () => { if (!st.dev) { st.dev = crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16)); save(); } return st.dev; };
+    const urlB64 = (b) => { const pd = '='.repeat((4 - (b.length % 4)) % 4); const r = atob((b + pd).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, (c) => c.charCodeAt(0)); };
+    const at = (day, min) => new Date(`2026-12-${day}T${hm(min)}:00-03:00`).toISOString();
+    function items() {
+      const lead = st.lead || 10, out = [];
+      for (const id of st.stars) {
+        const x = byId[id]; if (!x) continue;
+        if (x.kind === 'talk') out.push({ at: at(x.day, x.start - lead), title: `En ${lead} min · ${x.short} (edificio ${x.bld})`, body: x.ti, tag: 'cgch-' + x.id });
+        else for (const d of x.days) out.push({ at: at(d, 960 - lead), title: `Pósters en ${lead} min · ${x.zone.replace('Edificio ', '')}`, body: `Póster ${x.n}: ${x.ti}`, tag: 'cgch-' + x.id });
+      }
+      return out.filter((i) => new Date(i.at) > new Date()).slice(0, 300);
+    }
+    async function sub() {
+      const reg = await navigator.serviceWorker.ready;
+      let s = await reg.pushManager.getSubscription();
+      if (!s) s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(VAPID) });
+      return s.toJSON();
+    }
+    async function send(list) {
+      const j = await sub();
+      const r = await fetch(`${SB}/rest/v1/rpc/cgch_sync`, { method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ dev: dev(), ep: j.endpoint, k: j.keys.p256dh, a: j.keys.auth, items: list }) });
+      if (!r.ok) throw new Error(await r.text());
+      st.pushSync = Date.now(); save();
+      return r.json();
+    }
+    let tm;
+    function later(ms = 1500) { clearTimeout(tm); if (!on()) return; tm = setTimeout(() => send(items()).catch(() => { st.pushDirty = 1; save(); }), ms); }
+    addEventListener('online', () => later(500));
+    async function enable() {
+      if (!supported()) { toast(isIOS && !standalone() ? 'En iPhone, primero agrega la app a tu pantalla de inicio (Compartir → Agregar a inicio) y ábrela desde ahí' : 'Este navegador no permite avisos'); return; }
+      if ((await Notification.requestPermission()) !== 'granted') { toast('Sin permiso de notificaciones no puedo avisarte'); return; }
+      try { st.push = true; save(); const n = await send(items()); toast(n ? `Listo: ${n} ${n === 1 ? 'aviso programado' : 'avisos programados'}` : 'Avisos activados; marca charlas con ★'); }
+      catch (e) { st.push = false; save(); toast('No se pudieron activar los avisos. Revisa tu conexión.'); }
+      render();
+    }
+    async function disable() {
+      try { if (supported()) { const reg = await navigator.serviceWorker.ready; const s = await reg.pushManager.getSubscription(); if (s) { await send([]); await s.unsubscribe(); } } } catch (e) {}
+      st.push = false; save(); toast('Avisos desactivados'); render();
+    }
+    function box() {
+      const n = on() ? items().length : 0;
+      return `<div class="push"><div><b>Avisos antes de cada charla</b><span>${on() ? `${n} ${n === 1 ? 'aviso' : 'avisos'} · <select id="push-lead" aria-label="Minutos de anticipación">${[5, 10, 15].map((m) => `<option value="${m}" ${(st.lead || 10) === m ? 'selected' : ''}>${m} min antes</option>`).join('')}</select>` : 'Te llega una notificación aunque tengas la app cerrada.'}</span></div><button class="btn ${on() ? 'ghost' : ''}" id="push-tg">${on() ? 'Desactivar' : 'Activar'}</button></div>`;
+    }
+    function bind() {
+      const b = $('#push-tg'); if (b) b.addEventListener('click', () => (on() ? disable() : enable()));
+      const l = $('#push-lead'); if (l) l.addEventListener('change', () => { st.lead = +l.value; save(); later(200); toast(`Te aviso ${st.lead} min antes`); });
+    }
+    return { later, box, bind };
+  })();
 
   // ---------- hora ----------
   // Hora de Chile; para probar se puede usar ?ahora=2026-12-14T10:25
@@ -105,11 +164,12 @@
         return { r, cur, nx };
       }).filter((x) => x.cur || x.nx);
       html += `<h2 class="sec">En cada sala</h2>`;
-      html += rooms.length ? rooms.map(({ r, cur, nx }) => `<section class="room"><header><b>${esc((ROOM[r] || [r])[0])}</b><span>Edificio ${(ROOM[r] || [])[1] || '–'} en el mapa</span></header>
+      html += rooms.length ? rooms.map(({ r, cur, nx }) => `<section class="room"><header><b>${esc((ROOM[r] || [r])[0])}</b><button class="link" data-route="${(ROOM[r] || [])[1]}" data-rname="${esc((ROOM[r] || [r])[0])}">Cómo llegar · edificio ${(ROOM[r] || [])[1] || '–'}</button></header>
           ${cur ? `<div class="live" data-open="${cur.id}"><span class="dot"></span><div><small>Ahora · ${cur.time}</small><p>${esc(cur.ti)}</p><small>${esc(authorsShort(cur.au))}</small></div>${star(cur.id)}</div>` : ''}
           ${nx ? `<div class="next" data-open="${nx.id}"><div><small>A continuación · ${nx.time}</small><p>${esc(nx.ti)}</p></div>${star(nx.id)}</div>` : ''}</section>`).join('') : '<p class="empty">No quedan charlas orales hoy.</p>';
     }
     view.innerHTML = html; bindCards();
+    $$('[data-route]').forEach((b) => b.addEventListener('click', () => window.CGRoute && CGRoute.open({ to: +b.dataset.route, title: b.dataset.rname, prev: prevFor(null), from: defFrom() })));
   }
   function nextForMe(day, min) {
     const mine = st.stars.map((id) => byId[id]).filter((x) => x && x.kind === 'talk' && (x.day > day || (x.day === day && x.end > min))).sort((a, b) => a.day.localeCompare(b.day) || a.start - b.start).slice(0, 3);
@@ -157,7 +217,7 @@
     const items = st.stars.map((id) => byId[id]).filter(Boolean);
     if (!items.length) { view.innerHTML = `<section class="hero"><h1>Tu agenda está vacía</h1><p>Toca la <b>★</b> en cualquier charla o póster y aparecerá aquí, ordenada por día y hora. Si dos charlas tuyas coinciden, te aviso.</p><button class="btn" id="go-prog">Buscar charlas</button></section>`; $('#go-prog').addEventListener('click', () => go('programa')); return; }
     const nT = items.filter((x) => x.kind === 'talk').length, nP = items.length - nT;
-    let html = `<div class="agenda-head"><p class="count">${nT} ${nT === 1 ? 'charla' : 'charlas'}${nP ? ` y ${nP} ${nP === 1 ? 'póster' : 'pósters'}` : ''}</p><button class="link" id="share-ag">Compartir mi agenda</button></div>`;
+    let html = `<div class="agenda-head"><p class="count">${nT} ${nT === 1 ? 'charla' : 'charlas'}${nP ? ` y ${nP} ${nP === 1 ? 'póster' : 'pósters'}` : ''}</p><button class="link" id="share-ag">Compartir mi agenda</button></div>${Push.box()}`;
     for (const [d] of DAYS) {
       const ts = items.filter((x) => x.kind === 'talk' && x.day === d).sort((a, b) => a.start - b.start), ps = items.filter((x) => x.kind === 'poster' && x.days.includes(d));
       if (!ts.length && !ps.length) continue;
@@ -165,6 +225,7 @@
     }
     view.innerHTML = html; bindCards();
     $('#share-ag').addEventListener('click', shareAgenda);
+    Push.bind();
   }
   function shareAgenda() {
     const items = st.stars.map((id) => byId[id]).filter((x) => x && x.kind === 'talk').sort((a, b) => a.day.localeCompare(b.day) || a.start - b.start);
@@ -205,12 +266,27 @@
   // Mapa y más
   const IMGS = [['Mapa general del campus', ['p132'], 'Edificios numerados: 1 Pugín (Hugo Campos), 2 DAE (Paraninfo), 3 Aula Magna, 4 Medicina, 5 Pabellón Docente, 7 Nahmias.'], ['Mapas de las zonas de pósters', ['p133', 'p134', 'p135', 'p136'], 'Carpas del Edificio Pugín y pisos del DAE.'], ['Conferencias plenarias', ['p8', 'p9', 'p10', 'p11'], 'Aula Magna, 08:30 y 17:45.'], ['Conferencias especiales', ['p12'], 'Horarios y salas de cada una.'], ['Horario de cada jornada', ['p13'], 'Plenarias, sesiones, café, almuerzo y pósters.'], ['Reuniones, excursiones y cursos', ['p124', 'p125'], ''], ['Actividades sociales y culturales', ['p126', 'p127', 'p128'], 'Exposiciones, documental, cena, fútbol, corrida y recorridos.']];
   function mas() {
-    view.innerHTML = `<h2 class="sec">Mapa y más</h2>${IMGS.map(([t, imgs, d], i) => `<button class="row" data-img="${i}"><img src="img/${imgs[0]}.webp" alt="" loading="lazy"><div><b>${esc(t)}</b>${d ? `<span>${esc(d)}</span>` : ''}</div></button>`).join('')}
+    view.innerHTML = `<h2 class="sec">Mapa y más</h2><button class="row" id="open-map"><div class="row-ic"><svg viewBox="0 0 24 24"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4zM9 4v14M15 6v14"/></svg></div><div><b>Cómo llegar a cada edificio</b><span>Mapa del campus con rutas a pie, desde un edificio o desde tu ubicación.</span></div></button>${IMGS.map(([t, imgs, d], i) => `<button class="row" data-img="${i}"><img src="img/${imgs[0]}.webp" alt="" loading="lazy"><div><b>${esc(t)}</b>${d ? `<span>${esc(d)}</span>` : ''}</div></button>`).join('')}
       <h2 class="sec">Salas de las charlas</h2><div class="rooms">${D.rooms.map((r) => `<div><b>${esc((ROOM[r] || [r])[0])}</b><span>${esc(r)} · edificio ${(ROOM[r] || [])[1]}</span></div>`).join('')}</div>
       <button class="row" id="see-news"><div><b>Novedades</b><span>Lo que ha cambiado en la app</span></div></button>
       <p class="note">Programa tomado del documento oficial del XVII Congreso Geológico Chileno. Si ves un error, avisa a quien te compartió la app. Hecha por matinavea-lab; no es una app oficial del congreso.</p>`;
     $$('[data-img]').forEach((b) => b.addEventListener('click', () => { const [t, imgs] = IMGS[+b.dataset.img]; openImages(t, imgs); }));
+    $('#open-map').addEventListener('click', () => window.CGRoute && CGRoute.open({ from: defFrom(), picking: true }));
     $('#see-news').addEventListener('click', () => window.showNews && window.showNews({ all: true }));
+  }
+
+  // ---------- cómo llegar ----------
+  // charla anterior de mi agenda el mismo día (para saber desde dónde parto)
+  function prevFor(x) {
+    const n = now(), day = x ? (x.kind === 'talk' ? x.day : (x.days.includes(n.day) ? n.day : x.days[0])) : n.day, start = x && x.kind === 'talk' ? x.start : x ? 960 : n.min + 1;
+    const p = st.stars.map((id) => byId[id]).filter((t) => t && t.kind === 'talk' && t.day === day && t.start < start && (!x || t.id !== x.id)).sort((a, b) => b.start - a.start)[0];
+    return p && p.bld ? { b: p.bld, short: p.short } : null;
+  }
+  function defFrom() { try { const f = localStorage.getItem('cgch-from'); return f === 'gps' ? 'gps' : f ? +f : null; } catch (e) { return null; } }
+  function goRoute(x) {
+    if (!window.CGRoute) return;
+    const prev = prevFor(x);
+    CGRoute.open({ to: x.bld, title: x.kind === 'talk' ? x.short : x.zone.replace('Edificio ', ''), prev, from: prev ? prev.b : defFrom() });
   }
 
   // ---------- detalle ----------
@@ -224,10 +300,11 @@
       <p class="d-when">${x.kind === 'talk' ? `<b>${dayName(x.day)} · ${x.time}–${hm(x.end)}</b><br>${esc(x.room)} · edificio ${x.bld} del mapa` : `<b>Póster ${esc(x.n)}</b><br>${x.days.map(dayName).join(' y ')}, 16:00–17:30<br>${esc(x.zone)}`}</p>
       ${c.length ? `<p class="warn">Choca con: ${c.map((y) => `${esc(y.time)} ${esc(y.short)} — ${esc(y.ti.slice(0, 60))}…`).join('<br>')}</p>` : ''}
       <p class="d-au">${esc(x.au)}</p>
-      <div class="d-acts"><button class="btn ${starred(x.id) ? 'on' : ''}" id="d-star">${starred(x.id) ? '★ En mi agenda' : '☆ Agregar a mi agenda'}</button><button class="btn ghost" id="d-share">Compartir</button></div>
+      <div class="d-acts"><button class="btn ${starred(x.id) ? 'on' : ''}" id="d-star">${starred(x.id) ? '★ En mi agenda' : '☆ Agregar a mi agenda'}</button><button class="btn ghost" id="d-go">${x.kind === 'talk' ? 'Ir a la sala' : 'Ir a los pósters'}</button><button class="btn ghost" id="d-share">Compartir</button></div>
       <h3 class="d-sess">${esc(x.s)} · ${esc(sess.n || '')}</h3>${sess.c ? `<p class="small">Coordina: ${esc(sess.c)}</p>` : ''}
       <div class="d-list">${same.map((y) => `<button class="d-item ${y.id === x.id ? 'cur' : ''}" data-open="${y.id}"><b>${y.kind === 'talk' ? `${DAYS.find((d) => d[0] === y.day)[1]} ${y.time}` : esc(y.n.split('-')[1])}</b><span>${esc(y.ti)}</span>${starred(y.id) ? '<i>★</i>' : ''}</button>`).join('')}</div>`);
     $('#d-star').addEventListener('click', () => { toggleStar(x.id); openItem(x.id); });
+    $('#d-go').addEventListener('click', () => goRoute(x));
     $('#d-share').addEventListener('click', () => shareText(`${x.ti}\n${x.kind === 'talk' ? `${dayName(x.day)} ${x.time} · ${x.room}` : `Póster ${x.n} · ${x.days.map(dayName).join(' y ')} · ${x.zone}`}\n\nPrograma del congreso: ${LINK}`));
     $$('.d-item', $('#sheet-in')).forEach((b) => b.addEventListener('click', () => openItem(b.dataset.open)));
   }
@@ -260,5 +337,8 @@
   setInterval(() => { if (st.tab === 'ahora' && $('#sheet').hidden) render(); }, 60000);
   render();
   if (window.showNews) window.showNews();
+  Push.later(2000);
+  const ab = new URLSearchParams(location.search).get('abrir'); if (ab && byId[ab]) { openItem(ab); history.replaceState(null, '', location.pathname); }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { const u = e.data && e.data.open; if (u) { const id = new URL(u, location.href).searchParams.get('abrir'); if (id && byId[id]) openItem(id); } });
   if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 })();
