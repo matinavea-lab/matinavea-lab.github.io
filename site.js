@@ -58,27 +58,72 @@
   const GC = 'https://matinavea.goatcounter.com/counter/';
   const num = (n) => Number(String(n).replace(/[^0-9]/g, '')) || 0;
   const nf = (n) => n.toLocaleString('es-CL');
-  async function visits(app) {
+  // visitas de una ruta; period: '' (desde siempre), 'week' (7 días) o 'month' (30 días)
+  async function count(path, period) {
     try {
-      const r = await fetch(GC + encodeURIComponent('/app/' + app) + '.json', { cache: 'no-cache' });
-      if (r.status === 404) return 0; // aún sin visitas registradas para esa app
+      const r = await fetch(GC + encodeURIComponent(path) + '.json' + (period ? `?start=${period}` : ''), { cache: 'no-cache' });
+      if (r.status === 404) return 0; // aún sin visitas registradas
       if (!r.ok) return null;
       return num((await r.json()).count);
     } catch (e) { return null; }
   }
+  const visits = (app, period) => count('/app/' + app, period);
+  const plural = (n, one, many) => `${nf(n)} ${n === 1 ? one : many}`;
   async function loadUsage() {
-    const slots = document.querySelectorAll('[data-usage-for]'), total = $('[data-usage-total]');
+    const slots = [...document.querySelectorAll('[data-usage-for]')], total = $('[data-usage-total]');
     if (!slots.length && !total) return;
     let st = null;
+    const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     if (api && api.stats) { try { st = await api.stats(); } catch (e) { st = null; } }
-    slots.forEach(async (el) => {
-      const app = el.dataset.usageFor, v = await visits(app), acc = st ? st[app] : null;
-      const parts = [];
-      if (v != null) parts.push(`${nf(v)} ${v === 1 ? 'visita' : 'visitas'}`);
-      if (acc != null) parts.push(`${nf(acc)} ${acc === 1 ? 'persona con cuenta' : 'personas con cuenta'}`);
+    const per = await Promise.all(slots.map(async (el) => {
+      const app = el.dataset.usageFor;
+      const [all, week, month] = await Promise.all([visits(app), visits(app, 'week'), visits(app, 'month')]);
+      const acc = st ? st[app] : null, parts = [];
+      if (all != null) parts.push(plural(all, 'visita', 'visitas'));
+      if (week != null && all) parts.push(`${nf(week)} en 7 días`);
+      if (month != null && all) parts.push(`${nf(month)} en 30 días`);
+      if (acc != null) parts.push(plural(acc, 'persona con cuenta', 'personas con cuenta'));
       el.textContent = parts.join(' · ');
-    });
-    if (total && st && st.total != null) total.textContent = `${nf(st.total)} ${st.total === 1 ? 'cuenta creada' : 'cuentas creadas'} en matinavea-lab`;
+      return { all, week, month };
+    }));
+    if (!total) return;
+    const APPS = slots.map((el, i) => ({ id: el.dataset.usageFor, ...per[i], acc: st ? st[el.dataset.usageFor] || 0 : null, ...META[el.dataset.usageFor] }));
+    const sum = (k) => (APPS.some((x) => x[k] != null) ? APPS.reduce((s, x) => s + (x[k] || 0), 0) : null);
+    const [home, homeWeek] = await Promise.all([count('/'), count('/', 'week')]);
+    const sec = $('#uso'); if (sec) sec.hidden = false;
+    const cells = [
+      [sum('all'), 'veces que se abrieron las apps', 'desde que empezamos a contar'],
+      [sum('week'), 'en los últimos 7 días', sum('month') != null ? `${nf(sum('month'))} en 30 días` : ''],
+      [st && st.total != null ? st.total : null, st && st.total === 1 ? 'persona con cuenta' : 'personas con cuenta', 'una cuenta sirve para todas'],
+      [home, 'visitas a esta página', homeWeek ? `${nf(homeWeek)} esta semana` : ''],
+    ].filter(([v]) => v != null);
+    const maxAll = Math.max(1, ...APPS.map((x) => x.all || 0)), maxAcc = Math.max(1, ...APPS.map((x) => x.acc || 0));
+    const bar = (x) => { const w = x.week || 0, m = Math.max(0, (x.month || 0) - w), o = Math.max(0, (x.all || 0) - (x.month || 0)); const t = maxAll;
+      return `<span class="sbar" role="img" aria-label="${esc(x.name)}: ${nf(x.all || 0)} visitas, ${nf(w)} en 7 días, ${nf(x.month || 0)} en 30 días"><i style="width:${w / t * 100}%;background:${x.color}"></i><i style="width:${m / t * 100}%;background:${x.color};opacity:.55"></i><i style="width:${o / t * 100}%;background:${x.color};opacity:.22"></i></span>`; };
+    total.innerHTML = `<div class="stats-strip">${cells.map(([v, l, sub]) => `<div><b>${nf(v)}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ''}</div>`).join('')}</div>
+      <div class="stats-grid">
+        <figure class="chart"><figcaption><b>Visitas por app</b><span>El tramo más intenso es la última semana; el más claro, lo anterior a 30 días.</span></figcaption>
+          ${APPS.map((x) => `<div class="crow"><span class="cname"><img src="${x.id}.svg?v=2" alt="">${esc(x.name)}</span>${bar(x)}<span class="cval">${nf(x.all || 0)}</span></div>`).join('')}
+          <p class="legend"><span><i class="k1"></i>7 días</span><span><i class="k2"></i>8 a 30 días</span><span><i class="k3"></i>antes</span></p></figure>
+        ${st ? `<figure class="chart"><figcaption><b>Personas con cuenta</b><span>Quienes guardan sus datos en la nube, cifrados. Sin cuenta también se puede usar todo.</span></figcaption>
+          ${APPS.map((x) => `<div class="crow"><span class="cname"><img src="${x.id}.svg?v=2" alt="">${esc(x.name)}</span><span class="sbar"><i style="width:${(x.acc || 0) / maxAcc * 100}%;background:${x.color}"></i></span><span class="cval">${nf(x.acc || 0)}</span></div>`).join('')}</figure>` : ''}
+        <figure class="chart wide" id="daily" hidden><figcaption><b>Visitas de cada día</b><span>Últimas dos semanas, sumando las tres apps.</span></figcaption><div class="daily"></div></figure>
+      </div>`;
+    loadDaily(APPS.map((x) => x.id));
+  }
+  const META = { 'phi-tasks': { name: 'Deltask', color: '#3B82E8' }, 'delta-finance': { name: 'Phinance', color: '#C9A42E' }, 'sigma-fit': { name: 'Sigma Fit', color: '#16B981' } };
+  // visitas por día (últimos 14 días). Si el contador no acepta rangos de fechas, el gráfico no se muestra.
+  async function loadDaily(apps) {
+    const fig = $('#daily'); if (!fig) return;
+    const days = [...Array(14)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 13 + i); return d.toISOString().slice(0, 10); });
+    const vals = await Promise.all(days.map(async (d) => { const xs = await Promise.all(apps.map((a) => count('/app/' + a, `${d}&end=${d}`))); return xs.some((x) => x == null) ? null : xs.reduce((s, x) => s + x, 0); }));
+    if (vals.some((v) => v == null)) return;
+    const allTime = (await Promise.all(apps.map((a) => visits(a)))).reduce((s, x) => s + (x || 0), 0);
+    if (allTime && vals.every((v) => v === allTime)) return; // el contador ignoró las fechas
+    const max = Math.max(1, ...vals), H = 120, W = 560, bw = W / 14;
+    fig.querySelector('.daily').innerHTML = `<svg viewBox="0 -16 ${W} ${H + 50}" role="img" aria-label="Visitas diarias de las últimas dos semanas">
+      ${vals.map((v, i) => { const h = Math.round(v / max * H); return `<g><rect x="${i * bw + 6}" y="${H - h}" width="${bw - 12}" height="${Math.max(h, 1)}" rx="5" class="dbar"/>${v ? `<text x="${i * bw + bw / 2}" y="${H - h - 5}" class="dval">${v}</text>` : ''}<text x="${i * bw + bw / 2}" y="${H + 18}" class="dlab">${new Date(days[i] + 'T12:00').toLocaleDateString('es-CL', { weekday: 'narrow' })}</text><text x="${i * bw + bw / 2}" y="${H + 31}" class="dlab">${+days[i].slice(8)}</text></g>`; }).join('')}</svg>`;
+    fig.hidden = false;
   }
 
   // ---------- página de app: opiniones ----------
