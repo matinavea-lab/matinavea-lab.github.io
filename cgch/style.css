@@ -2,15 +2,15 @@
 @font-face { font-family: 'Plex'; font-weight: 500; font-display: swap; src: url('fonts/plex-500.woff2') format('woff2'); }
 @font-face { font-family: 'Plex'; font-weight: 600; font-display: swap; src: url('fonts/plex-600.woff2') format('woff2'); }
 @font-face { font-family: 'Plex'; font-weight: 700; font-display: swap; src: url('fonts/plex-700.woff2') format('woff2'); }
-/* Valdivia: selva valdiviana y río */
+/* Paleta: Beige F5F5DC · Wheat FADFBB · Peach FEC89A · Sandy FFA85D · Burnt sienna EB7347 */
 :root {
-  --bg: #F3F1EA; --surface: #FFFFFF; --soft: #E9E6DC; --ink: #13302B; --muted: #5F6F6A; --line: #DEDAD0;
-  --primary: #123A34; --on-primary: #F3F1EA; --river: #1C7C84; --star: #D9970F; --warn: #B5452E;
-  --shadow: 0 1px 2px rgba(19,48,43,.06), 0 4px 14px rgba(19,48,43,.05);
+  --bg: #F5F5DC; --surface: #FFFDF3; --soft: #FADFBB; --ink: #3A2318; --muted: #80604C; --line: #EFD9B6;
+  --primary: #B24C26; --on-primary: #FFFDF3; --river: #C2582F; --star: #F0882F; --warn: #A8322A;
+  --shadow: 0 1px 2px rgba(120,60,20,.07), 0 4px 14px rgba(235,115,71,.08);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #0E1917; --surface: #162421; --soft: #1E2F2B; --ink: #E7EEEA; --muted: #9AABA5; --line: #263936; --primary: #CFE6DC; --on-primary: #0E1917; --river: #5CC2C9; --star: #F2B53A; --warn: #F08D75; --shadow: none; color-scheme: dark; }
+  :root { --bg: #1E1510; --surface: #2A1D16; --soft: #36251B; --ink: #F5F5DC; --muted: #C9AC92; --line: #402B1F; --primary: #FEC89A; --on-primary: #2A170C; --river: #FFA85D; --star: #FFA85D; --warn: #FF8A70; --shadow: none; color-scheme: dark; }
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
