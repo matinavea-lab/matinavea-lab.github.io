@@ -59,7 +59,7 @@
   const RW = [80, 140, 160];
   const waterSvg = M.W.map((f, i) => `<polyline class="w" stroke-width="${RW[i] || 120}" points="${pairs(f).join(' ')}"/>`).join('');
   const pathsSvg = M.P.map(([t, f]) => `<polyline class="p ${t}" points="${pairs(f).join(' ')}"/>`).join('');
-  const pin = (k, cls) => { const p = PL[k]; return `<g class="pl ${cls || ''}" data-pl="${k}" transform="translate(${p.c[0]} ${p.c[1]})"><circle r="11"/><text dy="4">${k}</text></g>`; };
+  const pin = (k, cls) => { const p = PL[k]; return `<g class="pl ${cls || ''}" data-pl="${k}" transform="translate(${p.c[0]} ${p.c[1]})"><circle r="11"/><text dy="4">${p.t || k}</text></g>`; };
 
   let el, state = {}, watch = null, raf = 0;
   const minutes = (m) => Math.max(1, Math.round(m / 75)); // ~4,5 km/h
@@ -88,7 +88,7 @@
     const chips = [];
     if (state.prev) chips.push(`<button data-from="${state.prev.b}" class="${state.from === state.prev.b ? 'on' : ''}">Mi charla anterior · ${esc(state.prev.short)}</button>`);
     chips.push(`<button data-from="gps" class="${state.from === 'gps' ? 'on' : ''}">Mi ubicación</button>`);
-    const sel = `<select id="r-from" aria-label="Elegir edificio de origen"><option value="">Elegir edificio…</option>${Object.entries(PL).map(([k, p]) => `<option value="${k}" ${String(state.from) === k ? 'selected' : ''}>${k} · ${esc(p.n)}</option>`).join('')}</select>`;
+    const sel = `<select id="r-from" aria-label="Elegir edificio de origen"><option value="">Elegir edificio…</option>${Object.entries(PL).map(([k, p]) => `<option value="${k}" ${String(state.from) === k ? 'selected' : ''}>${p.t || k} · ${esc(p.n)}</option>`).join('')}</select>`;
     let info = '';
     if (!to) info = '<p class="r-info">Toca un edificio numerado para ver cómo llegar.</p>';
     else if (state.from === 'gps' && !state.gps) info = `<p class="r-info">${state.gpsMsg || 'Buscando tu ubicación…'}</p>`;
@@ -96,7 +96,7 @@
     else if (r) info = `<p class="r-info"><b>${minutes(r.m)} min a pie</b> · ${Math.round(r.m / 10) * 10} m${state.from === 'gps' && state.gpsFar ? ' · estás lejos del campus; ruta desde el punto más cercano' : ''}</p>`;
     el.innerHTML = `<div class="r-head">
         <button class="r-back" aria-label="Cerrar">×</button>
-        <div><p class="r-kicker">${to ? 'Ir a' : 'Mapa del campus'}</p><h2>${to ? esc(state.title || to.n) : 'Campus Isla Teja'}</h2>${to ? `<p class="r-sub">Edificio ${state.to} · ${esc(to.n)}</p>` : ''}</div>
+        <div><p class="r-kicker">${to ? 'Ir a' : 'Mapa del campus'}</p><h2>${to ? esc(state.title || to.n) : 'Campus Isla Teja'}</h2>${to ? `<p class="r-sub">${to.t ? '' : `Edificio ${state.to} · `}${esc(to.n)}${/aproximada/.test(to.d) ? ' · ubicación aproximada' : ''}</p>` : ''}</div>
       </div>
       ${to ? `<div class="r-from"><span>Desde</span>${chips.join('')}${sel}</div>` : ''}
       <div class="r-map"><svg id="r-svg" xmlns="http://www.w3.org/2000/svg">
@@ -126,7 +126,7 @@
   let vb;
   function setupView(r, o, to) {
     const svg = el.querySelector('#r-svg');
-    let pts = r ? r.line : Object.values(PL).map((p) => p.c);
+    let pts = r ? r.line : Object.entries(PL).filter(([k]) => k < 10 || String(k) === String(state.to)).map(([, p]) => p.c);
     if (!r && o) pts = pts.concat([o]);
     let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
     for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }

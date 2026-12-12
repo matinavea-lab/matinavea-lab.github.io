@@ -2,6 +2,16 @@
 (() => {
   const SEEN = 'cgch-news-seen';
   const NEWS = [
+    { id: '2026-12-12d', title: 'Rumbo: nuevo nombre y mucho más', items: [
+      ['Nuevo nombre y tema', 'La app ahora se llama Rumbo, con tema azul noche y letra Raleway.'],
+      ['Plenarias y conferencias especiales', 'Ahora son charlas: puedes buscarlas, marcarlas con ★ y recibir su aviso.'],
+      ['Actividades y reuniones', 'Acreditación, ceremonias, foto oficial, documental, cena, teatro y reuniones están en Mapa y más, y se pueden agregar a tu agenda.'],
+      ['Mis notas', 'Cada charla tiene un espacio para tus apuntes. Desde Mi agenda puedes compartirlos todos.'],
+      ['Todas las sesiones', 'En Charlas toca "Ver todas las sesiones" para recorrerlas por área.'],
+      ['Agenda por link', 'Al compartir tu agenda va un link: quien lo abre ve tus charlas y puede agregarlas a la suya.'],
+      ['Probar aviso', 'Con los avisos activados, el botón Probar te manda una notificación en 1 a 2 minutos.'],
+      ['Mapa más completo', 'Se suman el Pabellón GG, el Cine Club, las canchas y el Parque Saval (los tres primeros, ubicación aproximada).'],
+    ] },
     { id: '2026-12-12c', title: 'Avisos en iPhone', items: [
       ['Instala la app primero', 'En iPhone los avisos solo funcionan con la app en tu pantalla de inicio: Compartir → Agregar a inicio, y ábrela desde ese ícono. En Mi agenda verás los pasos.'],
     ] },

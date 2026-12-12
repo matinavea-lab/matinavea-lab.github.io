@@ -1,7 +1,7 @@
-@font-face { font-family: 'Plex'; font-weight: 400; font-display: swap; src: url('fonts/plex-400.woff2') format('woff2'); }
-@font-face { font-family: 'Plex'; font-weight: 500; font-display: swap; src: url('fonts/plex-500.woff2') format('woff2'); }
-@font-face { font-family: 'Plex'; font-weight: 600; font-display: swap; src: url('fonts/plex-600.woff2') format('woff2'); }
-@font-face { font-family: 'Plex'; font-weight: 700; font-display: swap; src: url('fonts/plex-700.woff2') format('woff2'); }
+@font-face { font-family: 'Raleway'; font-weight: 400; font-display: swap; src: url('fonts/raleway-400.woff2') format('woff2'); }
+@font-face { font-family: 'Raleway'; font-weight: 500; font-display: swap; src: url('fonts/raleway-500.woff2') format('woff2'); }
+@font-face { font-family: 'Raleway'; font-weight: 600; font-display: swap; src: url('fonts/raleway-600.woff2') format('woff2'); }
+@font-face { font-family: 'Raleway'; font-weight: 700; font-display: swap; src: url('fonts/raleway-700.woff2') format('woff2'); }
 /* Paleta: Beige F5F5DC · Wheat FADFBB · Peach FEC89A · Sandy FFA85D · Burnt sienna EB7347 */
 :root {
   --bg: #F5F5DC; --surface: #FFFDF3; --soft: #FADFBB; --ink: #3A2318; --muted: #80604C; --line: #EFD9B6;
@@ -14,7 +14,7 @@
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Plex', -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums; line-height: 1.4; -webkit-font-smoothing: antialiased; padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Raleway', -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums; line-height: 1.4; -webkit-font-smoothing: antialiased; padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -203,7 +203,7 @@ mark { background: color-mix(in srgb, var(--star) 35%, transparent); color: inhe
 #r-svg .walker { fill: var(--bg); stroke: var(--primary); stroke-width: 3; }
 #r-svg .pl { cursor: pointer; }
 #r-svg .pl circle { fill: var(--surface); stroke: var(--muted); stroke-width: 1.5; }
-#r-svg .pl text { font: 700 12px 'Plex', system-ui, sans-serif; text-anchor: middle; fill: var(--ink); }
+#r-svg .pl text { font: 700 12px 'Raleway', system-ui, sans-serif; text-anchor: middle; fill: var(--ink); }
 #r-svg .pl.to circle { fill: var(--primary); stroke: var(--primary); r: 14; }
 #r-svg .pl.to text { fill: var(--on-primary); }
 #r-svg .pl.from circle { stroke: var(--primary); stroke-width: 3; }
@@ -216,3 +216,23 @@ mark { background: color-mix(in srgb, var(--star) 35%, transparent); color: inhe
 #r-svg .walker, #r-svg .me { transform-box: fill-box; transform-origin: center; }
 .push.ios { display: block; box-shadow: inset 3px 0 0 var(--primary); padding-left: 12px; }
 .push.ios span b { display: inline; font-size: inherit; color: var(--ink); }
+
+/* ── Tema: noche azul (Raleway; #2D3250 · #424769 · #676FAD · #F9B17A · #FFFFFF) ── */
+:root { --bg: #2D3250; --surface: #363B5E; --soft: #424769; --ink: #FFFFFF; --muted: #AEB3DA; --line: #454A70; --primary: #F9B17A; --on-primary: #2D3250; --river: #F9B17A; --star: #F9B17A; --warn: #FF8E7A; --shadow: none; color-scheme: dark; }
+body { font-variant-numeric: lining-nums tabular-nums; }
+.slot { border-bottom-color: #676FAD; }
+.btn.on { color: #2D3250; }
+#r-svg .bn { fill: #424769; } #r-svg .b { fill: #3A3F62; }
+#r-svg .w { stroke: #3E5A7A; }
+#r-svg .p { stroke: #4E5480; } #r-svg .p.s, #r-svg .p.r, #r-svg .p.m { stroke: #676FAD; opacity: .45; } #r-svg .p.f { stroke: #5C628F; }
+#r-svg .pl circle { fill: #2D3250; stroke: #AEB3DA; }
+.sheet { background: rgba(10,12,25,.6); }
+.has-note { font-size: 12.5px; color: var(--primary); margin: 4px 0 0; }
+.notes { display: block; margin: 12px 0 4px; }
+.notes span { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+.notes textarea { width: 100%; resize: vertical; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 15px; padding: 6px 0; outline: none; }
+.notes textarea:focus { border-bottom-color: var(--primary); }
+.btn.wide { display: block; width: 100%; margin: 18px 0 8px; }
+.push-b { display: flex; gap: 6px; flex: none; }
+.d-item.sess { grid-template-columns: 64px 1fr auto; }
+.d-item.sess i { color: var(--muted); font-style: normal; font-size: 12.5px; }
