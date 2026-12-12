@@ -9,10 +9,15 @@
   const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const view = $('#view');
   const LINK = 'https://matinavea-lab.github.io/conference/cgch-2026/';
+  // idioma de la interfaz (el programa se muestra tal como se publicó)
+  const EN = (() => { try { return localStorage.getItem('conf-lang') === 'en'; } catch (e) { return false; } })();
+  const L = (es, en) => (EN ? en : es);
+  const plural = (n, es1, esN, en1, enN) => `${n} ${n === 1 ? L(es1, en1) : L(esN, enN)}`;
+  document.documentElement.lang = EN ? 'en' : 'es';
 
   // ---------- datos ----------
-  const DAYS = [['14', 'Lun', 'Lunes 14'], ['15', 'Mar', 'Martes 15'], ['16', 'Mié', 'Miércoles 16'], ['17', 'Jue', 'Jueves 17'], ['18', 'Vie', 'Viernes 18']];
-  const ALLDAYS = [['13', 'Dom', 'Domingo 13'], ...DAYS];
+  const DAYS = EN ? [['14', 'Mon', 'Monday 14'], ['15', 'Tue', 'Tuesday 15'], ['16', 'Wed', 'Wednesday 16'], ['17', 'Thu', 'Thursday 17'], ['18', 'Fri', 'Friday 18']] : [['14', 'Lun', 'Lunes 14'], ['15', 'Mar', 'Martes 15'], ['16', 'Mié', 'Miércoles 16'], ['17', 'Jue', 'Jueves 17'], ['18', 'Vie', 'Viernes 18']];
+  const ALLDAYS = [EN ? ['13', 'Sun', 'Sunday 13'] : ['13', 'Dom', 'Domingo 13'], ...DAYS];
   const dayName = (d) => (ALLDAYS.find((x) => x[0] === d) || [d, d, d])[2];
   const dayShort = (d) => (ALLDAYS.find((x) => x[0] === d) || [d, d])[1];
   // sala → nombre corto y número del edificio en el mapa general
@@ -38,7 +43,7 @@
   });
   const byId = Object.fromEntries([...talks, ...posters, ...acts].map((x) => [x.id, x]));
   const sessName = (s) => (D.sessions[s] || {}).n || s;
-  const authorsShort = (au) => { const a = au.split(';').map((x) => x.trim()).filter(Boolean); return a.length > 3 ? `${a.slice(0, 3).join('; ')} y ${a.length - 3} más` : a.join('; '); };
+  const authorsShort = (au) => { const a = au.split(';').map((x) => x.trim()).filter(Boolean); return a.length > 3 ? `${a.slice(0, 3).join('; ')} ${L('y', 'and')} ${a.length - 3} ${L('más', 'more')}` : a.join('; '); };
   const hm = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
   // ---------- estado guardado ----------
@@ -53,7 +58,7 @@
     $$(`[data-star="${id}"]`).forEach((b) => { b.classList.toggle('on', starred(id)); b.setAttribute('aria-pressed', starred(id)); });
     if (st.tab === 'agenda') render();
     Push.later();
-    const it = byId[id]; if (starred(id) && it.kind === 'talk') { const c = clashes(it); toast(c.length ? `Agregada · choca con ${c.length} ${c.length === 1 ? 'otra charla' : 'otras charlas'} de tu agenda` : 'Agregada a tu agenda'); }
+    const it = byId[id]; if (starred(id) && it.kind === 'talk') { const c = clashes(it); toast(c.length ? L(`Agregada · choca con ${plural(c.length, 'otra charla', 'otras charlas')} de tu agenda`, `Added · overlaps ${plural(c.length, '', '', 'other talk', 'other talks')} in your agenda`) : L('Agregada a tu agenda', 'Added to your agenda')); }
   }
   const clashes = (t) => st.stars.map((id) => byId[id]).filter((x) => x && x.kind === 'talk' && x.id !== t.id && x.day === t.day && x.start < t.end && t.start < x.end);
 
@@ -72,8 +77,8 @@
       const lead = st.lead || 10, out = [];
       for (const id of st.stars) {
         const x = byId[id]; if (!x) continue;
-        if (x.kind === 'talk') out.push({ at: at(x.day, x.start - lead), title: `En ${lead} min · ${x.short}${x.bld && x.bld < 11 ? ` (edificio ${x.bld})` : ''}`, body: x.ti, tag: 'cgch-' + x.id });
-        else for (const d of x.days) out.push({ at: at(d, 960 - lead), title: `Pósters en ${lead} min · ${x.zone.replace('Edificio ', '')}`, body: `Póster ${x.n}: ${x.ti}`, tag: 'cgch-' + x.id });
+        if (x.kind === 'talk') out.push({ at: at(x.day, x.start - lead), title: `${L('En', 'In')} ${lead} min · ${x.short}${x.bld && x.bld < 11 ? ` (${L('edificio', 'building')} ${x.bld})` : ''}`, body: x.ti, tag: 'cgch-' + x.id });
+        else for (const d of x.days) out.push({ at: at(d, 960 - lead), title: `${L('Pósters en', 'Posters in')} ${lead} min · ${x.zone.replace('Edificio ', '')}`, body: `${L('Póster', 'Poster')} ${x.n}: ${x.ti}`, tag: 'cgch-' + x.id });
       }
       return out.filter((i) => new Date(i.at) > new Date()).slice(0, 300);
     }
@@ -94,28 +99,29 @@
     function later(ms = 1500) { clearTimeout(tm); if (!on()) return; tm = setTimeout(() => send(items()).catch(() => { st.pushDirty = 1; save(); }), ms); }
     addEventListener('online', () => later(500));
     async function enable() {
-      if (!supported()) { toast(isIOS && !standalone() ? 'En iPhone, primero agrega la app a tu pantalla de inicio (Compartir → Agregar a inicio) y ábrela desde ahí' : 'Este navegador no permite avisos'); return; }
-      if ((await Notification.requestPermission()) !== 'granted') { toast('Sin permiso de notificaciones no puedo avisarte'); return; }
-      try { st.push = true; save(); const n = await send(items()); toast(n ? `Listo: ${n} ${n === 1 ? 'aviso programado' : 'avisos programados'}` : 'Avisos activados; marca charlas con ★'); }
-      catch (e) { st.push = false; save(); toast('No se pudieron activar los avisos. Revisa tu conexión.'); }
+      if (!supported()) { toast(isIOS && !standalone() ? L('En iPhone, primero agrega la app a tu pantalla de inicio (Compartir → Agregar a inicio) y ábrela desde ahí', 'On iPhone, first add the app to your Home Screen (Share → Add to Home Screen) and open it from there') : L('Este navegador no permite avisos', 'This browser does not support notifications')); return; }
+      if ((await Notification.requestPermission()) !== 'granted') { toast(L('Sin permiso de notificaciones no puedo avisarte', 'Without notification permission I cannot remind you')); return; }
+      try { st.push = true; save(); const n = await send(items()); toast(n ? L(`Listo: ${plural(n, 'aviso programado', 'avisos programados')}`, `Done: ${plural(n, '', '', 'reminder scheduled', 'reminders scheduled')}`) : L('Avisos activados; marca charlas con ★', 'Reminders on; star some talks with ★')); }
+      catch (e) { st.push = false; save(); toast(L('No se pudieron activar los avisos. Revisa tu conexión.', 'Could not turn on reminders. Check your connection.')); }
       render();
     }
     async function disable() {
       try { if (supported()) { const reg = await navigator.serviceWorker.ready; const s = await reg.pushManager.getSubscription(); if (s) { await send([]); await s.unsubscribe(); } } } catch (e) {}
-      st.push = false; save(); toast('Avisos desactivados'); render();
+      st.push = false; save(); toast(L('Avisos desactivados', 'Reminders off')); render();
     }
     function box() {
-      if (isIOS && !standalone()) return `<div class="push ios"><div><b>Avisos antes de cada charla</b><span>En iPhone solo funcionan con la app en tu pantalla de inicio: toca <b>Compartir</b> (el cuadrado con flecha) → <b>Agregar a inicio</b>, y abre la app desde ese ícono. Ahí podrás activarlos.</span></div></div>`;
+      const T = L('Avisos antes de cada charla', 'Reminders before each talk');
+      if (isIOS && !standalone()) return `<div class="push ios"><div><b>${T}</b><span>${L('En iPhone solo funcionan con la app en tu pantalla de inicio: toca <b>Compartir</b> (el cuadrado con flecha) → <b>Agregar a inicio</b>, y abre la app desde ese ícono. Ahí podrás activarlos.', 'On iPhone they only work with the app on your Home Screen: tap <b>Share</b> (the square with an arrow) → <b>Add to Home Screen</b>, then open the app from that icon to turn them on.')}</span></div></div>`;
       const n = on() ? items().length : 0;
-      return `<div class="push"><div><b>Avisos antes de cada charla</b><span>${on() ? `${n} ${n === 1 ? 'aviso' : 'avisos'} · <select id="push-lead" aria-label="Minutos de anticipación">${[5, 10, 15].map((m) => `<option value="${m}" ${(st.lead || 10) === m ? 'selected' : ''}>${m} min antes</option>`).join('')}</select>` : 'Te llega una notificación aunque tengas la app cerrada.'}</span></div><div class="push-b">${on() ? '<button class="btn" id="push-test">Probar</button>' : ''}<button class="btn ${on() ? 'ghost' : ''}" id="push-tg">${on() ? 'Desactivar' : 'Activar'}</button></div></div>`;
+      return `<div class="push"><div><b>${T}</b><span>${on() ? `${plural(n, 'aviso', 'avisos', 'reminder', 'reminders')} · <select id="push-lead" aria-label="${L('Minutos de anticipación', 'Minutes before')}">${[5, 10, 15].map((m) => `<option value="${m}" ${(st.lead || 10) === m ? 'selected' : ''}>${m} ${L('min antes', 'min before')}</option>`).join('')}</select>` : L('Te llega una notificación aunque tengas la app cerrada.', 'You get a notification even with the app closed.')}</span></div><div class="push-b">${on() ? `<button class="btn" id="push-test">${L('Probar', 'Test')}</button>` : ''}<button class="btn ${on() ? 'ghost' : ''}" id="push-tg">${on() ? L('Desactivar', 'Turn off') : L('Activar', 'Turn on')}</button></div></div>`;
     }
     function bind() {
       const b = $('#push-tg'); if (b) b.addEventListener('click', () => (on() ? disable() : enable()));
       const t = $('#push-test'); if (t) t.addEventListener('click', async () => {
-        try { await send(items().concat([{ at: new Date(Date.now() + 65000).toISOString(), title: 'Prueba de aviso', body: 'Si ves esto, los avisos funcionan. Así te llegarán antes de cada charla.', tag: 'cgch-test' }])); toast('Listo: el aviso de prueba llega en 1 a 2 minutos, aunque cierres la app'); }
-        catch (e) { toast('No se pudo programar la prueba. Revisa tu conexión.'); }
+        try { await send(items().concat([{ at: new Date(Date.now() + 65000).toISOString(), title: L('Prueba de aviso', 'Test reminder'), body: L('Si ves esto, los avisos funcionan. Así te llegarán antes de cada charla.', 'If you see this, reminders work. This is how they will arrive before each talk.'), tag: 'cgch-test' }])); toast(L('Listo: el aviso de prueba llega en 1 a 2 minutos, aunque cierres la app', 'Done: the test reminder arrives in 1–2 minutes, even if you close the app')); }
+        catch (e) { toast(L('No se pudo programar la prueba. Revisa tu conexión.', 'Could not schedule the test. Check your connection.')); }
       });
-      const l = $('#push-lead'); if (l) l.addEventListener('change', () => { st.lead = +l.value; save(); later(200); toast(`Te aviso ${st.lead} min antes`); });
+      const l = $('#push-lead'); if (l) l.addEventListener('change', () => { st.lead = +l.value; save(); later(200); toast(L(`Te aviso ${st.lead} min antes`, `Reminding you ${st.lead} min before`)); });
     }
     return { later, box, bind };
   })();
@@ -128,11 +134,12 @@
     const p = Object.fromEntries(new Intl.DateTimeFormat('es-CL', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()).map((x) => [x.type, x.value]));
     return { date: `${p.year}-${p.month}-${p.day}`, day: p.day, min: (+p.hour % 24) * 60 + +p.minute };
   }
-  const SLOTS = [[510, 570, 'Conferencia plenaria', 'Aula Magna'], [570, 600, 'Traslado a salas', ''], [600, 680, 'Sesiones orales', ''], [680, 720, 'Pausa café', 'Edificios Pugín y Nahmias'], [720, 780, 'Sesiones orales', ''], [780, 870, 'Almuerzo', ''], [870, 950, 'Sesiones orales', ''], [960, 1050, 'Sesiones de pósters', 'Carpas y DAE'], [1065, 1125, 'Conferencia plenaria', 'Aula Magna']];
+  const SLOTS = EN ? [[510, 570, 'Plenary lecture', 'Aula Magna'], [570, 600, 'Move to rooms', ''], [600, 680, 'Oral sessions', ''], [680, 720, 'Coffee break', 'Pugín and Nahmias buildings'], [720, 780, 'Oral sessions', ''], [780, 870, 'Lunch', ''], [870, 950, 'Oral sessions', ''], [960, 1050, 'Poster sessions', 'Tents and DAE'], [1065, 1125, 'Plenary lecture', 'Aula Magna']]
+    : [[510, 570, 'Conferencia plenaria', 'Aula Magna'], [570, 600, 'Traslado a salas', ''], [600, 680, 'Sesiones orales', ''], [680, 720, 'Pausa café', 'Edificios Pugín y Nahmias'], [720, 780, 'Sesiones orales', ''], [780, 870, 'Almuerzo', ''], [870, 950, 'Sesiones orales', ''], [960, 1050, 'Sesiones de pósters', 'Carpas y DAE'], [1065, 1125, 'Conferencia plenaria', 'Aula Magna']];
 
   // ---------- piezas ----------
   const chip = (s) => { const c = AREA_COL[(D.sessions[s] || {}).a || +s.slice(2, 3)]; return `<span class="code" ${c ? `style="--c:${c}"` : ''}>${esc(s)}</span>`; };
-  const star = (id) => `<button class="star ${starred(id) ? 'on' : ''}" data-star="${id}" aria-pressed="${starred(id)}" aria-label="Agregar a mi agenda"><svg viewBox="0 0 24 24"><path d="M12 3.8l2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z"/></svg></button>`;
+  const star = (id) => `<button class="star ${starred(id) ? 'on' : ''}" data-star="${id}" aria-pressed="${starred(id)}" aria-label="${L('Agregar a mi agenda', 'Add to my agenda')}"><svg viewBox="0 0 24 24"><path d="M12 3.8l2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z"/></svg></button>`;
   const mark = (text, q) => { const t = esc(text); if (!q || q.length < 2) return t; const n = norm(text), i = n.indexOf(q); return i < 0 ? t : `${esc(text.slice(0, i))}<mark>${esc(text.slice(i, i + q.length))}</mark>${esc(text.slice(i + q.length))}`; };
   function card(x, opt = {}) {
     const q = opt.q || '';
@@ -141,8 +148,8 @@
       <div class="meta">${x.kind === 'talk' ? `<b class="time">${x.time}</b><span class="where">${esc(x.short)}</span>` : `<b class="time">${esc(x.n.split('-')[1])}</b><span class="where">${esc(x.zone.replace('Edificio ', ''))}</span>`}${chip(x.s)}</div>
       <h3>${mark(x.ti, q)}</h3>
       ${x.act ? `<p class="au">${esc(x.room)}</p>` : `<p class="au">${mark(authorsShort(x.au), q)}</p>`}
-      ${note(x.id) ? `<p class="has-note">Nota: ${esc(note(x.id).slice(0, 90))}${note(x.id).length > 90 ? '…' : ''}</p>` : ''}
-      ${clash ? '<p class="warn">Choca con otra charla de tu agenda</p>' : ''}
+      ${note(x.id) ? `<p class="has-note">${L('Nota', 'Note')}: ${esc(note(x.id).slice(0, 90))}${note(x.id).length > 90 ? '…' : ''}</p>` : ''}
+      ${clash ? `<p class="warn">${L('Choca con otra charla de tu agenda', 'Overlaps another talk in your agenda')}</p>` : ''}
       ${star(x.id)}</article>`;
   }
 
@@ -162,25 +169,25 @@
     let html = '';
     if (n.date < '2026-12-14') {
       const sun = n.date === '2026-12-13';
-      html += `<section class="hero"><p class="eyebrow">${sun ? 'Hoy' : n.date < '2026-12-13' ? 'Muy pronto' : ''}</p><h1>${sun ? 'Hoy empieza el congreso' : 'El congreso parte el domingo 13'}</h1>
-        <p>Acreditación desde las 14:00 y ceremonia inaugural a las 17:00 en el Centro de Ferias del Parque Saval. Las charlas parten el lunes 14 a las 08:30 con la primera conferencia plenaria.</p>
-        <p class="hint">Mientras, marca con <b>★</b> las charlas y pósters que no te quieres perder. Quedan en <b>Mi agenda</b>, aunque no tengas señal.</p></section>`;
+      html += `<section class="hero"><p class="eyebrow">${sun ? L('Hoy', 'Today') : n.date < '2026-12-13' ? L('Muy pronto', 'Coming soon') : ''}</p><h1>${sun ? L('Hoy empieza el congreso', 'The congress starts today') : L('El congreso parte el domingo 13', 'The congress starts on Sunday 13')}</h1>
+        <p>${L('Acreditación desde las 14:00 y ceremonia inaugural a las 17:00 en el Centro de Ferias del Parque Saval. Las charlas parten el lunes 14 a las 08:30 con la primera conferencia plenaria.', 'Registration from 14:00 and opening ceremony at 17:00 at the Centro de Ferias, Parque Saval. Talks start on Monday 14 at 08:30 with the first plenary lecture.')}</p>
+        <p class="hint">${L('Mientras, marca con <b>★</b> las charlas y pósters que no te quieres perder. Quedan en <b>Mi agenda</b>, aunque no tengas señal.', 'Meanwhile, star <b>★</b> the talks and posters you do not want to miss. They stay in <b>My agenda</b>, even offline.')}</p></section>`;
       html += nextForMe('14', 0);
     } else if (!inCongress) {
-      html += `<section class="hero"><h1>El congreso terminó</h1><p>Gracias por usar CGCh 2026. Tu agenda sigue guardada en este teléfono.</p></section>`;
+      html += `<section class="hero"><h1>${L('El congreso terminó', 'The congress is over')}</h1><p>${L('Gracias por usarla. Tu agenda y tus notas siguen guardadas en este teléfono.', 'Thanks for using it. Your agenda and notes are still saved on this phone.')}</p></section>`;
     } else {
       const slot = SLOTS.find((s) => n.min >= s[0] && n.min < s[1]);
-      html += `<section class="hero now"><p class="eyebrow">${dayName(n.day)} · ${hm(n.min)}</p><h1>${slot ? esc(slot[2]) : n.min < 510 ? 'Antes de la primera plenaria' : 'Fin de las actividades del día'}</h1>${slot && slot[3] ? `<p>${esc(slot[3])}</p>` : ''}</section>`;
+      html += `<section class="hero now"><p class="eyebrow">${dayName(n.day)} · ${hm(n.min)}</p><h1>${slot ? esc(slot[2]) : n.min < 510 ? L('Antes de la primera plenaria', 'Before the first plenary') : L('Fin de las actividades del día', 'Activities are over for today')}</h1>${slot && slot[3] ? `<p>${esc(slot[3])}</p>` : ''}</section>`;
       html += nextForMe(n.day, n.min);
       const rooms = D.rooms.map((r) => {
         const list = talks.filter((t) => t.day === n.day && t.room === r).sort((a, b) => a.start - b.start);
         const cur = list.find((t) => n.min >= t.start && n.min < t.end), nx = list.find((t) => t.start >= (cur ? cur.end : n.min));
         return { r, cur, nx };
       }).filter((x) => x.cur || x.nx);
-      html += `<h2 class="sec">En cada sala</h2>`;
-      html += rooms.length ? rooms.map(({ r, cur, nx }) => `<section class="room"><header><b>${esc((ROOM[r] || [r])[0])}</b><button class="link" data-route="${(ROOM[r] || [])[1]}" data-rname="${esc((ROOM[r] || [r])[0])}">Cómo llegar · edificio ${(ROOM[r] || [])[1] || '–'}</button></header>
-          ${cur ? `<div class="live" data-open="${cur.id}"><span class="dot"></span><div><small>Ahora · ${cur.time}</small><p>${esc(cur.ti)}</p><small>${esc(authorsShort(cur.au))}</small></div>${star(cur.id)}</div>` : ''}
-          ${nx ? `<div class="next" data-open="${nx.id}"><div><small>A continuación · ${nx.time}</small><p>${esc(nx.ti)}</p></div>${star(nx.id)}</div>` : ''}</section>`).join('') : '<p class="empty">No quedan charlas orales hoy.</p>';
+      html += `<h2 class="sec">${L('En cada sala', 'In each room')}</h2>`;
+      html += rooms.length ? rooms.map(({ r, cur, nx }) => `<section class="room"><header><b>${esc((ROOM[r] || [r])[0])}</b><button class="link" data-route="${(ROOM[r] || [])[1]}" data-rname="${esc((ROOM[r] || [r])[0])}">${L('Cómo llegar · edificio', 'Directions · building')} ${(ROOM[r] || [])[1] || '–'}</button></header>
+          ${cur ? `<div class="live" data-open="${cur.id}"><span class="dot"></span><div><small>${L('Ahora', 'Now')} · ${cur.time}</small><p>${esc(cur.ti)}</p><small>${esc(authorsShort(cur.au))}</small></div>${star(cur.id)}</div>` : ''}
+          ${nx ? `<div class="next" data-open="${nx.id}"><div><small>${L('A continuación', 'Up next')} · ${nx.time}</small><p>${esc(nx.ti)}</p></div>${star(nx.id)}</div>` : ''}</section>`).join('') : `<p class="empty">${L('No quedan charlas orales hoy.', 'No more oral talks today.')}</p>`;
     }
     view.innerHTML = html; bindCards();
     $$('[data-route]').forEach((b) => b.addEventListener('click', () => window.CGRoute && CGRoute.open({ to: +b.dataset.route, title: b.dataset.rname, prev: prevFor(null), from: defFrom() })));
@@ -188,7 +195,7 @@
   function nextForMe(day, min) {
     const mine = st.stars.map((id) => byId[id]).filter((x) => x && x.kind === 'talk' && (x.day > day || (x.day === day && x.end > min))).sort((a, b) => a.day.localeCompare(b.day) || a.start - b.start).slice(0, 3);
     if (!mine.length) return '';
-    return `<h2 class="sec">Lo próximo de tu agenda</h2>${mine.map((x) => card(x, { agenda: true }).replace('<b class="time">', `<b class="time">${x.day !== day ? dayShort(x.day) + ' ' : ''}`)).join('')}`;
+    return `<h2 class="sec">${L('Lo próximo de tu agenda', 'Next in your agenda')}</h2>${mine.map((x) => card(x, { agenda: true }).replace('<b class="time">', `<b class="time">${x.day !== day ? dayShort(x.day) + ' ' : ''}`)).join('')}`;
   }
 
   // Programa de charlas
@@ -197,25 +204,25 @@
     if (!st.day) st.day = n.date >= '2026-12-14' && n.date <= '2026-12-18' ? n.day : '14';
     const areas = Object.entries(D.areas);
     view.innerHTML = `<div class="sticky">
-      <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="q" type="search" placeholder="Tema, autor, título o sesión" value="${esc(st.q)}" autocomplete="off"></label>
+      <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="q" type="search" placeholder="${L('Tema, autor, título o sesión', 'Topic, author, title or session')}" value="${esc(st.q)}" autocomplete="off"></label>
       <div class="days" role="tablist">${DAYS.map(([d, s]) => `<button data-day="${d}" class="${st.day === d && !st.q ? 'on' : ''}"><small>${s}</small>${d}</button>`).join('')}</div>
-      <div class="filters"><select id="f-area" aria-label="Área temática"><option value="">Todas las áreas</option>${areas.map(([k, v]) => `<option value="${k}" ${String(st.area) === k ? 'selected' : ''}>AT${k} · ${esc(v)}</option>`).join('')}</select>
-      <select id="f-room" aria-label="Sala"><option value="">Todas las salas</option>${D.rooms.map((r) => `<option ${st.room === r ? 'selected' : ''} value="${esc(r)}">${esc((ROOM[r] || [r])[0])}</option>`).join('')}</select></div></div>
+      <div class="filters"><select id="f-area" aria-label="${L('Área temática', 'Theme')}"><option value="">${L('Todas las áreas', 'All themes')}</option>${areas.map(([k, v]) => `<option value="${k}" ${String(st.area) === k ? 'selected' : ''}>AT${k} · ${esc(v)}</option>`).join('')}</select>
+      <select id="f-room" aria-label="${L('Sala', 'Room')}"><option value="">${L('Todas las salas', 'All rooms')}</option>${D.rooms.map((r) => `<option ${st.room === r ? 'selected' : ''} value="${esc(r)}">${esc((ROOM[r] || [r])[0])}</option>`).join('')}</select></div></div>
       <div id="list"></div>`;
     const draw = () => {
       const q = norm(st.q).trim();
       let list = talks.filter((t) => (q ? q.split(/\s+/).every((w) => t.q.includes(w)) : t.day === st.day) && (!st.area || t.area === +st.area) && (!st.room || t.room === st.room));
       list.sort((a, b) => a.day.localeCompare(b.day) || a.start - b.start || a.short.localeCompare(b.short));
       $$('.days button').forEach((b) => b.classList.toggle('on', !q && b.dataset.day === st.day));
-      let html = q ? `<p class="count">${list.length} ${list.length === 1 ? 'charla' : 'charlas'} en toda la semana</p>` : `<p class="count">${list.length} charlas · ${dayName(st.day)}</p>`;
+      let html = q ? `<p class="count">${plural(list.length, 'charla', 'charlas', 'talk', 'talks')} ${L('en toda la semana', 'all week')}</p>` : `<p class="count">${plural(list.length, 'charla', 'charlas', 'talk', 'talks')} · ${dayName(st.day)}</p>`;
       let last = '';
       for (const t of list) {
         const k = (q ? dayName(t.day) + ' · ' : '') + t.time;
         if (k !== last) { html += `<h2 class="slot">${k}</h2>`; last = k; }
         html += card(t, { q: q.split(/\s+/)[0] });
       }
-      const pl = `<div class="plen"><button class="link" id="see-sess">Ver todas las sesiones</button></div>`;
-      $('#list').innerHTML = pl + (list.length ? html : '<p class="empty">No encontré charlas con ese filtro. Prueba con otra palabra o quita los filtros.</p>');
+      const pl = `<div class="plen"><button class="link" id="see-sess">${L('Ver todas las sesiones', 'See all sessions')}</button></div>`;
+      $('#list').innerHTML = pl + (list.length ? html : `<p class="empty">${L('No encontré charlas con ese filtro. Prueba con otra palabra o quita los filtros.', 'No talks match. Try another word or clear the filters.')}</p>`);
       bindCards($('#list'));
       $('#see-sess').addEventListener('click', sessionsSheet);
     };
@@ -229,15 +236,15 @@
   // Mi agenda
   function agenda() {
     const items = st.stars.map((id) => byId[id]).filter(Boolean);
-    if (!items.length) { view.innerHTML = `<section class="hero"><h1>Tu agenda está vacía</h1><p>Toca la <b>★</b> en cualquier charla o póster y aparecerá aquí, ordenada por día y hora. Si dos charlas tuyas coinciden, te aviso.</p><button class="btn" id="go-prog">Buscar charlas</button></section>`; $('#go-prog').addEventListener('click', () => go('programa')); return; }
+    if (!items.length) { view.innerHTML = `<section class="hero"><h1>${L('Tu agenda está vacía', 'Your agenda is empty')}</h1><p>${L('Toca la <b>★</b> en cualquier charla o póster y aparecerá aquí, ordenada por día y hora. Si dos charlas tuyas coinciden, te aviso.', 'Tap <b>★</b> on any talk or poster and it shows up here, sorted by day and time. If two of your talks overlap, you will see a warning.')}</p><button class="btn" id="go-prog">${L('Buscar charlas', 'Find talks')}</button></section>`; $('#go-prog').addEventListener('click', () => go('programa')); return; }
     const nT = items.filter((x) => x.kind === 'talk' && !x.act).length, nA = items.filter((x) => x.act).length, nP = items.length - nT - nA;
-    let html = `<div class="agenda-head"><p class="count">${nT} ${nT === 1 ? 'charla' : 'charlas'}${nP ? ` · ${nP} ${nP === 1 ? 'póster' : 'pósters'}` : ''}${nA ? ` · ${nA} ${nA === 1 ? 'actividad' : 'actividades'}` : ''}</p><button class="link" id="share-ag">Compartir mi agenda</button></div>${Push.box()}`;
+    let html = `<div class="agenda-head"><p class="count">${plural(nT, 'charla', 'charlas', 'talk', 'talks')}${nP ? ` · ${plural(nP, 'póster', 'pósters', 'poster', 'posters')}` : ''}${nA ? ` · ${plural(nA, 'actividad', 'actividades', 'activity', 'activities')}` : ''}</p><button class="link" id="share-ag">${L('Compartir mi agenda', 'Share my agenda')}</button></div>${Push.box()}`;
     for (const [d] of ALLDAYS) {
       const ts = items.filter((x) => x.kind === 'talk' && x.day === d).sort((a, b) => a.start - b.start), ps = items.filter((x) => x.kind === 'poster' && x.days.includes(d));
       if (!ts.length && !ps.length) continue;
-      html += `<h2 class="slot">${dayName(d)}</h2>` + ts.map((t) => card(t, { agenda: true })).join('') + (ps.length ? `<p class="sub">Pósters (16:00–17:30)</p>${ps.map((p) => card(p)).join('')}` : '');
+      html += `<h2 class="slot">${dayName(d)}</h2>` + ts.map((t) => card(t, { agenda: true })).join('') + (ps.length ? `<p class="sub">${L('Pósters', 'Posters')} (16:00–17:30)</p>${ps.map((p) => card(p)).join('')}` : '');
     }
-    if (st.notes && Object.values(st.notes).some(Boolean)) html += `<button class="btn ghost wide" id="copy-notes">Compartir mis notas</button>`;
+    if (st.notes && Object.values(st.notes).some(Boolean)) html += `<button class="btn ghost wide" id="copy-notes">${L('Compartir mis notas', 'Share my notes')}</button>`;
     view.innerHTML = html; bindCards();
     $('#share-ag').addEventListener('click', shareAgenda);
     if ($('#copy-notes')) $('#copy-notes').addEventListener('click', shareNotes);
@@ -245,7 +252,7 @@
   }
   function shareAgenda() {
     const items = st.stars.map((id) => byId[id]).filter((x) => x && x.kind === 'talk').sort((a, b) => a.day.localeCompare(b.day) || a.start - b.start);
-    const lines = ['Mi agenda del XVII Congreso Geológico Chileno:', `Ábrela en la app: ${agendaLink()}`];
+    const lines = [L('Mi agenda del XVII Congreso Geológico Chileno:', 'My agenda for the XVII Chilean Geological Congress:'), `${L('Ábrela en la app', 'Open it in the app')}: ${agendaLink()}`];
     let d = '';
     for (const t of items) { if (t.day !== d) { lines.push('', `*${dayName(t.day)}*`); d = t.day; } lines.push(`${t.time} · ${t.short} — ${t.ti}`); }
     shareText(lines.join('\n'));
@@ -253,31 +260,31 @@
   // link con la agenda: ?ag=t1z.p3.a4 (números en base 36)
   function agendaLink() { return `${LINK}?ag=${st.stars.map((id) => id[0] + parseInt(id.slice(1), 10).toString(36)).join('.')}`; }
   function shareNotes() {
-    const lines = ['Mis notas del XVII Congreso Geológico Chileno', ''];
+    const lines = [L('Mis notas del XVII Congreso Geológico Chileno', 'My notes from the XVII Chilean Geological Congress'), ''];
     const ids = Object.keys(st.notes).filter((id) => st.notes[id] && byId[id]).sort((a, b) => { const x = byId[a], y = byId[b]; return (x.day || '').localeCompare(y.day || '') || (x.start || 0) - (y.start || 0); });
-    for (const id of ids) { const x = byId[id]; lines.push(`*${x.ti}*`, x.kind === 'talk' ? `${dayName(x.day)} ${x.time} · ${x.short}${x.act ? '' : ` · ${authorsShort(x.au)}`}` : `Póster ${x.n} · ${authorsShort(x.au)}`, st.notes[id], ''); }
+    for (const id of ids) { const x = byId[id]; lines.push(`*${x.ti}*`, x.kind === 'talk' ? `${dayName(x.day)} ${x.time} · ${x.short}${x.act ? '' : ` · ${authorsShort(x.au)}`}` : `${L('Póster', 'Poster')} ${x.n} · ${authorsShort(x.au)}`, st.notes[id], ''); }
     shareText(lines.join('\n'));
   }
   function importAgenda(code) {
     const ids = code.split('.').map((c) => c[0] + parseInt(c.slice(1), 36)).filter((id) => byId[id]);
     if (!ids.length) return;
     const fresh = ids.filter((id) => !starred(id));
-    let html = `<h2 class="d-title">Agenda compartida</h2><p class="small">${ids.length} ${ids.length === 1 ? 'elemento' : 'elementos'}${fresh.length < ids.length ? `; ${ids.length - fresh.length} ya están en tu agenda` : ''}. Agrega todo o marca con ★ solo lo que te sirva.</p>`;
-    if (fresh.length) html += `<div class="d-acts"><button class="btn" id="imp-all">Agregar ${fresh.length === ids.length ? 'todo' : `las ${fresh.length} que faltan`} a mi agenda</button></div>`;
+    let html = `<h2 class="d-title">${L('Agenda compartida', 'Shared agenda')}</h2><p class="small">${plural(ids.length, 'elemento', 'elementos', 'item', 'items')}${fresh.length < ids.length ? L(`; ${ids.length - fresh.length} ya están en tu agenda`, `; ${ids.length - fresh.length} already in your agenda`) : ''}. ${L('Agrega todo o marca con ★ solo lo que te sirva.', 'Add everything or star only what you need.')}</p>`;
+    if (fresh.length) html += `<div class="d-acts"><button class="btn" id="imp-all">${fresh.length === ids.length ? L('Agregar todo a mi agenda', 'Add all to my agenda') : L(`Agregar las ${fresh.length} que faltan`, `Add the ${fresh.length} missing`)}</button></div>`;
     const list = ids.map((id) => byId[id]).sort((a, b) => (a.day || a.days[0]).localeCompare(b.day || b.days[0]) || (a.start || 0) - (b.start || 0));
-    let d = ''; for (const x of list) { const k = x.kind === 'talk' ? dayName(x.day) : 'Pósters'; if (k !== d) { html += `<h3 class="slot small">${k}</h3>`; d = k; } html += card(x); }
+    let d = ''; for (const x of list) { const k = x.kind === 'talk' ? dayName(x.day) : L('Pósters', 'Posters'); if (k !== d) { html += `<h3 class="slot small">${k}</h3>`; d = k; } html += card(x); }
     sheet(html, true);
-    if ($('#imp-all')) $('#imp-all').addEventListener('click', () => { st.stars = st.stars.concat(fresh); save(); Push.later(); closeSheet(); go('agenda'); toast(`${fresh.length} agregadas a tu agenda`); });
+    if ($('#imp-all')) $('#imp-all').addEventListener('click', () => { st.stars = st.stars.concat(fresh); save(); Push.later(); closeSheet(); go('agenda'); toast(L(`${fresh.length} agregadas a tu agenda`, `${fresh.length} added to your agenda`)); });
   }
 
   // Lista de sesiones
   function sessionsSheet() {
     const cnt = {}; for (const t of [...talks, ...posters]) cnt[t.s] = (cnt[t.s] || 0) + 1;
     const codes = Object.keys(D.sessions).filter((c) => cnt[c]).sort((a, b) => { const k = (c) => (c.startsWith('AT') ? c.slice(2).split('.').map(Number) : [99, c === 'Plenaria' ? 0 : 1]); const [x, y] = [k(a), k(b)]; return x[0] - y[0] || x[1] - y[1]; });
-    let html = '<h2 class="d-title">Sesiones</h2><p class="small">Toca una sesión para ver todas sus charlas y pósters.</p>', lastA = null;
+    let html = `<h2 class="d-title">${L('Sesiones', 'Sessions')}</h2><p class="small">${L('Toca una sesión para ver todas sus charlas y pósters.', 'Tap a session to see all its talks and posters.')}</p>`, lastA = null;
     for (const c of codes) {
       const a = (D.sessions[c] || {}).a;
-      if (a !== lastA) { html += `<h3 class="d-sess">${a ? `AT${a} · ${esc(D.areas[a])}` : 'Conferencias'}</h3>`; lastA = a; }
+      if (a !== lastA) { html += `<h3 class="d-sess">${a ? `AT${a} · ${esc(D.areas[a])}` : L('Conferencias', 'Keynotes')}</h3>`; lastA = a; }
       html += `<button class="d-item sess" data-sess="${esc(c)}"><b>${esc(c)}</b><span>${esc(sessName(c))}</span><i>${cnt[c]}</i></button>`;
     }
     sheet(html, true);
@@ -286,10 +293,10 @@
   function openSession(c) {
     const sess = D.sessions[c] || {};
     const ts = talks.filter((t) => t.s === c).sort((a, b) => a.day.localeCompare(b.day) || a.start - b.start), ps = posters.filter((p) => p.s === c);
-    let html = `<button class="link" id="back-sess">← Todas las sesiones</button><div class="d-meta">${chip(c)}<span>${esc(D.areas[sess.a] || '')}</span></div><h2 class="d-title">${esc(sess.n || c)}</h2>${sess.c ? `<p class="small">Coordina: ${esc(sess.c)}</p>` : ''}`;
+    let html = `<button class="link" id="back-sess">← ${L('Todas las sesiones', 'All sessions')}</button><div class="d-meta">${chip(c)}<span>${esc(D.areas[sess.a] || '')}</span></div><h2 class="d-title">${esc(sess.n || c)}</h2>${sess.c ? `<p class="small">${L('Coordina', 'Chairs')}: ${esc(sess.c)}</p>` : ''}`;
     let d = '';
     for (const t of ts) { const k = `${dayName(t.day)} · ${t.short}`; if (k !== d) { html += `<h3 class="slot small">${esc(k)}</h3>`; d = k; } html += card(t); }
-    if (ps.length) html += `<h3 class="slot small">Pósters</h3>` + ps.map((p) => card(p)).join('');
+    if (ps.length) html += `<h3 class="slot small">${L('Pósters', 'Posters')}</h3>` + ps.map((p) => card(p)).join('');
     sheet(html, true);
     $('#back-sess').addEventListener('click', sessionsSheet);
   }
@@ -299,19 +306,19 @@
     const n = now();
     if (!st.pday) st.pday = n.date >= '2026-12-14' && n.date <= '2026-12-18' ? n.day : '14';
     view.innerHTML = `<div class="sticky">
-      <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="pq" type="search" placeholder="Tema, autor, título o número" value="${esc(st.pq || '')}" autocomplete="off"></label>
+      <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="pq" type="search" placeholder="${L('Tema, autor, título o número', 'Topic, author, title or number')}" value="${esc(st.pq || '')}" autocomplete="off"></label>
       <div class="days">${DAYS.map(([d, s]) => `<button data-day="${d}" class="${st.pday === d ? 'on' : ''}"><small>${s}</small>${d}</button>`).join('')}</div>
-      <div class="filters"><select id="f-zone" aria-label="Zona"><option value="">Todas las zonas</option>${D.zones.map((z) => `<option ${st.pzone === z ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select>
-      <select id="f-parea" aria-label="Área temática"><option value="">Todas las áreas</option>${Object.entries(D.areas).map(([k, v]) => `<option value="${k}" ${String(st.parea || '') === k ? 'selected' : ''}>AT${k} · ${esc(v)}</option>`).join('')}</select></div></div>
-      <p class="note">Sesiones de pósters de lunes a jueves, 16:00–17:30, con cervezas, kombuchas y sándwiches. Cada póster se expone dos días.</p>
+      <div class="filters"><select id="f-zone" aria-label="${L('Zona', 'Area')}"><option value="">${L('Todas las zonas', 'All areas')}</option>${D.zones.map((z) => `<option ${st.pzone === z ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select>
+      <select id="f-parea" aria-label="${L('Área temática', 'Theme')}"><option value="">${L('Todas las áreas', 'All themes')}</option>${Object.entries(D.areas).map(([k, v]) => `<option value="${k}" ${String(st.parea || '') === k ? 'selected' : ''}>AT${k} · ${esc(v)}</option>`).join('')}</select></div></div>
+      <p class="note">${L('Sesiones de pósters de lunes a jueves, 16:00–17:30, con cervezas, kombuchas y sándwiches. Cada póster se expone dos días.', 'Poster sessions Monday to Thursday, 16:00–17:30, with beer, kombucha and sandwiches. Each poster is up for two days.')}</p>
       <div id="list"></div>`;
     const draw = () => {
       const q = norm(st.pq || '').trim();
       const list = posters.filter((p) => (q ? q.split(/\s+/).every((w) => p.q.includes(w)) : p.days.includes(st.pday)) && (!st.pzone || p.zone === st.pzone) && (!st.parea || p.area === +st.parea));
       $$('.days button').forEach((b) => b.classList.toggle('on', !q && b.dataset.day === st.pday));
-      let html = `<p class="count">${list.length} pósters${q ? ' en toda la semana' : ` · ${dayName(st.pday)}`}</p>`, last = '';
+      let html = `<p class="count">${plural(list.length, 'póster', 'pósters', 'poster', 'posters')}${q ? ` ${L('en toda la semana', 'all week')}` : ` · ${dayName(st.pday)}`}</p>`, last = '';
       for (const p of list) { const k = `${p.s} · ${sessName(p.s)}`; if (k !== last) { html += `<h2 class="slot small">${chip(p.s)} ${esc(sessName(p.s))}</h2>`; last = k; } html += card(p, { q: q.split(/\s+/)[0] }); }
-      $('#list').innerHTML = list.length ? html : `<p class="empty">${st.pday === '18' && !q ? 'El viernes no hay sesión de pósters.' : 'No encontré pósters con ese filtro.'}</p>`;
+      $('#list').innerHTML = list.length ? html : `<p class="empty">${st.pday === '18' && !q ? L('El viernes no hay sesión de pósters.', 'There is no poster session on Friday.') : L('No encontré pósters con ese filtro.', 'No posters match.')}</p>`;
       bindCards($('#list'));
     };
     $('#pq').addEventListener('input', (e) => { st.pq = e.target.value; save(); draw(); });
@@ -322,13 +329,17 @@
   }
 
   // Mapa y más
-  const IMGS = [['Mapa general del campus', ['p132'], 'Edificios numerados: 1 Pugín (Hugo Campos), 2 DAE (Paraninfo), 3 Aula Magna, 4 Medicina, 5 Pabellón Docente, 7 Nahmias.'], ['Mapas de las zonas de pósters', ['p133', 'p134', 'p135', 'p136'], 'Carpas del Edificio Pugín y pisos del DAE.'], ['Conferencias plenarias', ['p8', 'p9', 'p10', 'p11'], 'Aula Magna, 08:30 y 17:45.'], ['Conferencias especiales', ['p12'], 'Horarios y salas de cada una.'], ['Horario de cada jornada', ['p13'], 'Plenarias, sesiones, café, almuerzo y pósters.'], ['Reuniones, excursiones y cursos', ['p124', 'p125'], ''], ['Actividades sociales y culturales', ['p126', 'p127', 'p128'], 'Exposiciones, documental, cena, fútbol, corrida y recorridos.']];
+  const IMGS = EN ? [['Campus map', ['p132'], 'Numbered buildings: 1 Pugín (Hugo Campos), 2 DAE (Paraninfo), 3 Aula Magna, 4 Medicina, 5 Pabellón Docente, 7 Nahmias.'], ['Poster area maps', ['p133', 'p134', 'p135', 'p136'], 'Pugín building tents and DAE floors.'], ['Plenary lectures', ['p8', 'p9', 'p10', 'p11'], 'Aula Magna, 08:30 and 17:45.'], ['Keynote lectures', ['p12'], 'Times and rooms.'], ['Daily schedule', ['p13'], 'Plenaries, sessions, coffee, lunch and posters.'], ['Meetings, field trips and courses', ['p124', 'p125'], ''], ['Social and cultural activities', ['p126', 'p127', 'p128'], 'Exhibitions, documentary, dinner, football, run and tours.']]
+    : [['Mapa general del campus', ['p132'], 'Edificios numerados: 1 Pugín (Hugo Campos), 2 DAE (Paraninfo), 3 Aula Magna, 4 Medicina, 5 Pabellón Docente, 7 Nahmias.'], ['Mapas de las zonas de pósters', ['p133', 'p134', 'p135', 'p136'], 'Carpas del Edificio Pugín y pisos del DAE.'], ['Conferencias plenarias', ['p8', 'p9', 'p10', 'p11'], 'Aula Magna, 08:30 y 17:45.'], ['Conferencias especiales', ['p12'], 'Horarios y salas de cada una.'], ['Horario de cada jornada', ['p13'], 'Plenarias, sesiones, café, almuerzo y pósters.'], ['Reuniones, excursiones y cursos', ['p124', 'p125'], ''], ['Actividades sociales y culturales', ['p126', 'p127', 'p128'], 'Exposiciones, documental, cena, fútbol, corrida y recorridos.']];
+  const ORG = 'https://congresogeologicochileno.cl/';
   function mas() {
-    view.innerHTML = `<h2 class="sec">Mapa y más</h2><button class="row" id="open-map"><div class="row-ic"><svg viewBox="0 0 24 24"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4zM9 4v14M15 6v14"/></svg></div><div><b>Cómo llegar a cada edificio</b><span>Mapa del campus con rutas a pie, desde un edificio o desde tu ubicación.</span></div></button>${IMGS.map(([t, imgs, d], i) => `<button class="row" data-img="${i}"><img src="img/${imgs[0]}.webp" alt="" loading="lazy"><div><b>${esc(t)}</b>${d ? `<span>${esc(d)}</span>` : ''}</div></button>`).join('')}
-      <h2 class="sec">Actividades, reuniones y ceremonias</h2>${ALLDAYS.map(([d]) => { const l = acts.filter((a) => a.day === d); return l.length ? `<h3 class="slot small">${dayName(d)}</h3>${l.map((a) => card(a)).join('')}` : ''; }).join('')}
-      <h2 class="sec">Salas de las charlas</h2><div class="rooms">${D.rooms.map((r) => `<div><b>${esc((ROOM[r] || [r])[0])}</b><span>${esc(r)} · edificio ${(ROOM[r] || [])[1]}</span></div>`).join('')}</div>
-      <button class="row" id="see-news"><div><b>Novedades</b><span>Lo que ha cambiado en la app</span></div></button>
-      <p class="note">Programa tomado del documento oficial del XVII Congreso Geológico Chileno. Si ves un error, avisa a quien te compartió la app. Hecha por matinavea-lab; no es una app oficial del congreso.</p>`;
+    view.innerHTML = `<h2 class="sec">${L('Mapa y más', 'Map & more')}</h2><button class="row" id="open-map"><div class="row-ic"><svg viewBox="0 0 24 24"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4zM9 4v14M15 6v14"/></svg></div><div><b>${L('Cómo llegar a cada edificio', 'Directions to each building')}</b><span>${L('Mapa del campus con rutas a pie, desde un edificio o desde tu ubicación.', 'Campus map with walking routes, from a building or from your location.')}</span></div></button>${IMGS.map(([t, imgs, d], i) => `<button class="row" data-img="${i}"><img src="img/${imgs[0]}.webp" alt="" loading="lazy"><div><b>${esc(t)}</b>${d ? `<span>${esc(d)}</span>` : ''}</div></button>`).join('')}
+      <h2 class="sec">${L('Actividades, reuniones y ceremonias', 'Activities, meetings and ceremonies')}</h2>${ALLDAYS.map(([d]) => { const l = acts.filter((a) => a.day === d); return l.length ? `<h3 class="slot small">${dayName(d)}</h3>${l.map((a) => card(a)).join('')}` : ''; }).join('')}
+      <h2 class="sec">${L('Salas de las charlas', 'Talk rooms')}</h2><div class="rooms">${D.rooms.map((r) => `<div><b>${esc((ROOM[r] || [r])[0])}</b><span>${esc(r)} · ${L('edificio', 'building')} ${(ROOM[r] || [])[1]}</span></div>`).join('')}</div>
+      <div class="lang"><b>${L('Idioma', 'Language')}</b><div><button data-lang="es" class="${EN ? '' : 'on'}">Español</button><button data-lang="en" class="${EN ? 'on' : ''}">English</button></div></div>
+      <button class="row" id="see-news"><div><b>${L('Novedades', "What's new")}</b><span>${L('Lo que ha cambiado en la app', 'Recent changes to the app')}</span></div></button>
+      <p class="note">${L('Programa tomado del documento oficial del XVII Congreso Geológico Chileno. Si una charla cambia de sala u horario, o ves un error en el programa, contacta a la organización del congreso:', 'Program taken from the official document of the XVII Chilean Geological Congress (titles as published). For room or schedule changes, or errors in the program, contact the congress organizers:')} <a href="${ORG}" target="_blank" rel="noopener">congresogeologicochileno.cl</a>. ${L('Hecha por matinavea-lab; no es una app oficial del congreso.', 'Made by matinavea-lab; this is not an official congress app.')}</p>`;
+    $$('[data-lang]').forEach((b) => b.addEventListener('click', () => { try { localStorage.setItem('conf-lang', b.dataset.lang); } catch (e) {} location.reload(); }));
     $$('[data-img]').forEach((b) => b.addEventListener('click', () => { const [t, imgs] = IMGS[+b.dataset.img]; openImages(t, imgs); }));
     bindCards();
     $('#open-map').addEventListener('click', () => window.CGRoute && CGRoute.open({ from: defFrom(), picking: true }));
@@ -357,27 +368,28 @@
     const c = x.kind === 'talk' ? clashes(x) : [];
     sheet(`<div class="d-meta">${chip(x.s)}<span>${esc(D.areas[sess.a] || '')}</span></div>
       <h2 class="d-title">${esc(x.ti)}</h2>
-      <p class="d-when">${x.kind === 'talk' ? `<b>${dayName(x.day)} · ${x.time}–${hm(x.end)}</b><br>${esc(x.room)}${x.bld && x.bld < 11 ? ` · edificio ${x.bld} del mapa` : ''}` : `<b>Póster ${esc(x.n)}</b><br>${x.days.map(dayName).join(' y ')}, 16:00–17:30<br>${esc(x.zone)}`}</p>
-      ${c.length ? `<p class="warn">Choca con: ${c.map((y) => `${esc(y.time)} ${esc(y.short)} — ${esc(y.ti.slice(0, 60))}…`).join('<br>')}</p>` : ''}
+      <p class="d-when">${x.kind === 'talk' ? `<b>${dayName(x.day)} · ${x.time}–${hm(x.end)}</b><br>${esc(x.room)}${x.bld && x.bld < 11 ? ` · ${L('edificio', 'building')} ${x.bld} ${L('del mapa', 'on the map')}` : ''}` : `<b>${L('Póster', 'Poster')} ${esc(x.n)}</b><br>${x.days.map(dayName).join(L(' y ', ' and '))}, 16:00–17:30<br>${esc(x.zone)}`}</p>
+      ${c.length ? `<p class="warn">${L('Choca con', 'Overlaps')}: ${c.map((y) => `${esc(y.time)} ${esc(y.short)} — ${esc(y.ti.slice(0, 60))}…`).join('<br>')}</p>` : ''}
       <p class="d-au">${esc(x.au)}</p>
-      <label class="notes"><span>Mis notas</span><textarea id="d-note" rows="3" placeholder="Ideas, preguntas, referencias…">${esc(note(x.id))}</textarea></label>
-      <div class="d-acts"><button class="btn ${starred(x.id) ? 'on' : ''}" id="d-star">${starred(x.id) ? '★ En mi agenda' : '☆ Agregar a mi agenda'}</button>${x.bld ? `<button class="btn ghost" id="d-go">${x.act ? 'Cómo llegar' : x.kind === 'talk' ? 'Ir a la sala' : 'Ir a los pósters'}</button>` : ''}<button class="btn ghost" id="d-share">Compartir</button></div>
-      <h3 class="d-sess">${x.act ? `Más actividades del ${esc(dayName(x.day).toLowerCase())}` : `${esc(x.s)} · ${esc(sess.n || '')}`}</h3>${sess.c ? `<p class="small">Coordina: ${esc(sess.c)}</p>` : ''}
+      <label class="notes"><span>${L('Mis notas', 'My notes')}</span><textarea id="d-note" rows="3" placeholder="${L('Ideas, preguntas, referencias…', 'Ideas, questions, references…')}">${esc(note(x.id))}</textarea></label>
+      <div class="d-acts"><button class="btn ${starred(x.id) ? 'on' : ''}" id="d-star">${starred(x.id) ? L('★ En mi agenda', '★ In my agenda') : L('☆ Agregar a mi agenda', '☆ Add to my agenda')}</button>${x.bld ? `<button class="btn ghost" id="d-go">${x.act ? L('Cómo llegar', 'Directions') : x.kind === 'talk' ? L('Ir a la sala', 'Go to the room') : L('Ir a los pósters', 'Go to the posters')}</button>` : ''}<button class="btn ghost" id="d-share">${L('Compartir', 'Share')}</button></div>
+      ${x.act ? '' : `<p class="small org">${L('¿Cambio de sala u horario? Consulta a la', 'Room or time change? Check with the')} <a href="${ORG}" target="_blank" rel="noopener">${L('organización del congreso', 'congress organizers')}</a>.</p>`}
+      <h3 class="d-sess">${x.act ? L(`Más actividades del ${esc(dayName(x.day).toLowerCase())}`, `More activities on ${esc(dayName(x.day))}`) : `${esc(x.s)} · ${esc(sess.n || '')}`}</h3>${sess.c ? `<p class="small">${L('Coordina', 'Chairs')}: ${esc(sess.c)}</p>` : ''}
       <div class="d-list">${same.map((y) => `<button class="d-item ${y.id === x.id ? 'cur' : ''}" data-open="${y.id}"><b>${y.kind === 'talk' ? `${dayShort(y.day)} ${y.time}` : esc(y.n.split('-')[1])}</b><span>${esc(y.ti)}</span>${starred(y.id) ? '<i>★</i>' : ''}</button>`).join('')}</div>`);
     $('#d-star').addEventListener('click', () => { toggleStar(x.id); openItem(x.id); });
     if ($('#d-go')) $('#d-go').addEventListener('click', () => goRoute(x));
     $('#d-note').addEventListener('input', (e) => { st.notes = st.notes || {}; st.notes[x.id] = e.target.value; if (!e.target.value) delete st.notes[x.id]; save(); });
-    $('#d-share').addEventListener('click', () => shareText(`${x.ti}\n${x.kind === 'talk' ? `${dayName(x.day)} ${x.time} · ${x.room}` : `Póster ${x.n} · ${x.days.map(dayName).join(' y ')} · ${x.zone}`}\n\nPrograma del congreso: ${LINK}`));
+    $('#d-share').addEventListener('click', () => shareText(`${x.ti}\n${x.kind === 'talk' ? `${dayName(x.day)} ${x.time} · ${x.room}` : `${L('Póster', 'Poster')} ${x.n} · ${x.days.map(dayName).join(L(' y ', ' and '))} · ${x.zone}`}\n\n${L('Programa del congreso', 'Congress program')}: ${LINK}`));
     $$('.d-item', $('#sheet-in')).forEach((b) => b.addEventListener('click', () => openItem(b.dataset.open)));
   }
   function openImages(title, imgs) {
-    sheet(`<h2 class="d-title">${esc(title)}</h2><p class="small">Toca una imagen para verla más grande; luego desliza para recorrerla.</p>${imgs.map((i) => `<div class="zoom"><img src="img/${i}.webp" alt="${esc(title)}"></div>`).join('')}`, true);
+    sheet(`<h2 class="d-title">${esc(title)}</h2><p class="small">${L('Toca una imagen para verla más grande; luego desliza para recorrerla.', 'Tap an image to enlarge it, then swipe to explore.')}</p>${imgs.map((i) => `<div class="zoom"><img src="img/${i}.webp" alt="${esc(title)}"></div>`).join('')}`, true);
     $$('.zoom', $('#sheet-in')).forEach((z) => z.addEventListener('click', () => z.classList.toggle('big')));
   }
   function sheet(html, wide) {
     const s = $('#sheet'), inn = $('#sheet-in');
     inn.className = 'sheet-in' + (wide ? ' wide' : '');
-    inn.innerHTML = `<div class="grab"></div><button class="x" aria-label="Cerrar">×</button>${html}`;
+    inn.innerHTML = `<div class="grab"></div><button class="x" aria-label="${L('Cerrar', 'Close')}">×</button>${html}`;
     s.hidden = false; inn.scrollTop = 0; document.body.style.overflow = 'hidden';
     $('.x', inn).addEventListener('click', closeSheet);
     bindCards(inn);
@@ -392,7 +404,9 @@
     if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     location.href = 'https://wa.me/?text=' + encodeURIComponent(text);
   }
-  $('#share').addEventListener('click', () => shareText(`El programa del XVII Congreso Geológico Chileno en el teléfono: busca charlas y pósters por tema, autor o sala, arma tu agenda y mira qué pasa en cada sala ahora.\n${LINK}\n(Se instala con Compartir → Agregar a inicio)`));
+  $('#share').addEventListener('click', () => shareText(L(`El programa del XVII Congreso Geológico Chileno en el teléfono: busca charlas y pósters, arma tu agenda con avisos y mira cómo llegar a cada sala.\n${LINK}\n(Se instala con Compartir → Agregar a inicio)`, `The XVII Chilean Geological Congress program on your phone: find talks and posters, build your agenda with reminders and get directions to each room.\n${LINK}\n(Install it with Share → Add to Home Screen)`)));
+  // textos fijos de la página
+  if (EN) { const tl = { ahora: 'Now', programa: 'Talks', agenda: 'My agenda', posters: 'Posters', mas: 'Map & more' }; $$('.tabs button').forEach((b) => { const sp = $('span', b); if (sp && tl[b.dataset.tab]) sp.textContent = tl[b.dataset.tab]; }); const sub = $('.brand span'); if (sub) sub.textContent = 'Valdivia · December 13–18'; }
   function go(tab) { st.tab = tab; save(); window.scrollTo(0, 0); render(); }
   $$('.tabs button').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
   // refrescar "Ahora" cada minuto

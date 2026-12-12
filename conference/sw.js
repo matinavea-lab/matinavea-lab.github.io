@@ -1,8 +1,8 @@
 // Conference: guarda la lista y el programa de cada evento para usarlos sin señal,
 // y muestra los avisos antes de cada charla de tu agenda.
-const CACHE = 'conference-v2';
+const CACHE = 'conference-v3';
 const EV = 'cgch-2026/';
-const FILES = ['./', 'index.html', 'manifest.json', 'icons/logo.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png',
+const FILES = ['./', 'index.html', 'manifest.json', 'icons/logo.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'welcome.js',
   'fonts/raleway-400.woff2', 'fonts/raleway-500.woff2', 'fonts/raleway-600.woff2', 'fonts/raleway-700.woff2',
   ...['', 'index.html', 'style.css', 'app.js', 'news.js', 'data.js', 'map.js', 'route.js'].map((f) => EV + f),
   ...['p8', 'p9', 'p10', 'p11', 'p12', 'p13', 'p124', 'p125', 'p126', 'p127', 'p128', 'p132', 'p133', 'p134', 'p135', 'p136'].map((f) => `${EV}img/${f}.webp`)];

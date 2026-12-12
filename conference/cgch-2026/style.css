@@ -240,3 +240,10 @@ body { font-variant-numeric: lining-nums tabular-nums; }
 .to-conf { display: grid; place-items: center; width: 30px; height: 34px; margin-left: -8px; color: var(--muted); }
 .to-conf svg { width: 22px; height: 22px; }
 .to-conf[hidden] { display: none; }
+.lang { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.lang b { font-size: 15px; font-weight: 600; }
+.lang div { display: flex; gap: 6px; }
+.lang button { border: 1px solid var(--line); background: none; color: var(--ink); border-radius: 999px; padding: 6px 14px; font-size: 14px; }
+.lang button.on { border-color: var(--primary); color: var(--primary); font-weight: 600; }
+.note a, .org a { color: var(--primary); }
+.org { margin-top: 4px; }

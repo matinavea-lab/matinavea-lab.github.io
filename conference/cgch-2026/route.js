@@ -7,6 +7,8 @@
   const toXY = (lat, lon) => [(lon - LON0) * KX, (LAT0 - lat) * KY];
   const pairs = (f) => { const o = []; for (let i = 0; i < f.length; i += 2) o.push([f[i], f[i + 1]]); return o; };
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const EN = (() => { try { return localStorage.getItem('conf-lang') === 'en'; } catch (e) { return false; } })();
+  const L = (es, en) => (EN ? en : es);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // ---------- red de caminos ----------
@@ -86,19 +88,19 @@
     const o = originPoint();
     const r = to && o ? route(o, to.c) : null;
     const chips = [];
-    if (state.prev) chips.push(`<button data-from="${state.prev.b}" class="${state.from === state.prev.b ? 'on' : ''}">Mi charla anterior · ${esc(state.prev.short)}</button>`);
-    chips.push(`<button data-from="gps" class="${state.from === 'gps' ? 'on' : ''}">Mi ubicación</button>`);
-    const sel = `<select id="r-from" aria-label="Elegir edificio de origen"><option value="">Elegir edificio…</option>${Object.entries(PL).map(([k, p]) => `<option value="${k}" ${String(state.from) === k ? 'selected' : ''}>${p.t || k} · ${esc(p.n)}</option>`).join('')}</select>`;
+    if (state.prev) chips.push(`<button data-from="${state.prev.b}" class="${state.from === state.prev.b ? 'on' : ''}">${L('Mi charla anterior', 'My previous talk')} · ${esc(state.prev.short)}</button>`);
+    chips.push(`<button data-from="gps" class="${state.from === 'gps' ? 'on' : ''}">${L('Mi ubicación', 'My location')}</button>`);
+    const sel = `<select id="r-from" aria-label="${L('Elegir edificio de origen', 'Choose starting building')}"><option value="">${L('Elegir edificio…', 'Choose building…')}</option>${Object.entries(PL).map(([k, p]) => `<option value="${k}" ${String(state.from) === k ? 'selected' : ''}>${p.t || k} · ${esc(p.n)}</option>`).join('')}</select>`;
     let info = '';
-    if (!to) info = '<p class="r-info">Toca un edificio numerado para ver cómo llegar.</p>';
-    else if (state.from === 'gps' && !state.gps) info = `<p class="r-info">${state.gpsMsg || 'Buscando tu ubicación…'}</p>`;
-    else if (!o) info = '<p class="r-info">Elige desde dónde partes.</p>';
-    else if (r) info = `<p class="r-info"><b>${minutes(r.m)} min a pie</b> · ${Math.round(r.m / 10) * 10} m${state.from === 'gps' && state.gpsFar ? ' · estás lejos del campus; ruta desde el punto más cercano' : ''}</p>`;
+    if (!to) info = `<p class="r-info">${L('Toca un edificio numerado para ver cómo llegar.', 'Tap a numbered building to get directions.')}</p>`;
+    else if (state.from === 'gps' && !state.gps) info = `<p class="r-info">${state.gpsMsg || L('Buscando tu ubicación…', 'Finding your location…')}</p>`;
+    else if (!o) info = `<p class="r-info">${L('Elige desde dónde partes.', 'Choose where you start from.')}</p>`;
+    else if (r) info = `<p class="r-info"><b>${minutes(r.m)} ${L('min a pie', 'min walk')}</b> · ${Math.round(r.m / 10) * 10} m${state.from === 'gps' && state.gpsFar ? L(' · estás lejos del campus; ruta desde el punto más cercano', ' · you are far from campus; route from the nearest point') : ''}</p>`;
     el.innerHTML = `<div class="r-head">
-        <button class="r-back" aria-label="Cerrar">×</button>
-        <div><p class="r-kicker">${to ? 'Ir a' : 'Mapa del campus'}</p><h2>${to ? esc(state.title || to.n) : 'Campus Isla Teja'}</h2>${to ? `<p class="r-sub">${to.t ? '' : `Edificio ${state.to} · `}${esc(to.n)}${/aproximada/.test(to.d) ? ' · ubicación aproximada' : ''}</p>` : ''}</div>
+        <button class="r-back" aria-label="${L('Cerrar', 'Close')}">×</button>
+        <div><p class="r-kicker">${to ? L('Ir a', 'Go to') : L('Mapa del campus', 'Campus map')}</p><h2>${to ? esc(state.title || to.n) : 'Campus Isla Teja'}</h2>${to ? `<p class="r-sub">${to.t ? '' : `${L('Edificio', 'Building')} ${state.to} · `}${esc(to.n)}${/aproximada/.test(to.d) ? L(' · ubicación aproximada', ' · approximate location') : ''}</p>` : ''}</div>
       </div>
-      ${to ? `<div class="r-from"><span>Desde</span>${chips.join('')}${sel}</div>` : ''}
+      ${to ? `<div class="r-from"><span>${L('Desde', 'From')}</span>${chips.join('')}${sel}</div>` : ''}
       <div class="r-map"><svg id="r-svg" xmlns="http://www.w3.org/2000/svg">
         <g id="r-g">${waterSvg}${buildingsSvg}${pathsSvg}
         ${r ? `<polyline id="r-line-bg" class="rl-bg" points="${r.line.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}"/><polyline id="r-line" class="rl" points="${r.line.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}"/><circle id="r-walker" class="walker" r="5"/>` : ''}
@@ -192,8 +194,8 @@
   // ---------- GPS ----------
   function startGps() {
     if (watch != null) return;
-    if (!('geolocation' in navigator)) { state.gpsMsg = 'Este teléfono no entrega ubicación. Elige un edificio.'; return; }
-    state.gpsMsg = 'Buscando tu ubicación…';
+    if (!('geolocation' in navigator)) { state.gpsMsg = L('Este teléfono no entrega ubicación. Elige un edificio.', 'This phone does not share location. Pick a building.'); return; }
+    state.gpsMsg = L('Buscando tu ubicación…', 'Finding your location…');
     watch = navigator.geolocation.watchPosition((pos) => {
       let p = toXY(pos.coords.latitude, pos.coords.longitude);
       const far = Math.hypot(p[0], p[1]) > 900;
@@ -201,7 +203,7 @@
       state.gpsFar = far; state.acc = pos.coords.accuracy;
       if (far) { const s = snap(p); p = s.q; }
       if (moved) { state.gps = p; if (!el.hidden && state.from === 'gps') draw(); }
-    }, (err) => { state.gpsMsg = err.code === 1 ? 'No diste permiso de ubicación. Actívalo en el navegador o elige un edificio.' : 'No se pudo obtener tu ubicación. Elige un edificio.'; stopGps(); if (!el.hidden) draw(); }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+    }, (err) => { state.gpsMsg = err.code === 1 ? L('No diste permiso de ubicación. Actívalo en el navegador o elige un edificio.', 'Location permission denied. Enable it in the browser or pick a building.') : L('No se pudo obtener tu ubicación. Elige un edificio.', 'Could not get your location. Pick a building.'); stopGps(); if (!el.hidden) draw(); }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
   }
   function stopGps() { if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; }
 

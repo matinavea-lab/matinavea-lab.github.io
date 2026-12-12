@@ -36,42 +36,57 @@ h2 { font-size: 14px; font-weight: 600; color: var(--muted); margin: 28px 0 0; p
 .ev.past .status, .ev.past h3 { color: var(--muted); }
 .ev.past .go { background: none; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
 .empty { color: var(--muted); font-size: 14px; padding: 14px 0; }
+.lang { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 28px; }
+.lang button { border: 1px solid var(--line); background: none; color: var(--ink); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 14px; }
+.lang button.on { border-color: var(--primary); color: var(--primary); font-weight: 600; }
 .foot { color: var(--muted); font-size: 12.5px; margin-top: 32px; }
 </style>
 </head>
 <body>
 <main>
   <header><img src="icons/logo.svg" alt="" width="44" height="44"><h1>Conference</h1></header>
-  <p class="lead">Tus congresos en el teléfono: programa, agenda, avisos y cómo llegar a cada sala.</p>
+  <p class="lead" id="lead">Tus congresos en el teléfono: programa, agenda, avisos y cómo llegar a cada sala.</p>
   <div id="list"></div>
-  <p class="foot">Hecha por matinavea-lab. No es una app oficial de ningún congreso.</p>
+  <div class="lang"><button data-l="es">Español</button><button data-l="en">English</button><button id="help">¿Cómo instalarla?</button></div>
+  <p class="foot" id="foot">Hecha por matinavea-lab. No es una app oficial de ningún congreso.</p>
 </main>
 <script>
 // Eventos: para agregar uno, sumar un objeto a la lista (fechas en hora local del evento).
 const EVENTS = [
-  { name: 'XVII Congreso Geológico Chileno', short: 'CGCh - 2026', city: 'Valdivia, Chile', start: '2026-12-13', end: '2026-12-18', url: 'cgch-2026/' },
+  { name: 'XVII Congreso Geológico Chileno', en: 'XVII Chilean Geological Congress', short: 'CGCh - 2026', city: 'Valdivia, Chile', start: '2026-12-13', end: '2026-12-18', url: 'cgch-2026/' },
 ];
 (() => {
+  const EN = (() => { try { return localStorage.getItem('conf-lang') === 'en'; } catch (e) { return false; } })();
+  const L = (es, en) => (EN ? en : es);
+  document.documentElement.lang = EN ? 'en' : 'es';
+  document.getElementById('lead').textContent = L('Tus congresos en el teléfono: programa, agenda, avisos y cómo llegar a cada sala.', 'Your conferences on your phone: program, agenda, reminders and directions to each room.');
+  document.getElementById('foot').textContent = L('Hecha por matinavea-lab. No es una app oficial de ningún congreso.', 'Made by matinavea-lab. Not an official app of any conference.');
+  document.getElementById('help').textContent = L('¿Cómo instalarla?', 'How to install it?');
+  document.querySelectorAll('[data-l]').forEach((b) => { b.classList.toggle('on', (b.dataset.l === 'en') === EN); b.onclick = () => { try { localStorage.setItem('conf-lang', b.dataset.l); } catch (e) {} location.reload(); }; });
+  document.getElementById('help').onclick = () => window.ConfWelcome && ConfWelcome.open();
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
   const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
-  const fmt = (d, o) => new Date(d + 'T12:00:00').toLocaleDateString('es-CL', o);
+  const fmt = (d, o) => new Date(d + 'T12:00:00').toLocaleDateString(EN ? 'en-US' : 'es-CL', o);
   const range = (e) => {
     const [a, b] = [new Date(e.start + 'T12:00:00'), new Date(e.end + 'T12:00:00')];
-    return a.getMonth() === b.getMonth() ? `${a.getDate()}–${b.getDate()} de ${fmt(e.end, { month: 'long', year: 'numeric' })}` : `${fmt(e.start, { day: 'numeric', month: 'short' })} – ${fmt(e.end, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    return a.getMonth() === b.getMonth() ? (EN ? `${fmt(e.end, { month: 'long' })} ${a.getDate()}–${b.getDate()}, ${b.getFullYear()}` : `${a.getDate()}–${b.getDate()} de ${fmt(e.end, { month: 'long', year: 'numeric' })}`) : `${fmt(e.start, { day: 'numeric', month: 'short' })} – ${fmt(e.end, { day: 'numeric', month: 'short', year: 'numeric' })}`;
   };
   const status = (e) => {
-    if (today > e.end) return ['Terminó', ''];
-    if (today >= e.start) { const n = days(e.start, today) + 1, t = days(e.start, e.end) + 1; return [`En curso · día ${n} de ${t}`, 'live']; }
+    if (today > e.end) return [L('Terminó', 'Ended'), ''];
+    if (today >= e.start) { const n = days(e.start, today) + 1, t = days(e.start, e.end) + 1; return [L(`En curso · día ${n} de ${t}`, `Happening now · day ${n} of ${t}`), 'live']; }
     const n = days(today, e.start);
-    return [n === 1 ? 'Empieza mañana' : `Faltan ${n} días`, ''];
+    return [n === 1 ? L('Empieza mañana', 'Starts tomorrow') : L(`Faltan ${n} días`, `In ${n} days`), ''];
   };
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const card = (e, past) => { const [s, c] = status(e); return `<a class="ev ${past ? 'past' : ''}" href="${esc(e.url)}"><p class="status ${c}">${s}</p><h3>${esc(e.name)}</h3><p class="when">${esc(range(e))} · ${esc(e.city)}</p><span class="go">${past ? 'Ver programa' : 'Abrir programa'}</span></a>`; };
+  const card = (e, past) => { const [s, c] = status(e); return `<a class="ev ${past ? 'past' : ''}" href="${esc(e.url)}"><p class="status ${c}">${s}</p><h3>${esc(EN && e.en ? e.en : e.name)}</h3><p class="when">${esc(range(e))} · ${esc(e.city)}</p><span class="go">${past ? L('Ver programa', 'See program') : L('Abrir programa', 'Open program')}</span></a>`; };
   const up = EVENTS.filter((e) => today <= e.end).sort((a, b) => a.start.localeCompare(b.start));
   const past = EVENTS.filter((e) => today > e.end).sort((a, b) => b.start.localeCompare(a.start));
-  document.getElementById('list').innerHTML = `<h2>Próximos y en curso</h2>${up.length ? up.map((e) => card(e)).join('') : '<p class="empty">No hay eventos próximos por ahora.</p>'}${past.length ? `<h2>Eventos pasados</h2>${past.map((e) => card(e, true)).join('')}` : ''}`;
+  document.getElementById('list').innerHTML = `<h2>${L('Próximos y en curso', 'Upcoming and ongoing')}</h2>${up.length ? up.map((e) => card(e)).join('') : `<p class="empty">${L('No hay eventos próximos por ahora.', 'No upcoming events for now.')}</p>`}${past.length ? `<h2>${L('Eventos pasados', 'Past events')}</h2>${past.map((e) => card(e, true)).join('')}` : ''}`;
   if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 })();
 </script>
+<script src="welcome.js?v=1"></script>
+<script>window.goatcounter = { path: '/app/conference' };</script>
+<script data-goatcounter="https://matinavea.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>

@@ -1,11 +1,23 @@
 // Novedades de cada actualización. Para agregar una: ponerla arriba de la lista, con fecha (id) más reciente.
 (() => {
   const SEEN = 'cgch-news-seen';
+  const EN = (() => { try { return localStorage.getItem('conf-lang') === 'en'; } catch (e) { return false; } })();
+  const L = (es, en) => (EN ? en : es);
   const NEWS = [
+    { id: '2026-12-12f', title: 'Bienvenida, idioma y avisos de la organización', items: [
+      ['Español o English', 'Elige el idioma de la app en la bienvenida de Conference o en Mapa y más. El programa se muestra tal como lo publicó el congreso.'],
+      ['Cambios de sala u horario', 'Ante cualquier cambio o error en el programa, el contacto es la organización del congreso; cada charla tiene el enlace.'],
+    ], en: { title: 'Welcome, language and organizer contact', items: [
+      ['Español or English', 'Choose the app language in the Conference welcome or in Map & more. The program is shown as published by the congress.'],
+      ['Room or time changes', 'For any change or error in the program, contact the congress organizers; each talk has the link.'],
+    ] } },
     { id: '2026-12-12e', title: 'Ahora dentro de Conference', items: [
       ['Una sola app', 'El programa del congreso ahora vive dentro de Conference: la flecha arriba a la izquierda te lleva a la lista de eventos.'],
       ['Instálala de nuevo', 'Si tenías el congreso en tu pantalla de inicio, bórralo y agrega Conference. Tu agenda, notas y avisos se mantienen.'],
-    ] },
+    ], en: { title: 'Now inside Conference', items: [
+      ['One app', 'The congress program now lives inside Conference: the arrow at the top left takes you to the list of events.'],
+      ['Install it again', 'If you had the congress on your Home Screen, remove it and add Conference. Your agenda, notes and reminders are kept.'],
+    ] } },
     { id: '2026-12-12d', title: 'Tema nuevo y mucho más', items: [
       ['Tema nuevo', 'Azul noche con letra Raleway, y un ícono con el símbolo de rumbo y manteo.'],
       ['Plenarias y conferencias especiales', 'Ahora son charlas: puedes buscarlas, marcarlas con ★ y recibir su aviso.'],
@@ -49,16 +61,17 @@
 .news-ok { display: block; width: 100%; margin-top: 16px; border: 0; border-radius: 999px; padding: 12px 16px; font: inherit; font-weight: 600; background: var(--primary); color: var(--on-primary); }`;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const setSeen = () => { try { localStorage.setItem(SEEN, NEWS[0].id); } catch (e) {} };
-  const fmt = (id) => { const [y, m, d] = id.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('es-CL', { day: 'numeric', month: 'long' }); };
+  const tr = (e) => (EN && e.en ? e.en : e);
+  const fmt = (id) => { const [y, m, d] = id.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(EN ? 'en-US' : 'es-CL', { day: 'numeric', month: 'long' }); };
   const body = (e) => `<ul class="news-list">${e.items.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')}</ul>`;
   function open(list, all) {
     if (!document.getElementById('news-css')) { const s = document.createElement('style'); s.id = 'news-css'; s.textContent = CSS; document.head.appendChild(s); }
     let dlg = document.getElementById('news-dlg');
     if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'news-dlg'; dlg.className = 'news-dlg'; document.body.appendChild(dlg); }
-    dlg.innerHTML = `<div class="news-card"><button class="news-x" type="button" aria-label="Cerrar">×</button>
-      ${all ? `<p class="news-tag">Novedades</p><h2>Cambios en la app</h2>${list.map((e) => `<p class="news-tag" style="margin-top:16px">${fmt(e.id)} · ${esc(e.title)}</p>${body(e)}`).join('')}`
-        : `<p class="news-tag">Nuevo · ${fmt(list[0].id)}</p><h2>${esc(list[0].title)}</h2>${body(list[0])}${list.length > 1 ? `<p class="news-more">Y ${list.length - 1} ${list.length === 2 ? 'novedad anterior' : 'novedades anteriores'} en Mapa y más → Novedades.</p>` : ''}`}
-      <button class="news-ok" type="button">Entendido</button></div>`;
+    dlg.innerHTML = `<div class="news-card"><button class="news-x" type="button" aria-label="${L('Cerrar', 'Close')}">×</button>
+      ${all ? `<p class="news-tag">${L('Novedades', "What's new")}</p><h2>${L('Cambios en la app', 'Changes to the app')}</h2>${list.map((e) => `<p class="news-tag" style="margin-top:16px">${fmt(e.id)} · ${esc(tr(e).title)}</p>${body(tr(e))}`).join('')}`
+        : `<p class="news-tag">${L('Nuevo', 'New')} · ${fmt(list[0].id)}</p><h2>${esc(tr(list[0]).title)}</h2>${body(tr(list[0]))}${list.length > 1 ? `<p class="news-more">${L(`Y ${list.length - 1} ${list.length === 2 ? 'novedad anterior' : 'novedades anteriores'} en Mapa y más → Novedades.`, `And ${list.length - 1} earlier ${list.length === 2 ? 'update' : 'updates'} in Map & more → What's new.`)}</p>` : ''}`}
+      <button class="news-ok" type="button">${L('Entendido', 'Got it')}</button></div>`;
     const close = () => { setSeen(); dlg.close(); };
     dlg.querySelector('.news-x').onclick = close; dlg.querySelector('.news-ok').onclick = close;
     dlg.oncancel = setSeen; dlg.onclick = (e) => { if (e.target === dlg) close(); };
@@ -70,7 +83,10 @@
     if (firstVisit) return setSeen(); // quien recién llega no necesita novedades
     let seen = ''; try { seen = localStorage.getItem(SEEN) || ''; } catch (e) {}
     const fresh = NEWS.filter((e) => e.id > seen);
-    if (fresh.length) setTimeout(() => { if ($sheetClosed()) open(fresh, false); }, 900);
+    if (!fresh.length) return;
+    const go = () => setTimeout(() => { if ($sheetClosed()) open(fresh, false); }, 600);
+    const w = document.getElementById('welcome');
+    if (w && w.open) addEventListener('welcome-closed', go, { once: true }); else setTimeout(() => { const w2 = document.getElementById('welcome'); if (w2 && w2.open) addEventListener('welcome-closed', go, { once: true }); else go(); }, 300);
   };
   const $sheetClosed = () => { const s = document.getElementById('sheet'); return !s || s.hidden; };
 })();
