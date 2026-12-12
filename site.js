@@ -67,7 +67,9 @@
       return num((await r.json()).count);
     } catch (e) { return null; }
   }
-  const visits = (app, period) => count('/app/' + app, period);
+  // Conference suma la portada y el programa de cada evento
+  const PATHS = { conference: ['/app/conference', '/app/conference/cgch-2026'] };
+  const visits = async (app, period) => { const ps = PATHS[app] || ['/app/' + app]; const r = await Promise.all(ps.map((p) => count(p, period))); return r.every((x) => x == null) ? null : r.reduce((a, x) => a + (x || 0), 0); };
   const plural = (n, one, many) => `${nf(n)} ${n === 1 ? one : many}`;
   async function loadUsage() {
     const slots = [...document.querySelectorAll('[data-usage-for]')], total = $('[data-usage-total]');
@@ -106,17 +108,17 @@
           ${APPS.map((x) => `<div class="crow"><span class="cname"><img src="${x.id}.svg?v=2" alt="">${esc(x.name)}</span>${bar(x)}<span class="cval">${nf(x.all || 0)}</span></div>`).join('')}
           ${hist ? '<p class="legend"><span><i class="k1"></i>7 días</span><span><i class="k2"></i>8 a 30 días</span><span><i class="k3"></i>antes</span></p>' : ''}</figure>
         ${st ? `<figure class="chart"><figcaption><b>Personas con cuenta</b><span>Quienes guardan sus datos en la nube, cifrados. Sin cuenta también se puede usar todo.</span></figcaption>
-          ${APPS.map((x) => `<div class="crow"><span class="cname"><img src="${x.id}.svg?v=2" alt="">${esc(x.name)}</span><span class="sbar"><i style="width:${(x.acc || 0) / maxAcc * 100}%;background:${x.color}"></i></span><span class="cval">${nf(x.acc || 0)}</span></div>`).join('')}</figure>` : ''}
+          ${APPS.filter((x) => !x.noAcc).map((x) => `<div class="crow"><span class="cname"><img src="${x.id}.svg?v=2" alt="">${esc(x.name)}</span><span class="sbar"><i style="width:${(x.acc || 0) / maxAcc * 100}%;background:${x.color}"></i></span><span class="cval">${nf(x.acc || 0)}</span></div>`).join('')}</figure>` : ''}
         <figure class="chart wide" id="daily" hidden><figcaption><b>Visitas de cada día</b><span>Últimas dos semanas, sumando las tres apps.</span></figcaption><div class="daily"></div></figure>
       </div>`;
     loadDaily(APPS.map((x) => x.id));
   }
-  const META = { 'phi-tasks': { name: 'Deltask', color: '#3B82E8' }, 'delta-finance': { name: 'Phinance', color: '#C9A42E' }, 'sigma-fit': { name: 'Sigma Fit', color: '#16B981' } };
+  const META = { 'phi-tasks': { name: 'Deltask', color: '#3B82E8' }, 'delta-finance': { name: 'Phinance', color: '#C9A42E' }, 'sigma-fit': { name: 'Sigma Fit', color: '#16B981' }, conference: { name: 'Conference', color: '#E8955A', noAcc: true } };
   // visitas por día (últimos 14 días). Si el contador no acepta rangos de fechas, el gráfico no se muestra.
   async function loadDaily(apps) {
     const fig = $('#daily'); if (!fig) return;
     const days = [...Array(14)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 13 + i); return d.toISOString().slice(0, 10); });
-    const vals = await Promise.all(days.map(async (d) => { const xs = await Promise.all(apps.map((a) => count('/app/' + a, `${d}&end=${d}`))); return xs.some((x) => x == null) ? null : xs.reduce((s, x) => s + x, 0); }));
+    const vals = await Promise.all(days.map(async (d) => { const xs = await Promise.all(apps.flatMap((a) => (PATHS[a] || ['/app/' + a]).map((p) => count(p, `${d}&end=${d}`)))); return xs.some((x) => x == null) ? null : xs.reduce((s, x) => s + x, 0); }));
     if (vals.some((v) => v == null)) return;
     const allTime = (await Promise.all(apps.map((a) => visits(a)))).reduce((s, x) => s + (x || 0), 0);
     if (allTime && vals.every((v) => v === allTime)) return; // el contador ignoró las fechas
