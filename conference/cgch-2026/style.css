@@ -275,3 +275,11 @@ body { font-variant-numeric: lining-nums tabular-nums; }
 .nowl::before { content: ''; position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
 .cal-tip { margin-top: 6px; }
 #r-svg .pl text.pl-n.left { text-anchor: end; }
+
+/* traslado entre charlas de la agenda */
+.hop { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 8px 0 8px 14px; border-left: 2px dashed var(--line); margin-left: 6px; font-size: 12.5px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.hop b { color: var(--ink); font-weight: 600; }
+.hop .link { flex: none; font-size: 13px; font-weight: 700; }
+.hop.late { border-left-color: var(--warn); }
+.hop.late span { color: var(--warn); }
+.hop.same { color: var(--muted); }

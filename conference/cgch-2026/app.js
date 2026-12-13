@@ -244,7 +244,7 @@
     else for (const [d] of ALLDAYS) {
       const ts = items.filter((x) => x.kind === 'talk' && x.day === d).sort((a, b) => a.start - b.start), ps = items.filter((x) => x.kind === 'poster' && x.days.includes(d));
       if (!ts.length && !ps.length) continue;
-      html += `<h2 class="slot">${dayName(d)}</h2>` + ts.map((t) => card(t, { agenda: true })).join('') + (ps.length ? `<p class="sub">${L('Pósters', 'Posters')} (16:00–17:30)</p>${ps.map((p) => card(p)).join('')}` : '');
+      html += `<h2 class="slot">${dayName(d)}</h2>` + ts.map((t, i) => card(t, { agenda: true }) + (ts[i + 1] ? hop(t, ts[i + 1]) : '')).join('') + (ps.length ? `<p class="sub">${L('Pósters', 'Posters')} (16:00–17:30)</p>${ps.map((p) => card(p)).join('')}` : '');
     }
     if (st.notes && Object.values(st.notes).some(Boolean)) html += `<button class="btn ghost wide" id="copy-notes">${L('Compartir mis notas', 'Share my notes')}</button>`;
     view.innerHTML = html; bindCards();
@@ -254,6 +254,28 @@
     $$('[data-pday]').forEach((b) => b.addEventListener('click', () => { const d = b.dataset.pday, ps = items.filter((x) => x.kind === 'poster' && x.days.includes(d)); sheet(`<h2 class="d-title">${L('Pósters', 'Posters')} · ${dayName(d)}</h2><p class="small">16:00–17:30</p>${ps.map((x) => card(x)).join('')}`, true); }));
     const cal = $('.cal-scroll'); if (cal) { const n = now(), col = cal.querySelector(`[data-cday="${n.day}"]`); if (col && n.date >= '2026-12-13' && n.date <= '2026-12-18') cal.scrollLeft = Math.max(0, col.offsetLeft - 44); }
   }
+  // Traslado entre dos charlas seguidas de la agenda: tiempo a pie y botón al mapa
+  function walkMin(a, b) {
+    if (!a || !b || a === b || !window.CGRoute || !CGRoute.places[a] || !CGRoute.places[b]) return 0;
+    const r = CGRoute.route(CGRoute.places[a].c, CGRoute.places[b].c);
+    return r ? Math.max(1, Math.round(r.m / 75)) : 0;
+  }
+  function hop(a, b) {
+    if (b.start - a.end > 150) return ''; // con más de 2 horas entre medio no hace falta
+    const gap = b.start - a.end;
+    if (gap < 0) return '';
+    const gapTxt = gap ? L(`${gap} min entre charlas`, `${gap} min between talks`) : L('seguidas', 'back to back');
+    if (a.room === b.room) return `<div class="hop same"><span>${L('Misma sala', 'Same room')} · ${gapTxt}</span></div>`;
+    if (!a.bld || !b.bld) return `<div class="hop"><span>${L('Cambio a', 'Move to')} ${esc(b.short)} · ${gapTxt}</span></div>`;
+    const w = a.bld === b.bld ? 1 : walkMin(a.bld, b.bld), late = w > gap;
+    return `<div class="hop ${late ? 'late' : ''}"><span><b>${esc(a.short)} → ${esc(b.short)}</b>${a.bld === b.bld ? L(' · mismo edificio', ' · same building') : ''} · ${L(`~${w} min a pie`, `~${w} min walk`)} · ${gapTxt}${late ? L(` · llegarías ~${w - gap} min tarde`, ` · ~${w - gap} min late`) : ''}</span>${a.bld !== b.bld ? `<button class="link" data-hop="${a.id}|${b.id}">${L('Moverse', 'Go')} →</button>` : ''}</div>`;
+  }
+  document.addEventListener('click', (e) => {
+    const h = e.target.closest('[data-hop]'); if (!h || !window.CGRoute) return;
+    const [a, b] = h.dataset.hop.split('|').map((id) => byId[id]);
+    CGRoute.open({ to: b.bld, from: a.bld, title: b.short, prev: { b: a.bld, short: a.short } });
+  });
+
   // Vista semanal tipo calendario: una columna por día y bloques según la hora
   function weekView(items) {
     const talksMine = items.filter((x) => x.kind === 'talk'), postMine = items.filter((x) => x.kind === 'poster');

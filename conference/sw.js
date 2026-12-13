@@ -1,6 +1,6 @@
 // Conference: guarda la lista y el programa de cada evento para usarlos sin señal,
 // y muestra los avisos antes de cada charla de tu agenda.
-const CACHE = 'conference-v4';
+const CACHE = 'conference-v5';
 const EV = 'cgch-2026/';
 const FILES = ['./', 'index.html', 'manifest.json', 'icons/logo.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'welcome.js',
   'fonts/raleway-400.woff2', 'fonts/raleway-500.woff2', 'fonts/raleway-600.woff2', 'fonts/raleway-700.woff2',

@@ -4,6 +4,13 @@
   const EN = (() => { try { return localStorage.getItem('conf-lang') === 'en'; } catch (e) { return false; } })();
   const L = (es, en) => (EN ? en : es);
   const NEWS = [
+    { id: '2026-12-13b', title: 'Cómo llegar de una charla a la otra', items: [
+      ['Traslados en tu agenda', 'Entre dos charlas seguidas de tu lista ves de qué sala a cuál te mueves, cuántos minutos caminas y cuánto tiempo tienes. Si no alcanzas, te avisa.'],
+      ['Botón Moverse', 'Abre el mapa con la ruta a pie ya marcada desde la sala de la charla anterior hasta la siguiente.'],
+    ], en: { title: 'Getting from one talk to the next', items: [
+      ['Moves in your agenda', 'Between two consecutive talks in your list you see which room you move to, how many minutes you walk and how much time you have. If you will not make it, you get a warning.'],
+      ['Go button', 'Opens the map with the walking route from the previous talk’s room to the next one.'],
+    ] } },
     { id: '2026-12-13a', title: 'Agenda en vista semanal y nombres en el mapa', items: [
       ['Vista Semana', 'En Mi agenda elige Lista o Semana: la semana muestra tus charlas como un calendario, una columna por día, con los choques marcados y una línea en la hora actual.'],
       ['Nombres en el mapa', 'El mapa de rutas muestra el nombre de cada edificio junto a su número.'],
