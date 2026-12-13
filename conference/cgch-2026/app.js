@@ -238,8 +238,10 @@
     const items = st.stars.map((id) => byId[id]).filter(Boolean);
     if (!items.length) { view.innerHTML = `<section class="hero"><h1>${L('Tu agenda está vacía', 'Your agenda is empty')}</h1><p>${L('Toca la <b>★</b> en cualquier charla o póster y aparecerá aquí, ordenada por día y hora. Si dos charlas tuyas coinciden, te aviso.', 'Tap <b>★</b> on any talk or poster and it shows up here, sorted by day and time. If two of your talks overlap, you will see a warning.')}</p><button class="btn" id="go-prog">${L('Buscar charlas', 'Find talks')}</button></section>`; $('#go-prog').addEventListener('click', () => go('programa')); return; }
     const nT = items.filter((x) => x.kind === 'talk' && !x.act).length, nA = items.filter((x) => x.act).length, nP = items.length - nT - nA;
-    let html = `<div class="agenda-head"><p class="count">${plural(nT, 'charla', 'charlas', 'talk', 'talks')}${nP ? ` · ${plural(nP, 'póster', 'pósters', 'poster', 'posters')}` : ''}${nA ? ` · ${plural(nA, 'actividad', 'actividades', 'activity', 'activities')}` : ''}</p><button class="link" id="share-ag">${L('Compartir mi agenda', 'Share my agenda')}</button></div>${Push.box()}`;
-    for (const [d] of ALLDAYS) {
+    let html = `<div class="agenda-head"><p class="count">${plural(nT, 'charla', 'charlas', 'talk', 'talks')}${nP ? ` · ${plural(nP, 'póster', 'pósters', 'poster', 'posters')}` : ''}${nA ? ` · ${plural(nA, 'actividad', 'actividades', 'activity', 'activities')}` : ''}</p><button class="link" id="share-ag">${L('Compartir mi agenda', 'Share my agenda')}</button></div>${Push.box()}
+      <div class="seg" role="tablist"><button data-v="list" class="${st.agView !== 'cal' ? 'on' : ''}">${L('Lista', 'List')}</button><button data-v="cal" class="${st.agView === 'cal' ? 'on' : ''}">${L('Semana', 'Week')}</button></div>`;
+    if (st.agView === 'cal') html += weekView(items);
+    else for (const [d] of ALLDAYS) {
       const ts = items.filter((x) => x.kind === 'talk' && x.day === d).sort((a, b) => a.start - b.start), ps = items.filter((x) => x.kind === 'poster' && x.days.includes(d));
       if (!ts.length && !ps.length) continue;
       html += `<h2 class="slot">${dayName(d)}</h2>` + ts.map((t) => card(t, { agenda: true })).join('') + (ps.length ? `<p class="sub">${L('Pósters', 'Posters')} (16:00–17:30)</p>${ps.map((p) => card(p)).join('')}` : '');
@@ -248,7 +250,32 @@
     view.innerHTML = html; bindCards();
     $('#share-ag').addEventListener('click', shareAgenda);
     if ($('#copy-notes')) $('#copy-notes').addEventListener('click', shareNotes);
-    Push.bind();
+    $$('.seg button').forEach((b) => b.addEventListener('click', () => { st.agView = b.dataset.v; save(); render(); }));
+    $$('[data-pday]').forEach((b) => b.addEventListener('click', () => { const d = b.dataset.pday, ps = items.filter((x) => x.kind === 'poster' && x.days.includes(d)); sheet(`<h2 class="d-title">${L('Pósters', 'Posters')} · ${dayName(d)}</h2><p class="small">16:00–17:30</p>${ps.map((x) => card(x)).join('')}`, true); }));
+    const cal = $('.cal-scroll'); if (cal) { const n = now(), col = cal.querySelector(`[data-cday="${n.day}"]`); if (col && n.date >= '2026-12-13' && n.date <= '2026-12-18') cal.scrollLeft = Math.max(0, col.offsetLeft - 44); }
+  }
+  // Vista semanal tipo calendario: una columna por día y bloques según la hora
+  function weekView(items) {
+    const talksMine = items.filter((x) => x.kind === 'talk'), postMine = items.filter((x) => x.kind === 'poster');
+    const days = ALLDAYS.filter(([d]) => d !== '13' || talksMine.some((x) => x.day === '13'));
+    const t0 = Math.min(480, ...talksMine.map((x) => Math.floor(x.start / 60) * 60)), t1 = Math.max(1140, ...talksMine.map((x) => Math.ceil(x.end / 60) * 60));
+    const PX = 1.5, H = (t1 - t0) * PX, y = (m) => (m - t0) * PX;
+    const n = now();
+    let hours = ''; for (let m = t0; m <= t1; m += 60) hours += `<span style="top:${y(m)}px">${hm(m)}</span>`;
+    let lines = ''; for (let m = t0; m <= t1; m += 60) lines += `<i style="top:${y(m)}px"></i>`;
+    const cols = days.map(([d, sh]) => {
+      const ev = talksMine.filter((x) => x.day === d).sort((a, b) => a.start - b.start || b.end - a.end);
+      // carriles para charlas que se topan
+      const lanes = [], pos = new Map();
+      for (const x of ev) { let l = lanes.findIndex((end) => end <= x.start); if (l < 0) { l = lanes.length; lanes.push(0); } lanes[l] = x.end; pos.set(x.id, l); }
+      const width = (x) => { let k = 1; for (const o of ev) if (o !== x && o.start < x.end && x.start < o.end) k = Math.max(k, pos.get(o.id) + 1, pos.get(x.id) + 1); return k; };
+      let blocks = ev.map((x) => { const k = width(x), l = pos.get(x.id), h = Math.max(22, (x.end - x.start) * PX - 2), c = clashes(x).length; return `<button class="ev ${c ? 'clash' : ''} ${h < 40 ? 'tiny' : ''}" data-open="${x.id}" style="top:${y(x.start) + 1}px;height:${h}px;left:calc(${(l / k) * 100}% + 2px);width:calc(${100 / k}% - 4px);--c:${AREA_COL[x.area] || 'var(--primary)'}"><b>${x.time} · ${esc(x.short)}</b><span>${esc(x.ti)}</span></button>`; }).join('');
+      const pc = postMine.filter((p) => p.days.includes(d)).length;
+      if (pc) blocks += `<button class="ev poster" data-pday="${d}" style="top:${y(960) + 1}px;height:${90 * PX - 2}px;left:2px;width:calc(100% - 4px)"><b>16:00 · ${L('Pósters', 'Posters')}</b><span>${plural(pc, 'póster marcado', 'pósters marcados', 'starred poster', 'starred posters')}</span></button>`;
+      const nowLine = n.day === d && n.date >= '2026-12-13' && n.date <= '2026-12-18' && n.min >= t0 && n.min <= t1 ? `<em class="nowl" style="top:${y(n.min)}px"></em>` : '';
+      return `<div class="cal-day" data-cday="${d}"><div class="cal-h ${n.day === d && n.date <= '2026-12-18' && n.date >= '2026-12-13' ? 'today' : ''}"><small>${sh}</small>${d}</div><div class="cal-body" style="height:${H}px">${lines}${blocks}${nowLine}</div></div>`;
+    }).join('');
+    return `<div class="cal-scroll"><div class="cal"><div class="cal-hours"><div class="cal-h"></div><div class="cal-body" style="height:${H}px">${hours}</div></div>${cols}</div></div><p class="small cal-tip">${L('Toca un bloque para ver la charla. Desliza a los lados para ver toda la semana.', 'Tap a block to open the talk. Swipe sideways to see the whole week.')}</p>`;
   }
   function shareAgenda() {
     const items = st.stars.map((id) => byId[id]).filter((x) => x && x.kind === 'talk').sort((a, b) => a.day.localeCompare(b.day) || a.start - b.start);

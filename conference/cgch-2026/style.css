@@ -247,3 +247,31 @@ body { font-variant-numeric: lining-nums tabular-nums; }
 .lang button.on { border-color: var(--primary); color: var(--primary); font-weight: 600; }
 .note a, .org a { color: var(--primary); }
 .org { margin-top: 4px; }
+
+#r-svg .pl text.pl-n { text-anchor: start; font: 600 11.5px 'Raleway', system-ui, sans-serif; fill: var(--ink); stroke: var(--bg); stroke-width: 3.5px; paint-order: stroke; stroke-linejoin: round; }
+#r-svg .pl.to text.pl-n { fill: var(--primary); }
+
+/* ── Agenda: vista semanal ── */
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; margin: 14px 0 6px; }
+.seg button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; padding: 6px 16px; border-radius: 999px; }
+.seg button.on { background: var(--primary); color: var(--on-primary); }
+.cal-scroll { overflow-x: auto; margin: 8px -16px 0; padding: 0 0 6px; scroll-snap-type: x proximity; scroll-padding-left: 44px; -webkit-overflow-scrolling: touch; }
+.cal { display: flex; min-width: max-content; padding-right: 16px; position: relative; }
+.cal-hours { position: sticky; left: 0; z-index: 3; background: var(--bg); width: 44px; flex: none; box-shadow: 1px 0 0 var(--line); }
+.cal-hours .cal-body span { position: absolute; left: 8px; transform: translateY(-50%); font-size: 11px; color: var(--muted); }
+.cal-day { width: 128px; flex: none; scroll-snap-align: start; border-left: 1px solid var(--line); }
+.cal-h { height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; }
+.cal-h small { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.cal-h.today { color: var(--primary); } .cal-h.today small { color: var(--primary); }
+.cal-body { position: relative; }
+.cal-body > i { position: absolute; left: 0; right: 0; border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.ev { position: absolute; border: 0; text-align: left; border-radius: 6px; padding: 4px 6px; background: color-mix(in srgb, var(--c, var(--primary)) 22%, var(--bg)); border-left: 3px solid var(--c, var(--primary)); color: var(--ink); overflow: hidden; font: inherit; cursor: pointer; }
+.ev b { display: block; font-size: 10.5px; font-weight: 700; color: var(--c, var(--primary)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev span { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; font-size: 11.5px; line-height: 1.25; }
+.ev.tiny span { display: none; }
+.ev.clash { box-shadow: inset 0 0 0 1.5px var(--warn); }
+.ev.poster { --c: #AEB3DA; border-left-style: dashed; }
+.nowl { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid var(--primary); z-index: 1; }
+.nowl::before { content: ''; position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+.cal-tip { margin-top: 6px; }
+#r-svg .pl text.pl-n.left { text-anchor: end; }

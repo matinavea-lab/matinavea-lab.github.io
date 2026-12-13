@@ -61,7 +61,10 @@
   const RW = [80, 140, 160];
   const waterSvg = M.W.map((f, i) => `<polyline class="w" stroke-width="${RW[i] || 120}" points="${pairs(f).join(' ')}"/>`).join('');
   const pathsSvg = M.P.map(([t, f]) => `<polyline class="p ${t}" points="${pairs(f).join(' ')}"/>`).join('');
-  const pin = (k, cls) => { const p = PL[k]; return `<g class="pl ${cls || ''}" data-pl="${k}" transform="translate(${p.c[0]} ${p.c[1]})"><circle r="11"/><text dy="4">${p.t || k}</text></g>`; };
+  // nombre corto junto a cada número del mapa
+  const SHORT = { 1: 'Pugín', 2: 'DAE', 3: 'Aula Magna', 4: 'Medicina', 5: L('Pab. Docente', 'Teaching Bldg.'), 6: L('Pab. GG', 'GG Bldg.'), 7: 'Nahmias', 8: 'Cine Club', 9: L('J. Botánico', 'Botanic Garden'), 10: L('Canchas', 'Fields'), 11: 'Parque Saval' };
+  const LEFT = new Set([3, 9]); // nombres a la izquierda para que no se tapen
+  const pin = (k, cls) => { const p = PL[k]; return `<g class="pl ${cls || ''}" data-pl="${k}" transform="translate(${p.c[0]} ${p.c[1]})"><circle r="11"/><text dy="4">${p.t || k}</text><text class="pl-n${LEFT.has(+k) ? ' left' : ''}" x="${LEFT.has(+k) ? -15 : 15}" dy="4">${esc(SHORT[k] || p.n)}</text></g>`; };
 
   let el, state = {}, watch = null, raf = 0;
   const minutes = (m) => Math.max(1, Math.round(m / 75)); // ~4,5 km/h

@@ -4,6 +4,13 @@
   const EN = (() => { try { return localStorage.getItem('conf-lang') === 'en'; } catch (e) { return false; } })();
   const L = (es, en) => (EN ? en : es);
   const NEWS = [
+    { id: '2026-12-13a', title: 'Agenda en vista semanal y nombres en el mapa', items: [
+      ['Vista Semana', 'En Mi agenda elige Lista o Semana: la semana muestra tus charlas como un calendario, una columna por día, con los choques marcados y una línea en la hora actual.'],
+      ['Nombres en el mapa', 'El mapa de rutas muestra el nombre de cada edificio junto a su número.'],
+    ], en: { title: 'Weekly agenda view and names on the map', items: [
+      ['Week view', 'In My agenda choose List or Week: the week shows your talks as a calendar, one column per day, with overlaps marked and a line at the current time.'],
+      ['Names on the map', 'The route map shows each building name next to its number.'],
+    ] } },
     { id: '2026-12-12f', title: 'Bienvenida, idioma y avisos de la organización', items: [
       ['Español o English', 'Elige el idioma de la app en la bienvenida de Conference o en Mapa y más. El programa se muestra tal como lo publicó el congreso.'],
       ['Cambios de sala u horario', 'Ante cualquier cambio o error en el programa, el contacto es la organización del congreso; cada charla tiene el enlace.'],
