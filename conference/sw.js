@@ -1,6 +1,6 @@
 // Conference: guarda la lista y el programa de cada evento para usarlos sin señal,
 // y muestra los avisos antes de cada charla de tu agenda.
-const CACHE = 'conference-v6';
+const CACHE = 'conference-v7';
 const EV = 'cgch-2026/';
 const FILES = ['./', 'index.html', 'manifest.json', 'icons/logo.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'welcome.js',
   'fonts/raleway-400.woff2', 'fonts/raleway-500.woff2', 'fonts/raleway-600.woff2', 'fonts/raleway-700.woff2',
@@ -10,6 +10,11 @@ self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => (k.startsWith('conference-') && k !== CACHE) || k.startsWith('cgch-')).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
+  // imágenes satelitales: se guardan al verlas para usarlas sin señal
+  if (e.request.method === 'GET' && u.hostname === 'server.arcgisonline.com') {
+    e.respondWith(caches.open('conf-tiles').then((c) => c.match(e.request).then((hit) => hit || fetch(e.request).then((r) => { if (r.ok || r.type === 'opaque') c.put(e.request, r.clone()); return r; }))));
+    return;
+  }
   if (e.request.method !== 'GET' || u.origin !== self.location.origin || !u.pathname.startsWith(new URL(self.registration.scope).pathname)) return;
   const fallback = u.pathname.includes('/' + EV) ? EV + 'index.html' : 'index.html';
   e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((r) => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then((x) => x.put(e.request, c)); } return r; })

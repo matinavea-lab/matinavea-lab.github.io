@@ -66,6 +66,36 @@
   const LEFT = new Set([3, 9]); // nombres a la izquierda para que no se tapen
   const pin = (k, cls) => { const p = PL[k]; return `<g class="pl ${cls || ''}" data-pl="${k}" transform="translate(${p.c[0]} ${p.c[1]})"><circle r="11"/><text dy="4">${p.t || k}</text><text class="pl-n${LEFT.has(+k) ? ' left' : ''}" x="${LEFT.has(+k) ? -15 : 15}" dy="4">${esc(SHORT[k] || p.n)}</text></g>`; };
 
+  // ---------- imagen satelital (Esri World Imagery) ----------
+  const TILE = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
+  const toLL = (x, y) => [LAT0 - y / KY, LON0 + x / KX];
+  const lon2t = (lon, z) => (lon + 180) / 360 * 2 ** z;
+  const lat2t = (lat, z) => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z; };
+  const t2lon = (x, z) => x / 2 ** z * 360 - 180;
+  const t2lat = (y, z) => { const n = Math.PI - 2 * Math.PI * y / 2 ** z; return 180 / Math.PI * Math.atan(Math.sinh(n)); };
+  let sat = (() => { try { return localStorage.getItem('cgch-map') !== 'plano'; } catch (e) { return true; } })();
+  function loadTiles(svg, mpp) {
+    if (!sat) return;
+    const g = svg.querySelector('#r-sat'); if (!g) return;
+    const zs = [17]; if (mpp < 0.8) zs.push(18); if (mpp < 0.4) zs.push(19);
+    const [la0, lo0] = toLL(vb[0], vb[1]), [la1, lo1] = toLL(vb[0] + vb[2], vb[1] + vb[3]);
+    for (const z of zs) {
+      const gz = g.querySelector(`[data-z="${z}"]`);
+      const x0 = Math.floor(lon2t(lo0, z)), x1 = Math.floor(lon2t(lo1, z)), y0 = Math.floor(lat2t(la0, z)), y1 = Math.floor(lat2t(la1, z));
+      if ((x1 - x0 + 1) * (y1 - y0 + 1) > 80) continue;
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+        const id = `${z}/${y}/${x}`; if (gz.querySelector(`[data-t="${id}"]`)) continue;
+        const a = toXY(t2lat(y, z), t2lon(x, z)), b = toXY(t2lat(y + 1, z), t2lon(x + 1, z));
+        const im = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+        im.setAttribute('data-t', id); im.setAttribute('href', TILE + id);
+        im.setAttribute('x', a[0].toFixed(2)); im.setAttribute('y', a[1].toFixed(2));
+        im.setAttribute('width', (b[0] - a[0] + 0.3).toFixed(2)); im.setAttribute('height', (b[1] - a[1] + 0.3).toFixed(2));
+        im.setAttribute('preserveAspectRatio', 'none');
+        gz.appendChild(im);
+      }
+    }
+  }
+
   let el, state = {}, watch = null, raf = 0;
   const minutes = (m) => Math.max(1, Math.round(m / 75)); // ~4,5 km/h
 
@@ -104,16 +134,18 @@
         <div><p class="r-kicker">${to ? L('Ir a', 'Go to') : L('Mapa del campus', 'Campus map')}</p><h2>${to ? esc(state.title || to.n) : 'Campus Isla Teja'}</h2>${to ? `<p class="r-sub">${to.t ? '' : `${L('Edificio', 'Building')} ${state.to} · `}${esc(to.n)}${/aproximada/.test(to.d) ? L(' · ubicación aproximada', ' · approximate location') : ''}</p>` : ''}</div>
       </div>
       ${to ? `<div class="r-from"><span>${L('Desde', 'From')}</span>${chips.join('')}${sel}</div>` : ''}
-      <div class="r-map"><svg id="r-svg" xmlns="http://www.w3.org/2000/svg">
-        <g id="r-g">${waterSvg}${buildingsSvg}${pathsSvg}
+      <div class="r-map${sat ? ' sat' : ''}"><svg id="r-svg" xmlns="http://www.w3.org/2000/svg">
+        <g id="r-g"><g id="r-sat"><g data-z="17"/><g data-z="18"/><g data-z="19"/></g>${waterSvg}${buildingsSvg}${pathsSvg}
         ${r ? `<polyline id="r-line-bg" class="rl-bg" points="${r.line.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}"/><polyline id="r-line" class="rl" points="${r.line.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}"/><circle id="r-walker" class="walker" r="5"/>` : ''}
         ${Object.keys(PL).map((k) => pin(k, String(k) === String(state.to) ? 'to' : String(k) === String(state.from) ? 'from' : '')).join('')}
         ${state.gps ? `<circle class="me-acc" cx="${state.gps[0]}" cy="${state.gps[1]}" r="${Math.min(60, state.acc || 10)}"/><circle class="me" cx="${state.gps[0]}" cy="${state.gps[1]}" r="6"/>` : ''}
         </g></svg>
-        <p class="r-osm">© OpenStreetMap</p>
+        <button class="r-layer" aria-pressed="${sat}">${sat ? L('Ver plano', 'Show plan') : L('Ver satélite', 'Show satellite')}</button>
+        <p class="r-osm">${sat ? L('Imágenes', 'Imagery') + ' © Esri, Maxar, Earthstar Geographics · ' : ''}© OpenStreetMap</p>
       </div>
       ${info}`;
     el.querySelector('.r-back').onclick = () => history.back();
+    el.querySelector('.r-layer').onclick = () => { sat = !sat; try { localStorage.setItem('cgch-map', sat ? 'sat' : 'plano'); } catch (e) {} const keep = vb && vb.slice(); draw(); if (keep) { vb = keep; view.apply(); } };
     el.querySelectorAll('[data-from]').forEach((b) => (b.onclick = () => setFrom(b.dataset.from === 'gps' ? 'gps' : +b.dataset.from)));
     const s = el.querySelector('#r-from'); if (s) s.onchange = () => s.value && setFrom(+s.value);
     el.querySelectorAll('[data-pl]').forEach((g) => (g.onclick = (e) => { e.stopPropagation(); const k = +g.dataset.pl; if (state.to == null || state.picking) { state.to = k; state.title = ''; state.picking = false; } else if (k !== state.to) setFrom(k); draw(); }));
@@ -128,7 +160,7 @@
   }
 
   // ---------- vista: encuadre, arrastre y pellizco ----------
-  let vb;
+  let vb, view = {};
   function setupView(r, o, to) {
     const svg = el.querySelector('#r-svg');
     let pts = r ? r.line : Object.entries(PL).filter(([k]) => k < 10 || String(k) === String(state.to)).map(([, p]) => p.c);
@@ -143,8 +175,10 @@
     const apply = () => {
       svg.setAttribute('viewBox', vb.map((v) => v.toFixed(1)).join(' '));
       const k = (vb[2] / (svg.getBoundingClientRect().width || 360)).toFixed(3);
+      loadTiles(svg, +k);
       for (const g of pins) { if (g.classList.contains('pl')) { const c = PL[g.dataset.pl].c; g.setAttribute('transform', `translate(${c[0]} ${c[1]}) scale(${k})`); } else g.style.transform = `scale(${k})`; }
     };
+    view.apply = apply;
     apply();
     const ptrs = new Map(); let last = null;
     svg.onpointerdown = (e) => { ptrs.set(e.pointerId, [e.clientX, e.clientY]); last = null; };
