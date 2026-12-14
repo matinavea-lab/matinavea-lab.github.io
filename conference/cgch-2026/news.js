@@ -4,6 +4,15 @@
   const EN = (() => { try { return localStorage.getItem('conf-lang') === 'en'; } catch (e) { return false; } })();
   const L = (es, en) => (EN ? en : es);
   const NEWS = [
+    { id: '2026-12-14b', title: 'Mapa satelital', items: [
+      ['Mira el campus desde arriba', 'El mapa de "Ir a la sala" ahora muestra la imagen satelital del campus Isla Teja, con la ruta a pie, los números y los nombres de los edificios encima.'],
+      ['Satélite o plano', 'Con el botón de arriba a la derecha vuelves al plano de siempre. La app recuerda cuál prefieres.'],
+      ['Sin señal', 'Las zonas del mapa que ya viste quedan guardadas para usarlas sin internet en el campus.'],
+    ], en: { title: 'Satellite map', items: [
+      ['See the campus from above', 'The "Go to room" map now shows the satellite image of the Isla Teja campus, with the walking route, numbers and building names on top.'],
+      ['Satellite or plan', 'Use the button at the top right to go back to the usual plan. The app remembers your choice.'],
+      ['Offline', 'Map areas you have already viewed are saved so you can use them without internet on campus.'],
+    ] } },
     { id: '2026-12-14', title: 'Programa actualizado (14 dic)', items: [
       ['Cambios del congreso', 'Cargamos el cronograma publicado por la organización el 14 de diciembre: 6 charlas cambiaron de día, hora o sala, 2 son nuevas y 8 ya no aparecen. La clausura del viernes pasa a las 18:30.'],
       ['Fíjate en el símbolo', '↻ cambió de horario o sala, ✦ es nueva y ✕ ya no aparece. Al abrir la charla ves qué tenía antes. Las tachadas siguen en tu agenda para que sepas que se cayeron.'],
@@ -93,7 +102,7 @@
     if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'news-dlg'; dlg.className = 'news-dlg'; document.body.appendChild(dlg); }
     dlg.innerHTML = `<div class="news-card"><button class="news-x" type="button" aria-label="${L('Cerrar', 'Close')}">×</button>
       ${all ? `<p class="news-tag">${L('Novedades', "What's new")}</p><h2>${L('Cambios en la app', 'Changes to the app')}</h2>${list.map((e) => `<p class="news-tag" style="margin-top:16px">${fmt(e.id)} · ${esc(tr(e).title)}</p>${body(tr(e))}`).join('')}`
-        : `<p class="news-tag">${L('Nuevo', 'New')} · ${fmt(list[0].id)}</p><h2>${esc(tr(list[0]).title)}</h2>${body(tr(list[0]))}${list.length > 1 ? `<p class="news-more">${L(`Y ${list.length - 1} ${list.length === 2 ? 'novedad anterior' : 'novedades anteriores'} en Mapa y más → Novedades.`, `And ${list.length - 1} earlier ${list.length === 2 ? 'update' : 'updates'} in Map & more → What's new.`)}</p>` : ''}`}
+        : list.map((e, i) => `<p class="news-tag"${i ? ' style="margin-top:22px"' : ''}>${L('Nuevo', 'New')} · ${fmt(e.id)}</p><h2>${esc(tr(e).title)}</h2>${body(tr(e))}`).join('')}
       <button class="news-ok" type="button">${L('Entendido', 'Got it')}</button></div>`;
     const close = () => { setSeen(); dlg.close(); };
     dlg.querySelector('.news-x').onclick = close; dlg.querySelector('.news-ok').onclick = close;
