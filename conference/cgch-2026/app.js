@@ -27,21 +27,24 @@
   };
   const ZONE_MAP = { 'DAE - Piso inferior': 2, 'DAE - Piso superior': 2, 'Edificio Pugín - Carpa grande': 1, 'Edificio Pugín - Carpa pequeña': 1 };
   const AREA_COL = { 1: '#F29A7C', 2: '#7DBBEA', 3: '#E6C36A', 4: '#D9A36E', 5: '#77CFD8', 6: '#CDB089', 7: '#B2A6EE', 8: '#F38A80', 9: '#7ACFA4' };
-  const talks = D.talks.map((t, i) => {
+  const UPD = D.upd || {};
+  const allTalks = D.talks.map((t, i) => {
     const [s, day, time, r, ti, au, dur, ar] = t, sess = D.sessions[s] || {}, room = D.rooms[r];
     const [h, m] = time.split(':').map(Number);
-    return { id: 't' + i, kind: 'talk', s, area: ar || sess.a || +s.slice(2, 3), day, time, start: h * 60 + m, end: h * 60 + m + (dur || 20), room, short: (ROOM[room] || [room])[0], bld: (ROOM[room] || [])[1], ti, au, q: norm([ti, au, s, sess.n, room, s === 'Plenaria' ? 'plenaria conferencia' : s === 'Especial' ? 'conferencia especial' : ''].join(' ')) };
+    return { id: 't' + i, kind: 'talk', s, area: ar || sess.a || +s.slice(2, 3), day, time, start: h * 60 + m, end: h * 60 + m + (dur || 20), room, short: (ROOM[room] || [room])[0], bld: (ROOM[room] || [])[1], ti, au, upd: UPD['t' + i], q: norm([ti, au, s, sess.n, room, s === 'Plenaria' ? 'plenaria conferencia' : s === 'Especial' ? 'conferencia especial' : ''].join(' ')) };
   });
+  // charlas que el programa actualizado ya no trae: siguen en la agenda (avisando), pero no en las listas
+  const talks = allTalks.filter((t) => !(t.upd && (t.upd.k === 'gone' || t.upd.k === 'dup')));
   // actividades sociales, reuniones y ceremonias (se tratan como charlas con lugar propio)
   const acts = (D.acts || []).map((a, i) => {
     const [s, day, time, dur, ti, place, b, desc] = a, [h, m] = time.split(':').map(Number);
-    return { id: 'a' + i, kind: 'talk', act: true, s, day, time, start: h * 60 + m, end: h * 60 + m + dur, room: place, short: place.split(/[,(]/)[0].replace(/^A bordo del /, '').trim(), bld: b || null, ti, au: desc, q: norm([ti, place, s, desc].join(' ')) };
+    return { id: 'a' + i, kind: 'talk', act: true, s, day, time, start: h * 60 + m, end: h * 60 + m + dur, room: place, short: place.split(/[,(]/)[0].replace(/^A bordo del /, '').trim(), bld: b || null, ti, au: desc, upd: (D.actUpd || {})[ti] && Object.assign({ k: 'moved' }, D.actUpd[ti]), q: norm([ti, place, s, desc].join(' ')) };
   });
   const posters = D.posters.map((p, i) => {
     const [s, n, days, z, ti, au] = p, sess = D.sessions[s] || {};
     return { id: 'p' + i, kind: 'poster', s, area: sess.a || +s.slice(2, 3), n, days, zone: D.zones[z], bld: ZONE_MAP[D.zones[z]], ti, au, q: norm([ti, au, s, n, sess.n].join(' ')) };
   });
-  const byId = Object.fromEntries([...talks, ...posters, ...acts].map((x) => [x.id, x]));
+  const byId = Object.fromEntries([...allTalks, ...posters, ...acts].map((x) => [x.id, x]));
   const sessName = (s) => (D.sessions[s] || {}).n || s;
   const authorsShort = (au) => { const a = au.split(';').map((x) => x.trim()).filter(Boolean); return a.length > 3 ? `${a.slice(0, 3).join('; ')} ${L('y', 'and')} ${a.length - 3} ${L('más', 'more')}` : a.join('; '); };
   const hm = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
@@ -50,6 +53,9 @@
   const K = 'cgch26';
   let st; try { st = JSON.parse(localStorage.getItem(K) || '{}'); } catch (e) { st = {}; }
   st = Object.assign({ stars: [], day: '', area: '', room: '', q: '', pday: '', pzone: '', tab: 'ahora' }, st);
+  // la misma charla estaba dos veces: pasar la estrella y las notas a la que quedó
+  for (const [a, b] of Object.entries(D.alias || {})) { if (st.stars.includes(a)) st.stars = [...new Set(st.stars.map((x) => (x === a ? b : x)))]; if (st.notes && st.notes[a]) { st.notes[b] = st.notes[b] || st.notes[a]; delete st.notes[a]; } }
+  try { localStorage.setItem(K, JSON.stringify(st)); } catch (e) {}
   const save = () => { try { localStorage.setItem(K, JSON.stringify(st)); } catch (e) {} };
   const starred = (id) => st.stars.includes(id);
   const note = (id) => (st.notes && st.notes[id]) || '';
@@ -60,7 +66,8 @@
     Push.later();
     const it = byId[id]; if (starred(id) && it.kind === 'talk') { const c = clashes(it); toast(c.length ? L(`Agregada · choca con ${plural(c.length, 'otra charla', 'otras charlas')} de tu agenda`, `Added · overlaps ${plural(c.length, '', '', 'other talk', 'other talks')} in your agenda`) : L('Agregada a tu agenda', 'Added to your agenda')); }
   }
-  const clashes = (t) => st.stars.map((id) => byId[id]).filter((x) => x && x.kind === 'talk' && x.id !== t.id && x.day === t.day && x.start < t.end && t.start < x.end);
+  const isGone = (x) => !!(x && x.upd && (x.upd.k === 'gone' || x.upd.k === 'dup'));
+  const clashes = (t) => st.stars.map((id) => byId[id]).filter((x) => x && !isGone(x) && x.kind === 'talk' && x.id !== t.id && x.day === t.day && x.start < t.end && t.start < x.end);
 
   // ---------- avisos push antes de cada charla ----------
   const Push = (() => {
@@ -76,7 +83,7 @@
     function items() {
       const lead = st.lead || 10, out = [];
       for (const id of st.stars) {
-        const x = byId[id]; if (!x) continue;
+        const x = byId[id]; if (!x || isGone(x)) continue;
         if (x.kind === 'talk') out.push({ at: at(x.day, x.start - lead), title: `${L('En', 'In')} ${lead} min · ${x.short}${x.bld && x.bld < 11 ? ` (${L('edificio', 'building')} ${x.bld})` : ''}`, body: x.ti, tag: 'cgch-' + x.id });
         else for (const d of x.days) out.push({ at: at(d, 960 - lead), title: `${L('Pósters en', 'Posters in')} ${lead} min · ${x.zone.replace('Edificio ', '')}`, body: `${L('Póster', 'Poster')} ${x.n}: ${x.ti}`, tag: 'cgch-' + x.id });
       }
@@ -141,11 +148,16 @@
   const chip = (s) => { const c = AREA_COL[(D.sessions[s] || {}).a || +s.slice(2, 3)]; return `<span class="code" ${c ? `style="--c:${c}"` : ''}>${esc(s)}</span>`; };
   const star = (id) => `<button class="star ${starred(id) ? 'on' : ''}" data-star="${id}" aria-pressed="${starred(id)}" aria-label="${L('Agregar a mi agenda', 'Add to my agenda')}"><svg viewBox="0 0 24 24"><path d="M12 3.8l2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z"/></svg></button>`;
   const mark = (text, q) => { const t = esc(text); if (!q || q.length < 2) return t; const n = norm(text), i = n.indexOf(q); return i < 0 ? t : `${esc(text.slice(0, i))}<mark>${esc(text.slice(i, i + q.length))}</mark>${esc(text.slice(i + q.length))}`; };
+  // símbolo de charla cambiada por el programa actualizado
+  const UPD_TXT = { moved: L('Cambió de horario o sala en el programa actualizado', 'Time or room changed in the updated program'), new: L('Nueva en el programa actualizado', 'New in the updated program'), gone: L('Ya no aparece en el programa actualizado', 'No longer in the updated program'), dup: L('Estaba repetida; quedó una sola', 'Was listed twice; merged') };
+  const updBadge = (x) => (x.upd ? `<span class="upd ${x.upd.k}" title="${UPD_TXT[x.upd.k]}" aria-label="${UPD_TXT[x.upd.k]}">${x.upd.k === 'gone' || x.upd.k === 'dup' ? '✕' : x.upd.k === 'new' ? '✦' : '↻'}</span>` : '');
+  const updLine = (x) => x.upd ? `<p class="upd-line ${x.upd.k}"><b>${updBadge(x)} ${UPD_TXT[x.upd.k]}</b>${x.upd.es ? ` · ${esc(L(x.upd.es, x.upd.en))}` : ''}<br><small>${L('Programa publicado el', 'Program published on')} ${esc(D.updAt || '')}</small></p>` : '';
   function card(x, opt = {}) {
     const q = opt.q || '';
     const clash = x.kind === 'talk' && opt.agenda && clashes(x).length;
-    return `<article class="card ${clash ? 'clash' : ''}" data-open="${x.id}">
-      <div class="meta">${x.kind === 'talk' ? `<b class="time">${x.time}</b><span class="where">${esc(x.short)}</span>` : `<b class="time">${esc(x.n.split('-')[1])}</b><span class="where">${esc(x.zone.replace('Edificio ', ''))}</span>`}${chip(x.s)}</div>
+    const gone = x.upd && (x.upd.k === 'gone' || x.upd.k === 'dup');
+    return `<article class="card ${clash ? 'clash' : ''} ${gone ? 'gone' : ''}" data-open="${x.id}">
+      <div class="meta">${x.kind === 'talk' ? `<b class="time">${x.time}</b><span class="where">${esc(x.short)}</span>` : `<b class="time">${esc(x.n.split('-')[1])}</b><span class="where">${esc(x.zone.replace('Edificio ', ''))}</span>`}${chip(x.s)}${updBadge(x)}</div>
       <h3>${mark(x.ti, q)}</h3>
       ${x.act ? `<p class="au">${esc(x.room)}</p>` : `<p class="au">${mark(authorsShort(x.au), q)}</p>`}
       ${note(x.id) ? `<p class="has-note">${L('Nota', 'Note')}: ${esc(note(x.id).slice(0, 90))}${note(x.id).length > 90 ? '…' : ''}</p>` : ''}
@@ -244,7 +256,7 @@
     else for (const [d] of ALLDAYS) {
       const ts = items.filter((x) => x.kind === 'talk' && x.day === d).sort((a, b) => a.start - b.start), ps = items.filter((x) => x.kind === 'poster' && x.days.includes(d));
       if (!ts.length && !ps.length) continue;
-      html += `<h2 class="slot">${dayName(d)}</h2>` + ts.map((t, i) => card(t, { agenda: true }) + (ts[i + 1] ? hop(t, ts[i + 1]) : '')).join('') + (ps.length ? `<p class="sub">${L('Pósters', 'Posters')} (16:00–17:30)</p>${ps.map((p) => card(p)).join('')}` : '');
+      html += `<h2 class="slot">${dayName(d)}</h2>` + ts.map((t, i) => card(t, { agenda: true }) + (ts[i + 1] && !isGone(t) && !isGone(ts[i + 1]) ? hop(t, ts[i + 1]) : '')).join('') + (ps.length ? `<p class="sub">${L('Pósters', 'Posters')} (16:00–17:30)</p>${ps.map((p) => card(p)).join('')}` : '');
     }
     if (st.notes && Object.values(st.notes).some(Boolean)) html += `<button class="btn ghost wide" id="copy-notes">${L('Compartir mis notas', 'Share my notes')}</button>`;
     view.innerHTML = html; bindCards();
@@ -278,7 +290,7 @@
 
   // Vista semanal tipo calendario: una columna por día y bloques según la hora
   function weekView(items) {
-    const talksMine = items.filter((x) => x.kind === 'talk'), postMine = items.filter((x) => x.kind === 'poster');
+    const talksMine = items.filter((x) => x.kind === 'talk' && !isGone(x)), postMine = items.filter((x) => x.kind === 'poster');
     const days = ALLDAYS.filter(([d]) => d !== '13' || talksMine.some((x) => x.day === '13'));
     const t0 = Math.min(480, ...talksMine.map((x) => Math.floor(x.start / 60) * 60)), t1 = Math.max(1140, ...talksMine.map((x) => Math.ceil(x.end / 60) * 60));
     const PX = 1.5, H = (t1 - t0) * PX, y = (m) => (m - t0) * PX;
@@ -417,6 +429,7 @@
     const c = x.kind === 'talk' ? clashes(x) : [];
     sheet(`<div class="d-meta">${chip(x.s)}<span>${esc(D.areas[sess.a] || '')}</span></div>
       <h2 class="d-title">${esc(x.ti)}</h2>
+      ${updLine(x)}
       <p class="d-when">${x.kind === 'talk' ? `<b>${dayName(x.day)} · ${x.time}–${hm(x.end)}</b><br>${esc(x.room)}${x.bld && x.bld < 11 ? ` · ${L('edificio', 'building')} ${x.bld} ${L('del mapa', 'on the map')}` : ''}` : `<b>${L('Póster', 'Poster')} ${esc(x.n)}</b><br>${x.days.map(dayName).join(L(' y ', ' and '))}, 16:00–17:30<br>${esc(x.zone)}`}</p>
       ${c.length ? `<p class="warn">${L('Choca con', 'Overlaps')}: ${c.map((y) => `${esc(y.time)} ${esc(y.short)} — ${esc(y.ti.slice(0, 60))}…`).join('<br>')}</p>` : ''}
       <p class="d-au">${esc(x.au)}</p>

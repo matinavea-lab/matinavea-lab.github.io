@@ -283,3 +283,14 @@ body { font-variant-numeric: lining-nums tabular-nums; }
 .hop.late { border-left-color: var(--warn); }
 .hop.late span { color: var(--warn); }
 .hop.same { color: var(--muted); }
+
+/* charlas cambiadas por el programa actualizado */
+.upd { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; font-weight: 800; background: var(--primary); color: var(--on-primary); margin-left: 6px; flex: none; }
+.upd.new { background: #7ACFA4; }
+.upd.gone, .upd.dup { background: var(--warn); }
+.card.gone h3, .card.gone .au { text-decoration: line-through; opacity: .6; }
+.upd-line { margin: 10px 0; padding: 8px 10px; border-left: 3px solid var(--primary); background: color-mix(in srgb, var(--primary) 10%, transparent); font-size: 13.5px; }
+.upd-line.gone, .upd-line.dup { border-left-color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, transparent); }
+.upd-line b { display: inline-flex; align-items: center; gap: 4px; }
+.upd-line .upd { margin-left: 0; }
+.upd-line small { color: var(--muted); }

@@ -4,6 +4,15 @@
   const EN = (() => { try { return localStorage.getItem('conf-lang') === 'en'; } catch (e) { return false; } })();
   const L = (es, en) => (EN ? en : es);
   const NEWS = [
+    { id: '2026-12-14', title: 'Programa actualizado (14 dic)', items: [
+      ['Cambios del congreso', 'Cargamos el cronograma publicado por la organización el 14 de diciembre: 6 charlas cambiaron de día, hora o sala, 2 son nuevas y 8 ya no aparecen. La clausura del viernes pasa a las 18:30.'],
+      ['Fíjate en el símbolo', '↻ cambió de horario o sala, ✦ es nueva y ✕ ya no aparece. Al abrir la charla ves qué tenía antes. Las tachadas siguen en tu agenda para que sepas que se cayeron.'],
+      ['Avisos al día', 'Si tienes avisos activados, se reprograman solos con los horarios nuevos.'],
+    ], en: { title: 'Updated program (Dec 14)', items: [
+      ['Congress changes', 'We loaded the schedule published by the organizers on December 14: 6 talks changed day, time or room, 2 are new and 8 are no longer listed. Friday’s closing moves to 18:30.'],
+      ['Look for the symbol', '↻ time or room changed, ✦ new, ✕ no longer listed. Open the talk to see what it was before. Crossed-out talks stay in your agenda so you know they were dropped.'],
+      ['Reminders up to date', 'If reminders are on, they are rescheduled automatically.'],
+    ] } },
     { id: '2026-12-13b', title: 'Cómo llegar de una charla a la otra', items: [
       ['Traslados en tu agenda', 'Entre dos charlas seguidas de tu lista ves de qué sala a cuál te mueves, cuántos minutos caminas y cuánto tiempo tienes. Si no alcanzas, te avisa.'],
       ['Botón Moverse', 'Abre el mapa con la ruta a pie ya marcada desde la sala de la charla anterior hasta la siguiente.'],
