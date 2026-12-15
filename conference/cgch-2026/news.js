@@ -4,6 +4,11 @@
   const EN = (() => { try { return localStorage.getItem('conf-lang') === 'en'; } catch (e) { return false; } })();
   const L = (es, en) => (EN ? en : es);
   const NEWS = [
+    { id: '2026-12-15b', title: 'Reunión Andean Geology cambia de sala', items: [
+      ['Nueva sala', 'La reunión de Andean Geology de hoy martes a las 13:00 pasa del Pabellón GG al Auditorio Hugo Campos, en el Edificio Pugín. Aviso de la organización de la reunión.'],
+    ], en: { title: 'Andean Geology meeting moves room', items: [
+      ['New room', 'Today’s Andean Geology meeting (Tuesday, 13:00) moves from Pabellón GG to the Hugo Campos Auditorium in the Pugín Building, as announced by the meeting organizers.'],
+    ] } },
     { id: '2026-12-15', title: 'Tu agenda parte por lo que viene', items: [
       ['Próximas', 'En Mi agenda, la lista ahora muestra solo las charlas que aún no terminan, así no tienes que bajar para encontrar las de hoy.'],
       ['Anteriores', 'Las charlas que ya pasaron se van solas a la pestaña Anteriores, con la más reciente arriba. Tus notas siguen ahí.'],

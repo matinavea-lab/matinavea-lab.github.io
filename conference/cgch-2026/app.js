@@ -151,7 +151,7 @@
   // símbolo de charla cambiada por el programa actualizado
   const UPD_TXT = { moved: L('Cambió de horario o sala en el programa actualizado', 'Time or room changed in the updated program'), new: L('Nueva en el programa actualizado', 'New in the updated program'), gone: L('Ya no aparece en el programa actualizado', 'No longer in the updated program'), dup: L('Estaba repetida; quedó una sola', 'Was listed twice; merged') };
   const updBadge = (x) => (x.upd ? `<span class="upd ${x.upd.k}" title="${UPD_TXT[x.upd.k]}" aria-label="${UPD_TXT[x.upd.k]}">${x.upd.k === 'gone' || x.upd.k === 'dup' ? '✕' : x.upd.k === 'new' ? '✦' : '↻'}</span>` : '');
-  const updLine = (x) => x.upd ? `<p class="upd-line ${x.upd.k}"><b>${updBadge(x)} ${UPD_TXT[x.upd.k]}</b>${x.upd.es ? ` · ${esc(L(x.upd.es, x.upd.en))}` : ''}<br><small>${L('Programa publicado el', 'Program published on')} ${esc(D.updAt || '')}</small></p>` : '';
+  const updLine = (x) => x.upd ? `<p class="upd-line ${x.upd.k}"><b>${updBadge(x)} ${UPD_TXT[x.upd.k]}</b>${x.upd.es ? ` · ${esc(L(x.upd.es, x.upd.en))}` : ''}<br><small>${x.upd.src ? esc(L(x.upd.src, x.upd.srcEn || x.upd.src)) : `${L('Programa publicado el', 'Program published on')} ${esc(D.updAt || '')}`}</small></p>` : '';
   function card(x, opt = {}) {
     const q = opt.q || '';
     const clash = x.kind === 'talk' && opt.agenda && clashes(x).length;
