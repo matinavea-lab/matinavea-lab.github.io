@@ -303,3 +303,5 @@ body { font-variant-numeric: lining-nums tabular-nums; }
 .r-map.sat #r-svg .rl-bg { stroke: rgba(20,22,40,.85); }
 .r-map.sat .r-osm { color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; }
 .r-map.sat #r-svg .pl text.pl-n { stroke: rgba(20,22,40,.9); }
+
+.seg-n { font-size: 12px; opacity: .75; margin-left: 2px; }

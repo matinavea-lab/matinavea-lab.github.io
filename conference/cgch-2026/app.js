@@ -250,14 +250,26 @@
     const items = st.stars.map((id) => byId[id]).filter(Boolean);
     if (!items.length) { view.innerHTML = `<section class="hero"><h1>${L('Tu agenda está vacía', 'Your agenda is empty')}</h1><p>${L('Toca la <b>★</b> en cualquier charla o póster y aparecerá aquí, ordenada por día y hora. Si dos charlas tuyas coinciden, te aviso.', 'Tap <b>★</b> on any talk or poster and it shows up here, sorted by day and time. If two of your talks overlap, you will see a warning.')}</p><button class="btn" id="go-prog">${L('Buscar charlas', 'Find talks')}</button></section>`; $('#go-prog').addEventListener('click', () => go('programa')); return; }
     const nT = items.filter((x) => x.kind === 'talk' && !x.act).length, nA = items.filter((x) => x.act).length, nP = items.length - nT - nA;
-    let html = `<div class="agenda-head"><p class="count">${plural(nT, 'charla', 'charlas', 'talk', 'talks')}${nP ? ` · ${plural(nP, 'póster', 'pósters', 'poster', 'posters')}` : ''}${nA ? ` · ${plural(nA, 'actividad', 'actividades', 'activity', 'activities')}` : ''}</p><button class="link" id="share-ag">${L('Compartir mi agenda', 'Share my agenda')}</button></div>${Push.box()}
-      <div class="seg" role="tablist"><button data-v="list" class="${st.agView !== 'cal' ? 'on' : ''}">${L('Lista', 'List')}</button><button data-v="cal" class="${st.agView === 'cal' ? 'on' : ''}">${L('Semana', 'Week')}</button></div>`;
-    if (st.agView === 'cal') html += weekView(items);
-    else for (const [d] of ALLDAYS) {
-      const ts = items.filter((x) => x.kind === 'talk' && x.day === d).sort((a, b) => a.start - b.start), ps = items.filter((x) => x.kind === 'poster' && x.days.includes(d));
+    let html = `<div class="agenda-head"><p class="count">${plural(nT, 'charla', 'charlas', 'talk', 'talks')}${nP ? ` · ${plural(nP, 'póster', 'pósters', 'poster', 'posters')}` : ''}${nA ? ` · ${plural(nA, 'actividad', 'actividades', 'activity', 'activities')}` : ''}</p><button class="link" id="share-ag">${L('Compartir mi agenda', 'Share my agenda')}</button></div>${Push.box()}`;
+    // lo que ya terminó se va a "Anteriores" para que la lista parta por lo que viene
+    const n = now(), POSTER_END = 1050;
+    const over = (d, end) => { const dt = `2026-12-${d}`; return dt < n.date || (dt === n.date && end <= n.min); };
+    const pastTalk = (x) => over(x.day, x.end), pastPosterDay = (d) => over(d, POSTER_END);
+    const nPast = items.filter((x) => x.kind === 'talk' && pastTalk(x)).length + items.filter((x) => x.kind === 'poster' && x.days.every(pastPosterDay)).length;
+    let v = st.agView === 'cal' ? 'cal' : st.agView === 'past' && nPast ? 'past' : 'list';
+    html += `<div class="seg" role="tablist"><button data-v="list" class="${v === 'list' ? 'on' : ''}">${L('Próximas', 'Upcoming')}</button><button data-v="cal" class="${v === 'cal' ? 'on' : ''}">${L('Semana', 'Week')}</button>${nPast ? `<button data-v="past" class="${v === 'past' ? 'on' : ''}">${L('Anteriores', 'Past')} <span class="seg-n">${nPast}</span></button>` : ''}</div>`;
+    const days = v === 'past' ? ALLDAYS.slice().reverse() : ALLDAYS;
+    let shown = 0;
+    if (v === 'cal') html += weekView(items);
+    else for (const [d] of days) {
+      const keep = (x) => (v === 'past' ? pastTalk(x) : !pastTalk(x));
+      const ts = items.filter((x) => x.kind === 'talk' && x.day === d && keep(x)).sort((a, b) => a.start - b.start);
+      const ps = items.filter((x) => x.kind === 'poster' && x.days.includes(d) && (v === 'past' ? x.days.filter((y) => !pastPosterDay(y)).length === 0 && x.days.filter(pastPosterDay).slice(-1)[0] === d : !pastPosterDay(d) && x.days.find((y) => !pastPosterDay(y)) === d));
       if (!ts.length && !ps.length) continue;
+      shown++;
       html += `<h2 class="slot">${dayName(d)}</h2>` + ts.map((t, i) => card(t, { agenda: true }) + (ts[i + 1] && !isGone(t) && !isGone(ts[i + 1]) ? hop(t, ts[i + 1]) : '')).join('') + (ps.length ? `<p class="sub">${L('Pósters', 'Posters')} (16:00–17:30)</p>${ps.map((p) => card(p)).join('')}` : '');
     }
+    if (v === 'list' && !shown) html += `<p class="empty">${L('Ya pasaron todas las charlas de tu agenda. Las encuentras en <b>Anteriores</b>.', 'All the talks in your agenda are over. Find them under <b>Past</b>.')}</p>`;
     if (st.notes && Object.values(st.notes).some(Boolean)) html += `<button class="btn ghost wide" id="copy-notes">${L('Compartir mis notas', 'Share my notes')}</button>`;
     view.innerHTML = html; bindCards();
     $('#share-ag').addEventListener('click', shareAgenda);

@@ -4,6 +4,13 @@
   const EN = (() => { try { return localStorage.getItem('conf-lang') === 'en'; } catch (e) { return false; } })();
   const L = (es, en) => (EN ? en : es);
   const NEWS = [
+    { id: '2026-12-15', title: 'Tu agenda parte por lo que viene', items: [
+      ['Próximas', 'En Mi agenda, la lista ahora muestra solo las charlas que aún no terminan, así no tienes que bajar para encontrar las de hoy.'],
+      ['Anteriores', 'Las charlas que ya pasaron se van solas a la pestaña Anteriores, con la más reciente arriba. Tus notas siguen ahí.'],
+    ], en: { title: 'Your agenda starts with what is next', items: [
+      ['Upcoming', 'In My agenda, the list now shows only talks that have not ended yet, so you do not have to scroll to find today’s.'],
+      ['Past', 'Talks that are over move to the Past tab on their own, most recent first. Your notes stay there.'],
+    ] } },
     { id: '2026-12-14b', title: 'Mapa satelital', items: [
       ['Mira el campus desde arriba', 'El mapa de "Ir a la sala" ahora muestra la imagen satelital del campus Isla Teja, con la ruta a pie, los números y los nombres de los edificios encima.'],
       ['Satélite o plano', 'Con el botón de arriba a la derecha vuelves al plano de siempre. La app recuerda cuál prefieres.'],
