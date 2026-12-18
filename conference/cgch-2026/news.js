@@ -4,6 +4,13 @@
   const EN = (() => { try { return localStorage.getItem('conf-lang') === 'en'; } catch (e) { return false; } })();
   const L = (es, en) => (EN ? en : es);
   const NEWS = [
+    { id: '2026-12-17', title: 'Cambios del viernes', items: [
+      ['Dos charlas intercambian horario', 'En el Auditorio Esteban Rodríguez Cairo (sesión AT7.7), la charla de Jesús Muñoz pasa a las 12:00 y la de Carolina Peña Raddatz a las 12:40. Están marcadas con ↻.'],
+      ['Clausura a las 17:00', 'La ceremonia de clausura vuelve a las 17:00 en el Aula Magna; la hora de término está por confirmar.'],
+    ], en: { title: 'Friday changes', items: [
+      ['Two talks swap times', 'In the Esteban Rodríguez Cairo Auditorium (session AT7.7), Jesús Muñoz’s talk moves to 12:00 and Carolina Peña Raddatz’s to 12:40. Both are marked with ↻.'],
+      ['Closing at 17:00', 'The closing ceremony is back at 17:00 in the Aula Magna; the end time is to be confirmed.'],
+    ] } },
     { id: '2026-12-15b', title: 'Reunión Andean Geology cambia de sala', items: [
       ['Nueva sala', 'La reunión de Andean Geology de hoy martes a las 13:00 pasa del Pabellón GG al Auditorio Hugo Campos, en el Edificio Pugín. Aviso de la organización de la reunión.'],
     ], en: { title: 'Andean Geology meeting moves room', items: [
