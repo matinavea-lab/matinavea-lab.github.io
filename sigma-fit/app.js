@@ -280,6 +280,7 @@
   const TITLES = { home: 'Hoy', train: 'Entreno', food: 'Comida', progress: 'Progreso', community: 'Comunidad', settings: 'Perfil' };
   let tab = 'home';
   function go(t) {
+    if (t !== 'settings' && window.PfPanel) PfPanel.left();
     tab = t;
     $$('.tab').forEach((s) => s.classList.toggle('active', s.id === `tab-${t}`));
     $$('#tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
@@ -289,7 +290,15 @@
     window.scrollTo(0, 0);
   }
   $('#tabbar').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
-  $('#btn-settings').addEventListener('click', () => go(tab === 'settings' ? 'home' : 'settings'));
+  // la burbuja abre la cinta con los títulos; cada uno abre su ventana
+  PfPanel.init({
+    btn: $('#btn-settings'), root: $('#tab-settings'),
+    prepare: () => { if (!$('#tab-settings .pf-page')) renderSettings(); },
+    header: () => { const ph = P().photo, nm = (P().name || (profile && profile.display_name) || (user && user.name) || '').trim(); return `<div class="pfp-me"><span class="pf-av ${ph ? 'has-img' : ''}" ${ph ? `style="background-image:url('${ph}')"` : ''}>${ph ? '' : esc(meIni() || '·')}</span><div><b>${esc(nm || 'Tu perfil')}</b><span>${user ? esc(user.email) : 'Sin cuenta · tus datos están solo en este teléfono'}</span></div></div>`; },
+    currentTab: () => tab,
+    showPage: (title) => { if (tab !== 'settings') go('settings'); else renderSettings(); $('#title').textContent = title; $('#btn-settings').classList.add('on'); },
+    leave: (prev) => go(prev && prev !== 'settings' ? prev : 'home'),
+  });
   function render() {
     ({ home: renderHome, train: renderTrain, food: renderFood, progress: renderProgress, community: renderCommunity, settings: renderSettings })[tab]();
   }
@@ -1022,15 +1031,14 @@
   function renderSettings() {
     const p = P(), t = targets(), a = t.auto;
     const ph = P().photo, nm = (p.name || (profile && profile.display_name) || (user && user.name) || '').trim();
-    $('#tab-settings').innerHTML = `<div class="pf-hero">
+    $('#tab-settings').innerHTML = `<div class="pf-page" data-pf="cuenta" data-title="Cuenta" data-group=""><div class="pf-hero">
         <label class="pf-av ${ph ? 'has-img' : ''}" ${ph ? `style="background-image:url('${ph}')"` : ''} aria-label="Cambiar foto de perfil">${ph ? '' : esc(meIni() || '+')}<input type="file" accept="image/*" id="pf-photo" hidden><i><svg viewBox="0 0 24 24"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></i></label>
         <div><b>${esc(nm || 'Tu perfil')}</b><span>${user ? esc(user.email) + (profile ? ` · @${esc(profile.username)}` : '') : 'Sin cuenta · tus datos están solo en este teléfono'}</span>
         <span class="pf-acts"><label class="link">${ph ? 'Cambiar foto' : 'Poner foto'}<input type="file" accept="image/*" id="pf-photo2" hidden></label>${ph ? '<button class="link" id="pf-nophoto">Quitar</button>' : ''}</span></div></div>
-      <h2 class="grp">Cuenta</h2>${(accountHtml() || '<div class="card"><p class="small muted">Sin conexión al servidor.</p></div>').replace('<div class="sec"><h3>Cuenta</h3></div>', '')}
-      <h2 class="grp">Preferencias</h2>
-      <div class="sec"><h3>Metas</h3></div>
+      ${(accountHtml() || '<div class="card"><p class="small muted">Sin conexión al servidor.</p></div>').replace('<div class="sec"><h3>Cuenta</h3></div>', '')}
+      </div><div class="pf-page" data-pf="metas" data-title="Metas" data-group="Preferencias">
       <div class="card">${goalsHtml() || '<p class="empty">Sin metas definidas.</p>'}<button class="btn block" id="s-goals" style="margin-top:10px">Editar metas</button></div>
-      <div class="sec"><h3>Datos personales</h3></div>
+      </div><div class="pf-page" data-pf="personales" data-title="Datos personales" data-group="Preferencias">
       <div class="card">
         <div class="set-row"><label for="s-name">Nombre</label><input id="s-name" value="${esc(p.name)}"></div>
         <div class="set-row"><label>Sexo</label><select data-p="sex"><option value="m" ${p.sex === 'm' ? 'selected' : ''}>Hombre</option><option value="f" ${p.sex === 'f' ? 'selected' : ''}>Mujer</option></select></div>
@@ -1039,7 +1047,7 @@
         <div class="set-row"><label>Peso (kg)</label><input data-p="weight" inputmode="decimal" value="${fmt(p.weight, 1)}"></div>
         <div class="set-row"><label>Actividad</label><select data-p="activity">${ACTIVITY.map(([v, n]) => `<option value="${v}" ${p.activity === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
       </div>
-      <div class="sec"><h3>Objetivo y entreno</h3></div>
+      </div><div class="pf-page" data-pf="entreno" data-title="Objetivo y entreno" data-group="Preferencias">
       <div class="card">
         <div class="set-row"><label>Objetivo</label><select data-p="goal">${D.GOALS.map(([v, n]) => `<option value="${v}" ${p.goal === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
         <div class="set-row"><label>Días por semana</label><select data-p="days">${[2, 3, 4, 5, 6].map((v) => `<option value="${v}" ${p.days === v ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
@@ -1047,7 +1055,7 @@
         <div class="set-row"><label>Nivel</label><select data-p="level">${[['nuevo', 'Empezando'], ['intermedio', 'Intermedio'], ['avanzado', 'Avanzado']].map(([v, n]) => `<option value="${v}" ${p.level === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
         <div class="set-row"><label>Descanso por defecto (s)</label><input data-p="rest" inputmode="numeric" value="${p.rest}"></div>
       </div>
-      <div class="sec"><h3>Alimentación</h3></div>
+      </div><div class="pf-page" data-pf="alimentacion" data-title="Alimentación" data-group="Preferencias">
       <div class="card">
         <div class="seg" id="s-mode"><button data-m="simple" class="${p.foodMode === 'simple' ? 'on' : ''}">Porciones simples</button><button data-m="macros" class="${p.foodMode === 'macros' ? 'on' : ''}">Macros y calorías</button></div>
         <p class="note">${p.foodMode === 'simple' ? 'Marcas porciones por grupo (proteínas, verduras, frutas…) sin contar calorías.' : 'Registras gramos y ves calorías, proteína, carbohidratos y grasas.'}</p>
@@ -1058,27 +1066,28 @@
         <div class="set-row"><label>Grasas (g)</label><input data-c="f" inputmode="numeric" value="${state.custom.f || ''}" placeholder="${a.f}"></div>
         <p class="note">Calculado con tu metabolismo basal (${fmt(a.bmr)} kcal, fórmula Mifflin-St Jeor) y tu actividad (${fmt(a.tdee)} kcal). Es una estimación: deja un campo vacío para usar el cálculo automático. Si tienes una condición de salud, sigue lo que te indique tu nutricionista o médico.</p>
       </div>
-      <h2 class="grp">Tema</h2>
+      </div><div class="pf-page" data-pf="tema" data-title="Tema" data-group="App">
       <div class="card"><div class="seg" id="s-theme">${[['dark', 'Oscuro'], ['light', 'Claro']].map(([v, n]) => `<button data-t="${v}" class="${(localStorage.getItem('sigma-fit-theme') === 'light' ? 'light' : 'dark') === v ? 'on' : ''}">${n}</button>`).join('')}</div></div>
-      <h2 class="grp">Privacidad y seguridad</h2>
+      </div><div class="pf-page" data-pf="privacidad" data-title="Privacidad y seguridad" data-group="App">
       <details class="card howto"><summary>Quién puede ver tus datos</summary><ul>
         <li><b>Tus entrenamientos, comidas y medidas</b> se guardan en tu teléfono y, si tienes cuenta, en la nube <b>cifrados con tu contraseña</b>. Nadie más puede leerlos, ni el administrador.</li>
         <li><b>La comunidad</b> es pública para quienes tienen cuenta: tu nombre, usuario, foto de perfil y lo que publicas.</li>
         <li>Puedes dejar de compartir tus entrenos en Comunidad → Editar perfil, y borrar tu cuenta cuando quieras.</li></ul></details>
       <div class="card"><button class="btn block danger" id="s-wipe">Borrar todo de este teléfono</button></div>
-      <h2 class="grp">Datos y respaldo</h2>
+      </div><div class="pf-page" data-pf="datos" data-title="Datos y respaldo" data-group="App">
       <div class="card">
         <p class="small muted">${user ? 'Tus datos están en este teléfono y respaldados cifrados en tu cuenta.' : 'Sin cuenta, todo se guarda solo en este teléfono. Exporta un respaldo de vez en cuando.'}</p>
         <div class="row-btns"><button class="btn" id="s-export">Exportar respaldo</button><button class="btn" id="s-import">Importar</button></div>
         <input type="file" id="s-file" accept="application/json,.json" class="hidden">
         <button class="btn block" id="s-phi" style="margin-top:8px">Traer agua, sueño y ánimo desde Deltask</button>
       </div>
-      <h2 class="grp">Acerca de Sigma Fit</h2>
+      </div><div class="pf-page" data-pf="acerca" data-title="Acerca de Sigma Fit" data-group="App">
       <div class="card"><button class="btn block" id="s-news">Ver novedades de la app</button></div>
       <div class="sec"><h3>Apoya el proyecto</h3></div>
       <div class="card"><p class="small muted">Sigma Fit es gratis y sin publicidad. Si te sirve, cuéntalo en una opinión o ayuda a mantenerla.</p>
         <div class="row-btns"><a class="btn" href="https://matinavea-lab.github.io/apps/sigma-fit/#opiniones" target="_blank" rel="noopener">Dejar una opinión</a><a class="btn primary hidden" data-donate target="_blank" rel="noopener">Aportar</a></div></div>
-      <p class="note" style="text-align:center;margin:18px 0">Sigma Fit · parte de <a href="https://matinavea-lab.github.io/" style="color:var(--accent)">matinavea-lab</a></p>`;
+      <p class="note" style="text-align:center;margin:18px 0">Sigma Fit · parte de <a href="https://matinavea-lab.github.io/" style="color:var(--accent)">matinavea-lab</a></p></div>`;
+    if (window.PfPanel) PfPanel.refresh();
     bindAccount($('#tab-settings'));
     applySupport($('#tab-settings'));
     $('#s-goals').addEventListener('click', openGoals);

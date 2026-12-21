@@ -632,3 +632,10 @@ h2.grp + .sec, h2.grp + .card { margin-top: 10px; }
 #splash.out { opacity: 0; visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { #splash .sp-top, #splash .sp-bot, #splash .sp-clast, #splash .sp-sym { animation: none; } #splash span { animation: none; opacity: .9; } }
 #splash svg, #splash svg > rect { stroke: none; }
+
+/* cabecera de la cinta del perfil */
+.pfp-me { display: flex; align-items: center; gap: 12px; padding: 4px 2px 12px; border-bottom: 1px solid var(--line); }
+.pfp-me .pf-av { width: 44px; height: 44px; font-size: 16px; flex: none; }
+.pfp-me b { display: block; font-size: 16px; }
+.pfp-me span:not(.pf-av) { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+.pfp-me div { min-width: 0; }

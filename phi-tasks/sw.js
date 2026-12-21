@@ -1,7 +1,7 @@
 // Service worker: guarda la app en caché para que funcione sin conexión.
 // Sube el número de versión cuando cambies archivos, para que el iPhone baje la nueva.
-const CACHE = 'phi-v38';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'collab.js', 'news.js', 'config.js', 'vendor/supabase.js', 'manifest.json',
+const CACHE = 'phi-v39';
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'pfpanel.js', 'pfpanel.css', 'collab.js', 'news.js', 'config.js', 'vendor/supabase.js', 'manifest.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/logo.svg'];
 
 self.addEventListener('install', (e) => {

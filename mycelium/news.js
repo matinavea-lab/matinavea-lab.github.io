@@ -3,6 +3,10 @@
   const APP = 'Novedades de Mycelium RP';
   const SEEN = 'myc-news-seen';
   const NEWS = [
+    { id: '2026-12-21', title: 'Tu perfil, más a mano', items: [
+      ['Una cinta con las opciones', 'Al tocar tu inicial en el inicio se abre una cinta a la derecha con tu nombre, la sincronización, la llave de recuperación y más.'],
+      ['Desliza para cerrar', 'Desliza la cinta hacia la derecha o toca fuera de ella para cerrarla.'],
+    ] },
     { id: '2026-12-11c', title: 'Resultados de laboratorio completos', items: [
       ['Todas las filas', 'Si una muestra tiene varios puntos de microsonda, granos o métodos, se guardan todos como una tabla dentro del análisis.'],
       ['Muestras de otros autores', 'Al importar una compilación puedes crear registros para los códigos que no están, con coordenadas, unidad y referencia.'],

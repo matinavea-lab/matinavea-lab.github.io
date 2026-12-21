@@ -145,7 +145,7 @@
     if (go === 'calendar') { showTab('tasks'); setCalMode('month'); }
     else if (go === 'inbox') { showTab('tasks'); selectDay('inbox'); }
 
-    else if (go === 'settings') openSettings();
+    else if (go === 'settings') PfPanel.open();
     else if (go === 'profile') openOnboarding(true);
     else if (go === 'report') { reportDay = dayKey(); showTab('report'); }
     else showTab(go);
@@ -1507,7 +1507,14 @@
     const nm = (state.profile.name || (user && user.name) || '').trim(), occ = OCCUPATIONS[state.profile.occupation];
     h.innerHTML = `<span class="pf-av">${ini ? esc(ini) : PERSON}</span><div><b>${esc(nm || 'Tu perfil')}</b><span>${occ ? esc(occ.label) + ' · ' : ''}${user ? esc(user.email) : 'Sin cuenta · tus datos están solo en este teléfono'}</span></div>`;
   }
-  $('#btn-me').addEventListener('click', () => openSettings());
+  // la burbuja abre la cinta con los títulos; cada uno abre su ventana
+  PfPanel.init({
+    btn: $('#btn-me'), root: $('#settings form'),
+    header: () => { renderMe(); return `<div class="pfp-me">${$('#pf-hero').innerHTML}</div>`; },
+    currentTab: () => null,
+    showPage: (title) => { $('#pf-title').textContent = title; openSettings(); },
+    leave: () => { if (dlg.open) dlg.close(); },
+  });
   $('#edit-profile').addEventListener('click', () => { dlg.close(); openOnboarding(true); });
   function openSettings() {
     const s = state.settings;
@@ -1517,9 +1524,10 @@
     $('#set-theme').value = s.theme || 'auto';
     $('#set-collab').checked = s.collabToday !== false;
     renderProjectSettings();
-    dlg.showModal();
+    if (!dlg.open) dlg.showModal();
   }
   dlg.addEventListener('close', () => {
+    if (window.PfPanel) PfPanel.left();
     const clamp = (v, lo, hi, d) => { v = parseInt(v, 10); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
     const s = state.settings, old = { ...s };
     s.focusMin = clamp($('#set-focus').value, 1, 120, s.focusMin);

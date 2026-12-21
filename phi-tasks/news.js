@@ -3,6 +3,10 @@
   const APP = 'Novedades de Deltask';
   const SEEN = 'phi-news-seen';
   const NEWS = [
+    { id: '2026-12-21', title: 'Tu perfil, más ordenado', items: [
+      ['Una cinta con las secciones', 'Al tocar tu inicial arriba se abre una cinta a la derecha con todas las secciones del perfil.'],
+      ['Una ventana por sección', 'Toca una sección para abrir solo esa. Con "‹ Perfil" vuelves a la lista, y deslizando la cinta hacia la derecha la cierras.'],
+    ] },
     { id: '2026-12-11d', title: 'Subtareas más prácticas', items: [
       ['Se completa sola', 'Al marcar la última subtarea, la tarea queda hecha. Si desmarcas una, se reabre.'],
       ['% de avance', 'Junto al nombre de cada tarea ves el porcentaje de subtareas listas.'],

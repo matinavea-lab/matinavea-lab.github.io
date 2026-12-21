@@ -275,7 +275,7 @@
     const acts = Object.entries(cache.logs).flatMap(([pid, l]) => (P(pid) ? l.map((e) => ({ ...e, pid })) : [])).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 6);
     view.innerHTML = `<section class="hero dark">${hyphae(11, 360, 200, 6)}
         <div class="hero-in"><p class="hi">Hola, ${esc((me.name || '').split(' ')[0])}</p><h1>Tus muestras,<br>conectadas.</h1></div>
-        <button class="me" data-go="#/perfil" aria-label="Perfil">${av(user.id, 'lg')}</button>
+        <button class="me" id="me-btn" aria-label="Perfil">${av(user.id, 'lg')}</button>
         <button class="sync" id="sync" aria-label="Estado de sincronización">${ICON.sync}</button></section>
       <label class="search float"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="q" type="search" placeholder="Buscar código, unidad o tipo" autocomplete="off"><button class="sq-btn" data-sheet="scan" aria-label="Escanear QR">${ICON.qr}</button></label>
       <div id="qres"></div>
@@ -754,6 +754,31 @@
   }
 
   // ---------- perfil ----------
+  const PF_ACT = {
+    name: async () => { const v = prompt('Tu nombre visible', me.name); if (!v || !v.trim()) return; me.name = v.trim().slice(0, 60); localStorage.setItem(ik(), JSON.stringify(me)); try { const row = await api.myKey(); await api.putKey({ user_id: user.id, name: me.name, pub: me.pub, priv_enc: row.priv_enc }); } catch (e) {} if (location.hash === '#/perfil') profileView(); },
+    news: () => window.showNews && window.showNews({ all: true }),
+    sync: () => { kick(); toast('Sincronizando…'); },
+    key: async () => { const pw = prompt('Escribe tu contraseña para proteger el archivo'); if (!pw) return; const enc = await M.reseal(pw, me.pk8); download('mycelium-llave.json', JSON.stringify({ app: 'mycelium-rp', user: user.email, pub: me.pub, priv_enc: enc }, null, 1), 'application/json'); toast('Guarda este archivo en un lugar seguro'); },
+    out: async () => { if (cache.queue.length && !confirm(`Tienes ${cache.queue.length} cambios sin subir. ¿Cerrar sesión igual?`)) return; if (!cache.queue.length && !confirm('¿Cerrar sesión?')) return; try { localStorage.removeItem(ik()); } catch (e) {} me = null; await api.signOut(); user = null; history.replaceState(null, '', location.pathname); authScreen('in'); },
+  };
+  // la burbuja del inicio abre la cinta lateral con las opciones del perfil
+  const pfProxy = document.createElement('button'); pfProxy.hidden = true; document.body.appendChild(pfProxy);
+  PfPanel.init({
+    btn: pfProxy, root: document.body,
+    header: () => `<div class="pfp-me">${av(user.id, 'lg')}<div><b>${esc(me.name)}</b><span>${esc(user.email)}</span></div></div>`,
+    items: () => {
+      const n = cache.queue.length;
+      return [
+        { id: 'name', title: 'Nombre visible', sub: me.name, run: PF_ACT.name },
+        { id: 'sync', title: 'Sincronización', sub: !navigator.onLine ? 'Sin señal' : n ? `${n} cambios por subir` : 'Todo al día', run: PF_ACT.sync },
+        { id: 'key', title: 'Llave de recuperación', group: 'Seguridad', run: PF_ACT.key },
+        { id: 'tpl', title: 'Nuevo proyecto con plantilla', group: 'Proyectos', run: () => { location.hash = '#/bienvenida'; } },
+        { id: 'news', title: 'Novedades', group: 'App', run: PF_ACT.news },
+        { id: 'out', title: 'Cerrar sesión', group: 'App', run: PF_ACT.out },
+      ];
+    },
+  });
+  document.addEventListener('click', (e) => { if (e.target.closest('#me-btn')) PfPanel.open(); });
   function profileView() {
     const n = cache.queue.length;
     view.innerHTML = `<header class="page-h"><h1>Perfil</h1></header>
@@ -767,11 +792,7 @@
         <button class="mrow" id="pf-out"><div><b>Cerrar sesión</b><span>Los cambios sin subir se perderían</span></div>${ICON.chev}</button>
       </div>
       <p class="note">Tus proyectos se cifran en tu teléfono. El servidor solo guarda datos ilegibles y tu llave privada cifrada con tu contraseña.</p>`;
-    $('#pf-name').addEventListener('click', async () => { const v = prompt('Tu nombre visible', me.name); if (!v || !v.trim()) return; me.name = v.trim().slice(0, 60); localStorage.setItem(ik(), JSON.stringify(me)); try { const row = await api.myKey(); await api.putKey({ user_id: user.id, name: me.name, pub: me.pub, priv_enc: row.priv_enc }); } catch (e) {} profileView(); });
-    $('#pf-news').addEventListener('click', () => window.showNews && window.showNews({ all: true }));
-    $('#pf-sync').addEventListener('click', () => { kick(); toast('Sincronizando…'); });
-    $('#pf-key').addEventListener('click', async () => { const pw = prompt('Escribe tu contraseña para proteger el archivo'); if (!pw) return; const enc = await M.reseal(pw, me.pk8); download('mycelium-llave.json', JSON.stringify({ app: 'mycelium-rp', user: user.email, pub: me.pub, priv_enc: enc }, null, 1), 'application/json'); toast('Guarda este archivo en un lugar seguro'); });
-    $('#pf-out').addEventListener('click', async () => { if (cache.queue.length && !confirm(`Tienes ${cache.queue.length} cambios sin subir. ¿Cerrar sesión igual?`)) return; if (!cache.queue.length && !confirm('¿Cerrar sesión?')) return; try { localStorage.removeItem(ik()); } catch (e) {} me = null; await api.signOut(); user = null; history.replaceState(null, '', location.pathname); authScreen('in'); });
+    ['name', 'news', 'sync', 'key', 'out'].forEach((k) => $('#pf-' + k).addEventListener('click', PF_ACT[k]));
   }
 
   // ---------- hojas ----------

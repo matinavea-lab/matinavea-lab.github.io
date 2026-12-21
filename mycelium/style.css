@@ -280,3 +280,11 @@ body[data-r="ob"] .tabs { display: none; }
 .res-tbl th, .res-tbl td { padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; text-align: left; }
 .res-tbl th { position: sticky; top: 0; background: var(--soft); font-weight: 600; z-index: 1; }
 .res summary { overflow-wrap: anywhere; }
+
+/* cinta lateral del perfil */
+.pfp { --surface: #fff; --text: var(--ink); --accent-soft: var(--soft); --scrim: rgba(20,20,30,.35); }
+.pfp-panel { font-family: inherit; }
+.pfp-me { display: flex; align-items: center; gap: 12px; padding: 4px 2px 12px; border-bottom: 1px solid var(--line); }
+.pfp-me b { display: block; font-size: 16px; }
+.pfp-me span:not(.av) { display: block; font-size: 12.5px; color: var(--muted); }
+.pfp-me div { min-width: 0; overflow-wrap: anywhere; }

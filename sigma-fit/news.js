@@ -3,6 +3,10 @@
   const APP = 'Novedades de Sigma Fit';
   const SEEN = 'sigma-news-seen';
   const NEWS = [
+    { id: '2026-12-21', title: 'Tu perfil, más ordenado', items: [
+      ['Una cinta con las secciones', 'Al tocar tu inicial arriba se abre una cinta a la derecha con todas las secciones del perfil.'],
+      ['Una ventana por sección', 'Toca una sección para abrir solo esa. Con "‹ Perfil" vuelves a la lista, y deslizando la cinta hacia la derecha la cierras.'],
+    ] },
     { id: '2026-12-11b', title: 'Ajustes ahora es Perfil', items: [
       ['Tu perfil arriba a la derecha', 'Donde estaba la ruedita ahora aparece tu inicial o tu foto. Ahí está todo lo que antes era Ajustes.'],
       ['Más ordenado', 'Secciones claras: Cuenta, Preferencias, Tema, Privacidad y seguridad, Datos y respaldo, y Acerca de Sigma Fit.'],
