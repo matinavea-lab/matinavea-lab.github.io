@@ -366,3 +366,6 @@ body { font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; 
   .site-head nav { gap: 14px; font-size: 15px; }
   .mtn-hero { padding-top: 130px; }
 }
+.mini.is-soon { cursor: default; }
+.mini.is-soon .soon-tag { font-size: 12px; padding: 6px 10px; background: #EADCC4; color: #6B5435; white-space: nowrap; }
+.tcard .actions .soon-tag { font-size: 14px; background: #EADCC4; color: #6B5435; }
