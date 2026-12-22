@@ -703,3 +703,14 @@ h2.grp + .sec, h2.grp + .card { margin-top: 10px; }
 
 .sec h3 .ib { position: static; display: inline-grid; width: 22px; height: 22px; font-size: 12px; margin-left: 6px; vertical-align: 2px; }
 .rlist .rrow:first-of-type { padding-right: 2px; }
+
+/* ---------- color por sección: verde = entreno, ámbar = comida ---------- */
+:root { --food: #F2B84B; --food-soft: rgba(242,184,75,.14); --on-food: #1E1404; }
+:root[data-theme="light"] { --food: #B26B00; --food-soft: rgba(178,107,0,.10); --on-food: #FFFFFF; }
+#tab-food, #h-food { --accent: var(--food); --on-accent: var(--on-food); --accent-soft: var(--food-soft); --p: var(--food); }
+.btn.food { background: var(--food); color: var(--on-food); }
+.tabbar button[data-tab="food"].on { color: var(--food); }
+.sug .why { color: var(--food); }
+/* títulos de tarjeta: un solo tamaño */
+.sec h3, .cm-sec h3, .card h3, .meal h3, .routine .r-head h3, .tpl h3, .rep-h, .mcal-h b { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; color: var(--text); text-transform: none; }
+.meal h3 span, .rep-h span { font-size: 13px; font-weight: 500; color: var(--muted); }
