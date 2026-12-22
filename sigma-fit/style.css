@@ -736,3 +736,8 @@ h2.grp + .sec, h2.grp + .card { margin-top: 10px; }
 .moved-in h2 { font-size: 24px; margin: 0 0 10px; }
 .moved-in p { margin: 0 0 12px; }
 .mv-out code { display: block; word-break: break-all; background: var(--surface-2); border-radius: 12px; padding: 10px; font-size: 13px; margin-top: 10px; user-select: all; }
+
+.mv-warn { background: rgba(255,154,60,.12); color: var(--text); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+.mv-steps { text-align: left; background: var(--surface-2); border-radius: 14px; padding: 12px 14px; margin: 4px 0 14px; font-size: 14px; }
+.mv-steps ol { margin: 6px 0 0; padding-left: 20px; }
+.mv-steps li { margin: 4px 0; }

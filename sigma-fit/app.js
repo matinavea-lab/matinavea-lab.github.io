@@ -1753,25 +1753,35 @@
       });
     });
   }
-  // en la dirección antigua (cuando CFG.moved está activo): pantalla de cambio de dirección
+  let movedShownAt = 0, pendingNews = null;
+  // en la dirección antigua: aviso de cambio de dirección. Hasta CFG.moveBy se puede cerrar; después bloquea.
   function showMoved() {
-    if (!(CFG.moved && (location.host === 'matinavea-lab.github.io' || window.SIGMA_FORCE_MOVED))) return false;
+    if (!((CFG.moved || CFG.moveBy) && (OLD_HOME || window.SIGMA_FORCE_MOVED))) return false;
+    const end = CFG.moveBy ? new Date(CFG.moveBy) : null, soft = end && Date.now() < end.getTime();
+    const left = soft ? Math.max(1, Math.round((parseKey(dayKey(end)) - parseKey(dayKey())) / 864e5)) : 0;
     const el = document.createElement('div'); el.className = 'moved';
-    el.innerHTML = `<div class="moved-in"><img src="icons/logo.svg" alt="" class="ob-logo"><h2>Sigma Fit tiene nueva dirección</h2>
+    el.innerHTML = `<div class="moved-in"><img src="icons/logo.svg" alt="" class="ob-logo"><h2>Sigma Fit se cambió de dirección</h2>
       <p>Ahora vive en su propio link: <b>sigmafit-app.github.io</b>. Así sus avisos ya no se mezclan con los de otras apps.</p>
-      ${user ? `<p class="muted small">Tus datos están respaldados en tu cuenta: abre la nueva dirección e inicia sesión con el mismo correo.</p>`
-        : `<p class="muted small">No tienes cuenta, así que tus datos están solo en este teléfono. Copia tu código de traspaso y pégalo en la app nueva para llevártelos.</p><button class="btn primary block" id="mv-code">Copiar mi código de traspaso</button><p class="mv-out" id="mv-out"></p>`}
+      ${soft ? `<p class="mv-warn">Este enlace antiguo dejará de funcionar el <b>${end.toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' })}</b> (${left === 1 ? 'queda 1 día' : `quedan ${left} días`}).</p>` : '<p class="mv-warn">Este enlace antiguo ya no se usa.</p>'}
+      <div class="mv-steps"><b>Cómo cambiarte</b>
+        <ol>${user ? '' : '<li>Toca <b>"Copiar mi código de traspaso"</b> (abajo).</li>'}<li>Toca <b>"Abrir la nueva dirección"</b>.</li>
+        <li><b>iPhone:</b> ábrela en Safari → Compartir → "Agregar a inicio". <b>Android:</b> en Chrome → menú ⋮ → "Instalar app".</li>
+        <li>${user ? 'Inicia sesión con tu mismo correo: tus datos aparecen solos.' : 'En la app nueva toca "Tengo un código de traspaso" y pega el código.'}</li>
+        <li>Borra el ícono antiguo de tu pantalla de inicio.</li></ol></div>
+      ${user ? '' : '<button class="btn primary block" id="mv-code">Copiar mi código de traspaso</button><p class="mv-out" id="mv-out"></p>'}
       <a class="btn ${user ? 'primary' : ''} block" href="${NEW_HOME}" style="margin-top:10px">Abrir la nueva dirección</a>
-      <p class="note">En iPhone: ábrela en Safari, toca Compartir → "Agregar a inicio", y después borra este ícono antiguo.</p>
-      <button class="link" id="mv-backup">Descargar respaldo por si acaso</button></div>`;
+      ${soft ? '<button class="btn block" id="mv-stay" style="margin-top:8px">Seguir aquí por ahora</button>' : ''}
+      <button class="link" id="mv-backup" style="margin-top:10px">Descargar respaldo por si acaso</button></div>`;
     document.body.appendChild(el); document.body.classList.add('locked');
     const mc = $('#mv-code', el); if (mc) mc.addEventListener('click', async () => {
       mc.disabled = true; mc.textContent = 'Preparando…';
       try { const code = await makeTransferCode(); $('#mv-out', el).innerHTML = `<code>${esc(code)}</code>`; try { await navigator.clipboard.writeText(code); mc.textContent = 'Código copiado ✓'; } catch (e) { mc.textContent = 'Cópialo de abajo'; } }
       catch (e) { mc.disabled = false; mc.textContent = 'Reintentar'; toast(e.message || 'No se pudo crear el código'); }
     });
+    movedShownAt = Date.now();
+    const st = $('#mv-stay', el); if (st) st.addEventListener('click', () => { el.remove(); document.body.classList.remove('locked'); movedShownAt = Date.now(); if (pendingNews) { const f = pendingNews; pendingNews = null; setTimeout(f, 300); } });
     $('#mv-backup', el).addEventListener('click', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' })); a.download = `sigma-fit-respaldo-${dayKey()}.json`; a.click(); });
-    return true;
+    return !soft;
   }
 
   // =====================================================================
@@ -2629,7 +2639,8 @@
     }
     if (showMoved()) return;
     if (!P().onboarded) openOnboarding();
-    if (window.showNews) showNews({ isNew: !P().onboarded, actions: { community: () => go('community') } });
+    const news = () => window.showNews && showNews({ isNew: !P().onboarded, actions: { community: () => go('community') } });
+    if ($('.moved')) pendingNews = news; else news();
     checkAchievements(true);
     render(); renderMe();
     if (P().onboarded) maybeMonthReport();
@@ -2642,6 +2653,8 @@
       if (P().onboarded && user) { go('community'); if (q.get('perfil')) openProfile(q.get('perfil')); }
     }
   })();
+  // al volver a la app en la dirección antigua, el aviso aparece de nuevo (cada 20 min como máximo)
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && OLD_HOME && !$('.moved') && Date.now() - movedShownAt > 20 * 60000) showMoved(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#onboard').classList.contains('hidden') && !sheet.open) { if (user) syncNow(); render(); } });
   window.SIGMA = { get state() { return state; } }; // para pruebas
 })();
