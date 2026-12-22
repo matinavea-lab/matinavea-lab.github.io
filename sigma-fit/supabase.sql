@@ -152,3 +152,30 @@ alter table public.app_reviews add constraint app_reviews_app_check check (app i
 
 -- Foto de perfil (pequeña, en formato de texto) visible en la comunidad
 alter table public.profiles add column if not exists avatar text check (avatar is null or char_length(avatar) <= 60000);
+
+-- Sigma Fit: códigos de traspaso a la dirección nueva (se puede correr más de una vez)
+-- Guarda datos CIFRADOS en el teléfono; la llave nunca llega al servidor. Vencen a los 7 días.
+create table if not exists public.sigma_transfer (
+  id text primary key check (length(id) = 16),
+  body text not null check (length(body) < 8000000),
+  created_at timestamptz not null default now()
+);
+alter table public.sigma_transfer enable row level security;
+revoke all on public.sigma_transfer from anon, authenticated;
+
+create or replace function public.sigma_transfer_put(tid text, tbody text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  delete from sigma_transfer where created_at < now() - interval '7 days';
+  insert into sigma_transfer(id, body) values (tid, tbody);
+end $$;
+
+create or replace function public.sigma_transfer_get(tid text) returns text
+language sql security definer set search_path = public as $$
+  select body from sigma_transfer where id = tid and created_at > now() - interval '7 days';
+$$;
+
+revoke all on function public.sigma_transfer_put(text, text) from public;
+revoke all on function public.sigma_transfer_get(text) from public;
+grant execute on function public.sigma_transfer_put(text, text) to anon, authenticated;
+grant execute on function public.sigma_transfer_get(text) to anon, authenticated;

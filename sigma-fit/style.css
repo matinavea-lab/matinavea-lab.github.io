@@ -728,3 +728,11 @@ h2.grp + .sec, h2.grp + .card { margin-top: 10px; }
 #tab-progress, .weekc { --accent: var(--c-prog); --on-accent: var(--on-prog); --accent-soft: var(--prog-soft); }
 #tab-community { --accent: var(--c-comm); --on-accent: var(--on-comm); --accent-soft: rgba(236,236,236,.10); }
 :root[data-theme="light"] #tab-community { --accent-soft: rgba(0,0,0,.06); }
+
+/* cambio de dirección */
+.moved { position: fixed; inset: 0; z-index: 200; background: var(--bg); overflow: auto; display: grid; place-items: center; padding: 28px 22px; }
+.moved-in { max-width: 420px; width: 100%; text-align: center; }
+.moved-in .ob-logo { width: 72px; height: 72px; margin-bottom: 10px; }
+.moved-in h2 { font-size: 24px; margin: 0 0 10px; }
+.moved-in p { margin: 0 0 12px; }
+.mv-out code { display: block; word-break: break-all; background: var(--surface-2); border-radius: 12px; padding: 10px; font-size: 13px; margin-top: 10px; user-select: all; }

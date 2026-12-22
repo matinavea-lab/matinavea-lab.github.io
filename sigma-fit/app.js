@@ -1168,6 +1168,7 @@
         <div class="row-btns"><button class="btn" id="s-export">Exportar respaldo</button><button class="btn" id="s-import">Importar</button></div>
         <input type="file" id="s-file" accept="application/json,.json" class="hidden">
         <button class="btn block" id="s-phi" style="margin-top:8px">Traer agua, sueño y ánimo desde Deltask</button>
+        ${OLD_HOME ? '' : '<button class="btn block" id="s-tcode" style="margin-top:8px">Traer datos con un código de traspaso</button>'}
       </div>
       </div><div class="pf-page" data-pf="acerca" data-title="Acerca de Sigma Fit" data-group="App">
       <div class="card"><button class="btn block" id="s-news">Ver novedades de la app</button></div>
@@ -1197,6 +1198,7 @@
     });
     $('#s-import').addEventListener('click', () => $('#s-file').click());
     $('#s-phi').addEventListener('click', importFromPhi);
+    const tcb = $('#s-tcode'); if (tcb) tcb.addEventListener('click', () => openReceiveTransfer());
     $('#s-file').addEventListener('change', async (e) => {
       const f = e.target.files[0]; if (!f) return;
       try {
@@ -1701,6 +1703,78 @@
   }
 
   // =====================================================================
+  // ---------- Traspaso a la dirección nueva (sigmafit-app.github.io) ----------
+  // Los datos viajan cifrados: el servidor guarda texto ilegible; la llave va solo en el código.
+  // =====================================================================
+  const NEW_HOME = 'https://sigmafit-app.github.io/';
+  const OLD_HOME = location.host === 'matinavea-lab.github.io';
+  const T_KEYS = ['sigma-fit-v1', 'sigma-fit-theme', 'sigma-news-seen', 'sigma-report-seen', 'sigma-push-no'];
+  const b64u = (u8) => { let t = ''; for (let i = 0; i < u8.length; i += 0x8000) t += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const unb64u = (t) => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4)), (c) => c.charCodeAt(0));
+  async function zip(txt, inflate) {
+    const cs = inflate ? new DecompressionStream('gzip') : new CompressionStream('gzip');
+    const stream = new Blob([txt]).stream().pipeThrough(cs);
+    const buf = await new Response(stream).arrayBuffer();
+    return new Uint8Array(buf);
+  }
+  async function makeTransferCode() {
+    if (!api) throw new Error('Sin conexión al servidor');
+    const data = {}; T_KEYS.forEach((k) => { const v = localStorage.getItem(k); if (v != null) data[k] = v; });
+    const raw = await zip(JSON.stringify(data));
+    const key = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const ck = await crypto.subtle.importKey('raw', key, 'AES-GCM', false, ['encrypt']);
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, ck, raw));
+    const body = new Uint8Array(12 + ct.length); body.set(iv); body.set(ct, 12);
+    const id = b64u(crypto.getRandomValues(new Uint8Array(12)));
+    await api.transferPut(id, b64u(body));
+    return `${id}.${b64u(key)}`;
+  }
+  async function useTransferCode(code) {
+    const m = String(code || '').trim().match(/^([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{22})$/);
+    if (!m) throw new Error('Ese código no es válido: cópialo completo');
+    const body = await api.transferGet(m[1]);
+    if (!body) throw new Error('El código ya venció o no existe');
+    const u = unb64u(body), ck = await crypto.subtle.importKey('raw', unb64u(m[2]), 'AES-GCM', false, ['decrypt']);
+    let raw; try { raw = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, ck, u.slice(12))); } catch (e) { throw new Error('El código no coincide'); }
+    const data = JSON.parse(new TextDecoder().decode(await zip(raw, true)));
+    if (!data['sigma-fit-v1']) throw new Error('El código no trae datos');
+    try { const cur = localStorage.getItem(KEY); if (cur) localStorage.setItem(`${KEY}-antes-del-traspaso-${Date.now()}`, cur); } catch (e) {}
+    Object.entries(data).forEach(([k, v]) => localStorage.setItem(k, v));
+  }
+  function openReceiveTransfer() {
+    openSheet(`<div class="sheet-head"><h2>Traer mis datos</h2></div>
+      <p class="muted small">Pega el código que te dio Sigma Fit en su dirección antigua (botón "Copiar mi código de traspaso"). Si tenías cuenta, no lo necesitas: solo inicia sesión.</p>
+      <label class="field"><span>Código de traspaso</span><input id="tr-code" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Pega aquí el código"></label>
+      <button class="btn primary block" id="tr-ok" style="margin-top:10px">Traer mis datos</button><p class="err small" id="tr-err" style="color:var(--danger)"></p>`, (b) => {
+      $('#tr-ok', b).addEventListener('click', async () => {
+        const btn = $('#tr-ok', b); btn.disabled = true; btn.textContent = 'Trayendo…';
+        try { await useTransferCode($('#tr-code', b).value); toast('¡Listo! Tus datos llegaron'); setTimeout(() => location.reload(), 700); }
+        catch (e) { $('#tr-err', b).textContent = e.message || 'No se pudo traer'; btn.disabled = false; btn.textContent = 'Traer mis datos'; }
+      });
+    });
+  }
+  // en la dirección antigua (cuando CFG.moved está activo): pantalla de cambio de dirección
+  function showMoved() {
+    if (!(CFG.moved && (location.host === 'matinavea-lab.github.io' || window.SIGMA_FORCE_MOVED))) return false;
+    const el = document.createElement('div'); el.className = 'moved';
+    el.innerHTML = `<div class="moved-in"><img src="icons/logo.svg" alt="" class="ob-logo"><h2>Sigma Fit tiene nueva dirección</h2>
+      <p>Ahora vive en su propio link: <b>sigmafit-app.github.io</b>. Así sus avisos ya no se mezclan con los de otras apps.</p>
+      ${user ? `<p class="muted small">Tus datos están respaldados en tu cuenta: abre la nueva dirección e inicia sesión con el mismo correo.</p>`
+        : `<p class="muted small">No tienes cuenta, así que tus datos están solo en este teléfono. Copia tu código de traspaso y pégalo en la app nueva para llevártelos.</p><button class="btn primary block" id="mv-code">Copiar mi código de traspaso</button><p class="mv-out" id="mv-out"></p>`}
+      <a class="btn ${user ? 'primary' : ''} block" href="${NEW_HOME}" style="margin-top:10px">Abrir la nueva dirección</a>
+      <p class="note">En iPhone: ábrela en Safari, toca Compartir → "Agregar a inicio", y después borra este ícono antiguo.</p>
+      <button class="link" id="mv-backup">Descargar respaldo por si acaso</button></div>`;
+    document.body.appendChild(el); document.body.classList.add('locked');
+    const mc = $('#mv-code', el); if (mc) mc.addEventListener('click', async () => {
+      mc.disabled = true; mc.textContent = 'Preparando…';
+      try { const code = await makeTransferCode(); $('#mv-out', el).innerHTML = `<code>${esc(code)}</code>`; try { await navigator.clipboard.writeText(code); mc.textContent = 'Código copiado ✓'; } catch (e) { mc.textContent = 'Cópialo de abajo'; } }
+      catch (e) { mc.disabled = false; mc.textContent = 'Reintentar'; toast(e.message || 'No se pudo crear el código'); }
+    });
+    $('#mv-backup', el).addEventListener('click', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' })); a.download = `sigma-fit-respaldo-${dayKey()}.json`; a.click(); });
+    return true;
+  }
+
+  // =====================================================================
   // ---------- Logros ----------
   // =====================================================================
   function weekStats() {
@@ -1826,6 +1900,8 @@
       async signUp(email, password, name) { const d = chk(await c.auth.signUp({ email, password, options: { data: { name }, emailRedirectTo: 'https://matinavea-lab.github.io/confirmado/' } })); return { user: d.session ? toUser(d.user) : null, needsConfirm: !d.session }; },
       async signIn(email, password) { return toUser(chk(await c.auth.signInWithPassword({ email, password })).user); },
       async signOut() { await c.auth.signOut(); },
+      async transferPut(id, body) { chk(await c.rpc('sigma_transfer_put', { tid: id, tbody: body })); },
+      async transferGet(id) { return chk(await c.rpc('sigma_transfer_get', { tid: id })); },
       async resetPassword(email) { chk(await c.auth.resetPasswordForEmail(email, { redirectTo: 'https://matinavea-lab.github.io/delta-finance/' })); },
       async getBackup() { return chk(await c.from('app_backups').select('data, updated_at').eq('app', 'sigma-fit').maybeSingle()); },
       async putBackup(data) { chk(await c.from('app_backups').upsert({ user_id: user.id, app: 'sigma-fit', data, updated_at: new Date().toISOString() })); },
@@ -2472,7 +2548,8 @@
         <p class="muted">Tus rutinas del gym, tus pesos y repeticiones, tu evolución y lo que comes. Con una cuenta respaldas todo cifrado y te unes a la comunidad: sigue a otras personas, copia sus rutinas y muestra tus logros.</p>
         <div class="opt-list" style="margin-top:20px"><button class="opt" id="ob-signup"><b>Crear cuenta</b><span>Con tu correo; es la misma de Phinance</span></button>
         <button class="opt" id="ob-login"><b>Ya tengo cuenta</b><span>Inicia sesión y recupera tus datos</span></button></div>
-        <button class="link" id="ob-skip" style="margin-top:14px">Seguir sin cuenta por ahora</button>`;
+        <button class="link" id="ob-skip" style="margin-top:14px">Seguir sin cuenta por ahora</button>
+        ${OLD_HOME ? '' : '<button class="link" id="ob-code" style="margin-top:8px">Tengo un código de traspaso</button>'}`;
       next = null;
     }
     if (obCur === 'usuario') {
@@ -2519,6 +2596,7 @@
     const afterOb = () => { if (P().onboarded) { $('#onboard').classList.add('hidden'); document.body.classList.remove('locked'); go('home'); return; } renderOnboarding(); };
     const su = $('#ob-signup'); if (su) su.addEventListener('click', () => openAuth('signup', afterOb));
     const li = $('#ob-login'); if (li) li.addEventListener('click', () => openAuth('login', afterOb));
+    const oc = $('#ob-code'); if (oc) oc.addEventListener('click', () => openReceiveTransfer());
     const sk = $('#ob-skip'); if (sk) sk.addEventListener('click', () => { obSkipAcc = true; obCur = 'nombre'; renderOnboarding(); });
     if (obCur === 'usuario') {
       const [, mount] = profileForm({}, 'Continuar', () => { toast(`¡Hola, @${profile.username}!`); obCur = 'nombre'; renderOnboarding(); });
@@ -2549,6 +2627,7 @@
       try { user = await api.session(); } catch (e) { user = null; }
       if (user) { vault = await loadVault().catch(() => null); await loadProfile(); }
     }
+    if (showMoved()) return;
     if (!P().onboarded) openOnboarding();
     if (window.showNews) showNews({ isNew: !P().onboarded, actions: { community: () => go('community') } });
     checkAchievements(true);
