@@ -92,39 +92,39 @@
     const sum = (k) => (APPS.some((x) => x[k] != null) ? APPS.reduce((s, x) => s + (x[k] || 0), 0) : null);
     const [home, homeWeek] = await Promise.all([count('/'), count('/', 'week')]);
     const sec = $('#uso'); if (sec) sec.hidden = false;
-    const cells = [
-      [sum('all'), 'veces que se abrieron las apps', 'desde que empezamos a contar'],
-      ...(sum('week') != null && sum('week') < sum('all') ? [[sum('week'), 'en los últimos 7 días', sum('month') != null && sum('month') > sum('week') && sum('month') < sum('all') ? `${nf(sum('month'))} en 30 días` : '']] : []),
-      [st && st.total != null ? st.total : null, st && st.total === 1 ? 'persona con cuenta' : 'personas con cuenta', 'una cuenta sirve para todas'],
-      [home, 'visitas a esta página', homeWeek && homeWeek < home ? `${nf(homeWeek)} esta semana` : ''],
-    ].filter(([v]) => v != null);
-    const hist = APPS.some((x) => x.week != null && x.all && x.week < x.all);
-    const maxAll = Math.max(1, ...APPS.map((x) => x.all || 0)), maxAcc = Math.max(1, ...APPS.map((x) => x.acc || 0));
-    const bar = (x) => { if (!hist) return `<span class="sbar"><i style="width:${(x.all || 0) / maxAll * 100}%;background:${x.color}"></i></span>`; const w = x.week || 0, m = Math.max(0, (x.month || 0) - w), o = Math.max(0, (x.all || 0) - (x.month || 0)); const t = maxAll;
-      return `<span class="sbar" role="img" aria-label="${esc(x.name)}: ${nf(x.all || 0)} visitas, ${nf(w)} en 7 días, ${nf(x.month || 0)} en 30 días"><i style="width:${w / t * 100}%;background:${x.color}"></i><i style="width:${m / t * 100}%;background:${x.color};opacity:.55"></i><i style="width:${o / t * 100}%;background:${x.color};opacity:.22"></i></span>`; };
-    total.innerHTML = `<div class="stats-strip">${cells.map(([v, l, sub]) => `<div><b>${nf(v)}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ''}</div>`).join('')}</div>
-      <div class="stats-grid">
-        <figure class="chart"><figcaption><b>Visitas por app</b><span>${hist ? 'El tramo más intenso es la última semana; el más claro, lo anterior a 30 días.' : 'Cuántas veces se abrió cada app.'}</span></figcaption>
-          ${APPS.map((x) => `<div class="crow"><span class="cname"><img src="${x.id}.svg?v=2" alt="">${esc(x.name)}</span>${bar(x)}<span class="cval">${nf(x.all || 0)}</span></div>`).join('')}
-          ${hist ? '<p class="legend"><span><i class="k1"></i>7 días</span><span><i class="k2"></i>8 a 30 días</span><span><i class="k3"></i>antes</span></p>' : ''}</figure>
-        ${st ? `<figure class="chart"><figcaption><b>Personas con cuenta</b><span>Quienes guardan sus datos en la nube, cifrados. Sin cuenta también se puede usar todo.</span></figcaption>
-          ${APPS.filter((x) => !x.noAcc).map((x) => `<div class="crow"><span class="cname"><img src="${x.id}.svg?v=2" alt="">${esc(x.name)}</span><span class="sbar"><i style="width:${(x.acc || 0) / maxAcc * 100}%;background:${x.color}"></i></span><span class="cval">${nf(x.acc || 0)}</span></div>`).join('')}</figure>` : ''}
-        <figure class="chart wide" id="daily" hidden><figcaption><b>Visitas de cada día</b><span>Últimas dos semanas, sumando las tres apps.</span></figcaption><div class="daily"></div></figure>
+    let rates = []; if (api) { try { rates = await api.ratings(); } catch (e) { rates = []; } }
+    const all = sum('all'), week = sum('week'), month = sum('month');
+    const shown = APPS.filter((x) => x.all != null);
+    const maxAll = Math.max(1, ...shown.map((x) => x.all || 0));
+    const rateOf = (id) => { const r = rates.filter((x) => x.app === id); return r.length ? [r.reduce((s2, x) => s2 + x.rating, 0) / r.length, r.length] : null; };
+    total.innerHTML = `<div class="dash-top">
+        <div class="dtile big"><span class="l">Veces que se abrieron las apps</span><b>${all != null ? nf(all) : '—'}</b><small>desde que empezamos a contar</small></div>
+        <div class="dtile"><span class="l">Últimos 7 días</span><b>${week != null ? nf(week) : '—'}</b><small>${month != null ? `${nf(month)} en 30 días` : ''}</small></div>
+        <div class="dtile"><span class="l">Personas con cuenta</span><b>${st && st.total != null ? nf(st.total) : '—'}</b><small>una cuenta sirve para todas</small></div>
+      </div>
+      <div class="dash-grid">
+        <div class="dpanel"><h3>Visitas por app</h3>${shown.map((x) => `<div class="arow"><span class="an"><img src="${x.icon || '/' + x.id + '.svg?v=2'}" alt="">${esc(x.name)}</span><span class="ab"><i style="width:${(x.all || 0) / maxAll * 100}%;background:${x.color}"></i></span><span class="av">${nf(x.all || 0)}</span></div>`).join('')}</div>
+        <div class="dpanel"><h3>Calificaciones</h3>${APPS.filter((x) => !x.noRate).map((x) => { const r = rateOf(x.id); return `<div class="rrow2"><span class="an"><img src="${x.icon || '/' + x.id + '.svg?v=2'}" alt="">${esc(x.name)}</span>${r ? `<span>${starsHtml(r[0], '16px')} <span class="muted">${fmt(r[0])} · ${r[1]} ${r[1] === 1 ? 'opinión' : 'opiniones'}</span></span>` : '<span class="muted">Sin opiniones todavía</span>'}</div>`; }).join('')}</div>
+        <div class="dpanel wide d30" id="daily" hidden><h3>Visitas de los últimos 30 días</h3><div class="daily"></div></div>
       </div>`;
     loadDaily(APPS.map((x) => x.id));
   }
-  const META = { 'phi-tasks': { name: 'Deltask', color: '#3B82E8' }, 'delta-finance': { name: 'Phinance', color: '#C9A42E' }, 'sigma-fit': { name: 'Sigma Fit', color: '#16B981' }, conference: { name: 'Conference', color: '#E8955A', noAcc: true } };
+  const META = { 'phi-tasks': { name: 'Deltask', color: '#3B82E8' }, 'delta-finance': { name: 'Phinance', color: '#C9A42E' }, 'sigma-fit': { name: 'Sigma Fit', color: '#16B981' }, conference: { name: 'Conference', color: '#E8955A', noAcc: true, noRate: true }, stratapp: { name: 'StratApp', color: '#8A5A2B', noAcc: true, noRate: true, icon: '/stratapp.svg' }, mycelium: { name: 'Mycelium RP', color: '#2E2E2E', noAcc: true, noRate: true, icon: '/mycelium/icons/logo.svg' } };
   // visitas por día (últimos 14 días). Si el contador no acepta rangos de fechas, el gráfico no se muestra.
   async function loadDaily(apps) {
     const fig = $('#daily'); if (!fig) return;
-    const days = [...Array(14)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 13 + i); return d.toISOString().slice(0, 10); });
-    const vals = await Promise.all(days.map(async (d) => { const xs = await Promise.all(apps.flatMap((a) => (PATHS[a] || ['/app/' + a]).map((p) => count(p, `${d}&end=${d}`)))); return xs.some((x) => x == null) ? null : xs.reduce((s, x) => s + x, 0); }));
+    const N = 30, days = [...Array(N)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - (N - 1) + i); return d.toISOString().slice(0, 10); });
+    const paths = apps.flatMap((a) => PATHS[a] || ['/app/' + a]);
+    // de a 6 consultas a la vez, para no saturar el contador
+    const jobs = days.flatMap((d) => paths.map((p) => [d, p])), res = {};
+    let k = 0; await Promise.all([...Array(6)].map(async () => { while (k < jobs.length) { const [d, p] = jobs[k++]; const v = await count(p, `${d}&end=${d}`); res[d] = res[d] === null || v == null ? null : (res[d] || 0) + v; } }));
+    const vals = days.map((d) => res[d]);
     if (vals.some((v) => v == null)) return;
-    const allTime = (await Promise.all(apps.map((a) => visits(a)))).reduce((s, x) => s + (x || 0), 0);
+    const allTime = (await Promise.all(apps.map((a) => visits(a)))).reduce((s2, x) => s2 + (x || 0), 0);
     if (allTime && vals.every((v) => v === allTime)) return; // el contador ignoró las fechas
-    const max = Math.max(1, ...vals), H = 120, W = 560, bw = W / 14;
-    fig.querySelector('.daily').innerHTML = `<svg viewBox="0 -16 ${W} ${H + 50}" role="img" aria-label="Visitas diarias de las últimas dos semanas">
-      ${vals.map((v, i) => { const h = Math.round(v / max * H); return `<g><rect x="${i * bw + 6}" y="${H - h}" width="${bw - 12}" height="${Math.max(h, 1)}" rx="5" class="dbar"/>${v ? `<text x="${i * bw + bw / 2}" y="${H - h - 5}" class="dval">${v}</text>` : ''}<text x="${i * bw + bw / 2}" y="${H + 18}" class="dlab">${new Date(days[i] + 'T12:00').toLocaleDateString('es-CL', { weekday: 'narrow' })}</text><text x="${i * bw + bw / 2}" y="${H + 31}" class="dlab">${+days[i].slice(8)}</text></g>`; }).join('')}</svg>`;
+    const max = Math.max(1, ...vals), H = 140, W = 900, bw = W / N;
+    fig.querySelector('.daily').innerHTML = `<svg viewBox="0 -18 ${W} ${H + 46}" role="img" aria-label="Visitas diarias de los últimos 30 días">
+      ${vals.map((v, i) => { const h = Math.round(v / max * H); return `<g><rect x="${i * bw + 3}" y="${H - h}" width="${bw - 6}" height="${Math.max(h, 1)}" rx="4" class="dbar"/>${v && (v === max || i === N - 1) ? `<text x="${i * bw + bw / 2}" y="${H - h - 5}" class="dval">${v}</text>` : ''}${i % 5 === 4 || i === N - 1 ? `<text x="${i * bw + bw / 2}" y="${H + 18}" class="dlbl">${new Date(days[i] + 'T12:00').toLocaleDateString('es-CL', { day: 'numeric', month: 'short' })}</text>` : ''}</g>`; }).join('')}</svg>`;
     fig.hidden = false;
   }
 
