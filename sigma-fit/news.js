@@ -3,6 +3,14 @@
   const APP = 'Novedades de Sigma Fit';
   const SEEN = 'sigma-news-seen';
   const NEWS = [
+    { id: '2026-12-22', title: 'Sigma Fit más simple', items: [
+      ['Hoy, al grano', 'Tu semana de entrenos en grande, tus rutinas listas para empezar y tu alimentación del día con un botón para agregar comida.'],
+      ['Entreno ordenado', 'Dos botones: "Nueva rutina" y "Registrar actividad". Gym y deportes ahora están en un solo historial, con filtro.'],
+      ['Progreso por mes', 'Un calendario del mes con tus días entrenados, números grandes comparados con el mes anterior y una tarjeta para ver cómo avanza cada ejercicio o tu peso.'],
+      ['Reporte mensual', 'Volumen por semana, series por músculo y deportes quedan en el reporte del mes, que aparece al cerrar cada mes o desde "Ver reporte".'],
+      ['Botón (i)', 'Toca la (i) de cualquier tarjeta para saber qué significa ese número.'],
+      ['Menos cosas', 'Se quitó el registro de sueño y ánimo, y las ideas de recetas ahora están al final de Comida.'],
+    ] },
     { id: '2026-12-21', title: 'Tu perfil, más ordenado', items: [
       ['Una cinta con las secciones', 'Al tocar tu inicial arriba se abre una cinta a la derecha con todas las secciones del perfil.'],
       ['Una ventana por sección', 'Toca una sección para abrir solo esa. Con "‹ Perfil" vuelves a la lista, y deslizando la cinta hacia la derecha la cierras.'],

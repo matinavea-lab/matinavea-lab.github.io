@@ -359,70 +359,104 @@
     const trained = new Set(finished().map((s) => s.date).concat(actDates()));
     return `<div class="week">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, i) => { const k = dayKey(addDays(mon, i)); return `<div><i class="${trained.has(k) ? 'done' : ''} ${k === today ? 'today' : ''}">${trained.has(k) ? ICON.check : ''}</i>${d}</div>`; }).join('')}</div>`;
   }
+  // botón (i): la explicación vive aquí y no en la pantalla
+  const INFO = {
+    semana: ['Entrenamiento semanal', 'Cuenta los días distintos en que entrenaste esta semana (de lunes a domingo), en el gym o haciendo un deporte. La meta son los días por semana que elegiste en tu perfil.'],
+    rutinas: ['Mis rutinas', 'La marcada con "Toca hoy" es la siguiente de tu plan semanal, que va rotando entre tus rutinas. Puedes empezar cualquiera cuando quieras.'],
+    comida: ['Alimentación', 'El resumen de lo que llevas hoy frente a tu meta. Si usas macros: calorías por comer y gramos de proteína, carbohidratos y grasas. Si usas porciones: cada punto es una porción. El modo se cambia en tu perfil.'],
+    calendario: ['Calendario del mes', 'Cada día con entrenamiento aparece marcado: verde para gym, borde para deporte. El número de arriba compara tus días activos con lo que corresponde a tu meta semanal en este mes.'],
+    dias: ['Días activos', 'Días del mes en que entrenaste en el gym o hiciste un deporte, frente a los que te propusiste (tu meta semanal llevada al mes).'],
+    sesiones: ['Sesiones', 'Entrenamientos de gym terminados en el mes. La flecha compara con el mes anterior completo.'],
+    volumen: ['Volumen', 'Todo el peso que moviste: kilos × repeticiones de cada serie, sumado. Sirve para ver si estás entrenando más o menos que el mes anterior; no mide fuerza por sí solo.'],
+    records: ['Récords', 'Veces que superaste tu mejor marca estimada (1RM) en un ejercicio durante el mes.'],
+    avance: ['Tu avance', 'Ejercicios: tu fuerza estimada (1RM, el máximo que podrías levantar una vez) en cada sesión, calculada con tu mejor serie. Peso corporal: tu tendencia; lo ideal es pesarte una vez por semana a la misma hora.'],
+    logros: ['Logros', 'Se desbloquean solos al cumplir hitos: sesiones, semanas seguidas cumpliendo tu meta, récords, deportes y más.'],
+  };
+  const ib = (k) => `<button class="ib" data-info="${k}" aria-label="Qué es ${INFO[k][0]}">i</button>`;
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-info]'); if (!b) return; e.stopPropagation(); const [t, d] = INFO[b.dataset.info]; openSheet(`<div class="sheet-head"><h2>${esc(t)}</h2></div><p class="info-p">${esc(d)}</p><button class="btn block" data-close-sheet style="margin-top:14px">Entendido</button>`, (r) => { $('[data-close-sheet]', r).addEventListener('click', closeSheet); }); });
+  // filas compactas de rutina: en Hoy para empezar, en Entreno para gestionar
+  function routineRows(mode) {
+    const nr = nextRoutine();
+    return state.routines.map((r) => `<div class="rrow ${nr && nr.id === r.id ? 'is-next' : ''}">
+      <div class="grow" ${mode === 'manage' ? `data-rmenu="${r.id}" role="button" tabindex="0"` : ''}><b>${esc(r.name)}${nr && nr.id === r.id ? ' <span class="pr-badge">Toca hoy</span>' : ''}</b><span>${r.items.length} ejercicios${state.plan.includes(r.id) ? '' : mode === 'manage' ? ' · fuera del plan' : ''}</span></div>
+      ${mode === 'manage' ? `<button class="ic-btn" data-rmenu="${r.id}" aria-label="Opciones de ${esc(r.name)}">${ICON.dots}</button>` : ''}
+      <button class="btn sm ${nr && nr.id === r.id ? 'primary' : ''}" data-rstart="${r.id}">Empezar</button></div>`).join('');
+  }
+  function bindRoutineRows(root) {
+    $$('[data-rstart]', root).forEach((b) => b.addEventListener('click', () => (state.active ? showSession() : startSession(state.routines.find((r) => r.id === b.dataset.rstart)))));
+    $$('[data-rmenu]', root).forEach((b) => b.addEventListener('click', () => routineMenu(b.dataset.rmenu)));
+  }
   function renderHome() {
-    const k = dayKey(), p = P(), nr = nextRoutine();
+    const k = dayKey(), p = P();
     const mon = dayKey(mondayOf(new Date()));
     const weekCount = new Set(finished().map((s) => s.date).concat(actDates()).filter((d) => d >= mon)).size;
-    const trainedToday = finished().some((s) => s.date === k);
-    const sg = suggestions(k);
-    const hour = new Date().getHours();
-    const hello = hour < 12 ? 'Buenos días' : hour < 20 ? 'Buenas tardes' : 'Buenas noches';
+    const trainedToday = finished().some((s) => s.date === k) || actDates().includes(k);
+    const first = (p.name || '').trim().split(/\s+/)[0];
     $('#tab-home').innerHTML = `
-      <p class="hello">${hello}${p.name ? `, ${esc(p.name)}` : ''} · ${fmtDay(k)}</p>
+      <div class="greet"><h1>¡Hola${first ? `, ${esc(first)}` : ''}!</h1><p>${cap(fmtDay(k))}</p></div>
       ${state.active ? `<button class="active-banner" id="h-resume"><span class="pulse"></span><span><b>${esc(state.active.name)} en curso</b>Toca para volver a tu sesión</span></button>` : ''}
-      <div class="card next">
-        ${trainedToday ? `<span class="lbl">Hoy ya entrenaste</span><span class="big">¡Bien hecho!</span><p class="ex-preview">Mañana toca ${nr ? esc(nr.name) : 'descanso'}.</p>`
-          : nr ? `<span class="lbl">Hoy toca</span><span class="big">${esc(nr.name)}</span><p class="ex-preview">${nr.items.slice(0, 4).map((it) => esc(exById(it.ex).name)).join(' · ')}${nr.items.length > 4 ? ` y ${nr.items.length - 4} más` : ''}</p>
-            <button class="btn primary block" id="h-start">${state.active ? 'Volver a la sesión' : 'Empezar entrenamiento'}</button>`
-          : `<span class="lbl">Aún no tienes rutinas</span><span class="big">Arma tu plan</span><p class="ex-preview">Elige una plantilla o deja que Sigma te sugiera una según tu objetivo.</p><button class="btn primary block" id="h-plan">Crear mi rutina</button>`}
-        <div style="margin-top:14px"><div class="small muted" style="margin-bottom:6px">Esta semana: ${weekCount} de ${p.days} entrenamientos</div>${weekDots()}</div>
-      </div>
-      <div class="sec"><h3>Tus metas</h3><button class="link" id="h-goals">${state.goals.weight || state.goals.weeks ? 'Editar' : 'Agregar'}</button></div>
-      <div class="card">${goalsHtml() || '<p class="empty">Define un peso meta o una meta de constancia para ver tu avance aquí.</p>'}</div>
-      ${wellnessCard()}
-      <div class="sec"><h3>Comida de hoy</h3><button class="link" data-goto="food">Registrar</button></div>
-      <div class="card" id="h-food">${foodSummary(k, true)}<div style="margin-top:14px">${waterRow(k)}</div></div>
-      <div class="sec"><h3>${sg.done ? 'Cubriste tu meta de hoy' : `Idea para ${mealName(mealNow()).toLowerCase()}`}</h3><button class="link" id="h-recipes">Recetas</button></div>
-      ${sg.done ? '<p class="empty">Ya llegaste a tu meta. Si tienes hambre, elige algo liviano con verduras o proteína.</p>' : sugCard(sg.list[0])}`;
-    const st = $('#h-start'); if (st) st.addEventListener('click', () => (state.active ? showSession() : startSession(nr)));
+      <div class="card weekc">${ib('semana')}<span class="tile-l">Entrenamiento semanal</span><b class="big-n num">${weekCount}<small>/${p.days}</small></b>${weekDots()}
+        ${weekCount >= p.days ? '<p class="wk-msg">¡Cumpliste tu meta de la semana! 💪</p>' : trainedToday ? '<p class="wk-msg">Hoy ya entrenaste. ¡Bien hecho!</p>' : ''}</div>
+      <div class="sec"><h3>Mis rutinas ${ib('rutinas')}</h3>${state.routines.length ? '<button class="link" data-goto="train">Gestionar</button>' : ''}</div>
+      ${state.routines.length ? `<div class="card list rlist">${routineRows('start')}</div><button class="link free" id="h-free">o haz un entreno libre</button>`
+        : '<div class="card"><p class="empty" style="padding:4px 0 12px">Todavía no tienes rutinas. Elige una plantilla o deja que Sigma te sugiera una según tu objetivo.</p><button class="btn primary block" id="h-plan">Crear mi rutina</button></div>'}
+      <div class="sec"><h3>Alimentación ${ib('comida')}</h3></div>
+      <div class="card" id="h-food">${foodSummary(k, true)}<div style="margin-top:14px">${waterRow(k)}</div>
+        <button class="btn food block" id="h-addfood" style="margin-top:14px">+ Agregar comida</button></div>`;
     const rs = $('#h-resume'); if (rs) rs.addEventListener('click', showSession);
-    const pl = $('#h-plan'); if (pl) pl.addEventListener('click', () => openPlanPicker());
-    $$('[data-goto]').forEach((b) => b.addEventListener('click', () => go(b.dataset.goto)));
-    $('#h-recipes').addEventListener('click', () => openRecipes());
-    $('#h-goals').addEventListener('click', openGoals);
-    bindWellness($('#tab-home'), renderHome);
+    const pl = $('#h-plan'); if (pl) pl.addEventListener('click', () => openNewRoutine());
+    const fr = $('#h-free'); if (fr) fr.addEventListener('click', () => (state.active ? showSession() : startSession(null)));
+    $$('[data-goto]', $('#tab-home')).forEach((b) => b.addEventListener('click', () => go(b.dataset.goto)));
+    $('#h-addfood').addEventListener('click', () => openAddFood(mealNow(), k));
+    bindRoutineRows($('#tab-home'));
     bindWater($('#tab-home'), k, renderHome);
-    $$('[data-recipe]', $('#tab-home')).forEach((b) => b.addEventListener('click', () => openRecipe(b.dataset.recipe)));
   }
 
   // =====================================================================
   // ---------- Entreno ----------
   // =====================================================================
+  let histFilter = 'all';
   function renderTrain() {
-    const ss = finished().slice().reverse();
-    const nr = nextRoutine();
+    const ss = finished().map((x) => ({ t: 'gym', d: x.date, at: x.start, x }));
+    const as = state.activities.map((x) => ({ t: 'act', d: x.date, at: x.start || 0, x }));
+    const all = ss.concat(as).filter((h) => histFilter === 'all' || h.t === histFilter).sort((a, b) => b.d.localeCompare(a.d) || b.at - a.at);
     $('#tab-train').innerHTML = `
       ${state.active ? `<button class="active-banner" id="t-resume"><span class="pulse"></span><span><b>${esc(state.active.name)} en curso</b>Toca para volver a tu sesión</span></button>` : ''}
-      <div class="sec"><h3>Mis rutinas</h3><button class="link" id="t-new">Nueva</button></div>
-      ${state.routines.length ? state.routines.map((r) => `<div class="card routine"><div class="r-head"><h3>${esc(r.name)}</h3>${nr && nr.id === r.id ? '<span class="pr-badge">Siguiente</span>' : ''}<button class="ic-btn" data-rmenu="${r.id}" aria-label="Opciones de ${esc(r.name)}">${ICON.dots}</button></div>
-        <div class="r-thumbs">${r.items.slice(0, 7).map((it) => `<span data-exinfo="${it.ex}">${thumbHtml(it.ex, 'ex-thumb xs')}</span>`).join('')}</div>
-        <p class="r-ex">${r.items.length} ejercicios${r.from ? ` · copiada de ${esc(r.from)}` : ''} · ${r.items.map((it) => esc(exById(it.ex).name)).join(', ')}</p>
-        <button class="btn ${nr && nr.id === r.id ? 'primary' : ''} block" data-rstart="${r.id}">Empezar</button></div>`).join('') : '<p class="empty">Todavía no tienes rutinas. Usa una plantilla, pide una sugerencia o crea la tuya.</p>'}
-      <div class="row-btns"><button class="btn" id="t-suggest">Sugerir por objetivo</button><button class="btn" id="t-tpl">Plantillas</button></div>
-      <button class="btn block" id="t-free" style="margin-top:8px">Entreno libre</button>
-      ${activitiesSection()}
-      <div class="sec"><h3>Historial del gym</h3><span class="small muted">${ss.length} sesiones</span></div>
-      <div class="card list">${ss.length ? ss.slice(0, 25).map((s) => swipeRow('sessions', s.id, `<div class="list-row tap" data-sess="${s.id}"><div class="grow"><b>${esc(s.name)}${(s.prs || []).length ? `<span class="pr-badge">${s.prs.length} récord${s.prs.length > 1 ? 's' : ''}</span>` : ''}</b><span>${fmtDay(s.date, { weekday: 'short', day: 'numeric', month: 'short' })} · ${mins(s.end - s.start)} · ${sessionSets(s)} series</span></div><div class="end num">${fmt(sessionVolume(s))} kg</div></div>`)).join('') : '<p class="empty">Tus sesiones terminadas aparecerán aquí.</p>'}</div>
-      ${ss.length ? '<p class="note">Desliza una sesión hacia la izquierda para eliminarla.</p>' : ''}`;
+      <div class="big-acts"><button class="bigact" id="t-new"><b>+ Nueva rutina</b><span>Crear, plantilla o sugerida</span></button><button class="bigact" id="t-act"><b>+ Registrar actividad</b><span>Deporte, GPS o reloj</span></button></div>
+      <div class="sec"><h3>Mis rutinas</h3><button class="link" id="t-free">Entreno libre</button></div>
+      ${state.routines.length ? `<div class="card list rlist">${routineRows('manage')}</div><p class="note">Toca una rutina para editarla, duplicarla o sacarla del plan semanal.</p>` : '<p class="empty">Todavía no tienes rutinas. Toca "+ Nueva rutina" para crear la primera.</p>'}
+      <div class="sec"><h3>Historial</h3><span class="small muted">${ss.length + as.length} registros</span></div>
+      <div class="seg" id="t-hf">${[['all', 'Todo'], ['gym', 'Gym'], ['act', 'Deportes']].map(([v, n]) => `<button data-v="${v}" class="${histFilter === v ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <div class="card list" style="margin-top:10px">${all.length ? all.slice(0, 30).map((h) => h.t === 'act' ? activityRow(h.x) : swipeRow('sessions', h.x.id, `<div class="list-row tap" data-sess="${h.x.id}"><span class="act-thumb emo">🏋️</span><div class="grow"><b>${esc(h.x.name)}${(h.x.prs || []).length ? `<span class="pr-badge">${h.x.prs.length} récord${h.x.prs.length > 1 ? 's' : ''}</span>` : ''}</b><span>${fmtDay(h.x.date, { weekday: 'short', day: 'numeric', month: 'short' })} · ${mins(h.x.end - h.x.start)} · ${sessionSets(h.x)} series</span></div><div class="end num">${fmt(sessionVolume(h.x))} kg</div></div>`)).join('') : '<p class="empty">Tus entrenamientos y deportes terminados aparecerán aquí.</p>'}</div>
+      ${all.length ? '<p class="note">Toca un registro para ver el detalle, o deslízalo hacia la izquierda para eliminarlo.</p>' : ''}`;
     const rs = $('#t-resume'); if (rs) rs.addEventListener('click', showSession);
-    $('#t-new').addEventListener('click', () => editRoutine(null));
-    $('#t-suggest').addEventListener('click', () => suggestPlan());
-    $('#t-tpl').addEventListener('click', () => openPlanPicker());
-    $('#t-free').addEventListener('click', () => startSession(null));
-    bindActivities($('#tab-train'));
-    $$('[data-rstart]').forEach((b) => b.addEventListener('click', () => startSession(state.routines.find((r) => r.id === b.dataset.rstart))));
-    $$('[data-rmenu]').forEach((b) => b.addEventListener('click', () => routineMenu(b.dataset.rmenu)));
+    $('#t-new').addEventListener('click', openNewRoutine);
+    $('#t-act').addEventListener('click', openNewActivity);
+    $('#t-free').addEventListener('click', () => (state.active ? showSession() : startSession(null)));
+    $('#t-hf').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; histFilter = b.dataset.v; renderTrain(); });
+    bindRoutineRows($('#tab-train'));
+    $$('[data-act]', $('#tab-train')).forEach((x) => x.addEventListener('click', () => openActivity(x.dataset.act)));
     $$('[data-sess]').forEach((b) => b.addEventListener('click', () => openSessionDetail(b.dataset.sess)));
+  }
+  function openNewRoutine() {
+    openSheet(`<div class="sheet-head"><h2>Nueva rutina</h2></div><div class="opt-list">
+      <button class="opt" id="nr-sug"><b>Sugerida para ti</b><span>Sigma arma un plan según tu objetivo, días y nivel</span></button>
+      <button class="opt" id="nr-tpl"><b>Desde una plantilla</b><span>Full body, torso-pierna, empuje-tirón-pierna…</span></button>
+      <button class="opt" id="nr-own"><b>Crear la mía</b><span>Eliges cada ejercicio, series y repeticiones</span></button></div>`, (b) => {
+      $('#nr-sug', b).addEventListener('click', () => suggestPlan());
+      $('#nr-tpl', b).addEventListener('click', () => openPlanPicker());
+      $('#nr-own', b).addEventListener('click', () => { closeSheet(); editRoutine(null); });
+    });
+  }
+  function openNewActivity() {
+    openSheet(`<div class="sheet-head"><h2>Registrar actividad</h2></div><div class="opt-list">
+      <button class="opt" id="na-add"><b>Anotar un deporte</b><span>Fútbol, tenis, trote, bici… con su duración</span></button>
+      <button class="opt" id="na-gps"><b>Salir con GPS</b><span>Registra tu ruta en vivo mientras trotas, caminas o pedaleas</span></button>
+      <button class="opt" id="na-imp"><b>Importar del reloj</b><span>Archivo GPX o TCX de Apple Watch, Garmin o Strava</span></button></div>`, (b) => {
+      $('#na-add', b).addEventListener('click', () => { closeSheet(); openActivityForm(); });
+      $('#na-gps', b).addEventListener('click', () => { closeSheet(); startTracking(); });
+      $('#na-imp', b).addEventListener('click', openImportHelp);
+    });
   }
   function suggestPlan() {
     const id = suggestTemplate(), tpl = D.TEMPLATES.find((t) => t.id === id), g = D.GOALS.find((x) => x[0] === P().goal);
@@ -702,10 +736,11 @@
     $('#tab-food').innerHTML = `
       <div class="datenav"><button class="ghost-ic" id="fd-prev" aria-label="Día anterior">‹</button><span>${k === today ? 'Hoy' : fmtDay(k, { weekday: 'long', day: 'numeric', month: 'short' })}</span><button class="ghost-ic" id="fd-next" aria-label="Día siguiente" ${k >= today ? 'disabled' : ''}>›</button></div>
       <div class="card">${foodSummary(k, false)}${simple ? '<p class="note">Toca + para sumar una porción rápida, o registra lo que comiste abajo para mayor detalle.</p>' : ''}<div style="margin-top:14px">${waterRow(k)}</div></div>
-      ${sg ? `<div class="sec"><h3>${sg.done ? 'Meta de hoy cubierta' : `Sugerencias para ${mealName(mealNow()).toLowerCase()}`}</h3><button class="link" id="fd-recipes">Todas las recetas</button></div>${sg.done ? '<p class="empty">Ya cubriste lo que necesitabas hoy. ¡Bien!</p>' : sg.list.map(sugCard).join('')}` : ''}
       ${D.MEALS.map(([m, name]) => { const es = entries.filter((e) => e.meal === m); const kc = es.reduce((a, e) => a + (e.kcal || 0), 0); return `<div class="card meal"><h3>${name}<span>${es.length ? (simple ? `${es.length} registro${es.length > 1 ? 's' : ''}` : `${fmt(kc)} kcal`) : ''}</span></h3>
         ${es.map((e) => `<div class="list-row"><div class="grow"><b>${esc(e.name)}</b><span>${e.quick ? '1 porción' : simple ? Object.entries(e.por || {}).map(([g, v]) => `${fmt(v, 1)} ${groupName(g).toLowerCase()}`).join(' · ') : `${fmt(e.p)} P · ${fmt(e.c)} C · ${fmt(e.f)} G`}</span></div><div class="end num">${e.quick ? '' : `${fmt(e.kcal)} kcal`}</div><button class="ic-btn" data-fdel="${e.id}" aria-label="Quitar ${esc(e.name)}">${ICON.x}</button></div>`).join('')}
-        <button class="link add" data-addmeal="${m}">+ Agregar a ${name.toLowerCase()}</button></div>`; }).join('')}`;
+        <button class="link add" data-addmeal="${m}">+ Agregar a ${name.toLowerCase()}</button></div>`; }).join('')}
+      <div class="sec"><h3>Ideas para comer</h3><button class="link" id="fd-recipes">Ver recetas</button></div>
+      ${sg && !sg.done && sg.list[0] ? sugCard(sg.list[0]) : `<p class="empty">${sg && sg.done ? 'Ya cubriste lo que necesitabas hoy. ¡Bien!' : 'Más de 30 recetas con sus macros, listas para agregar.'}</p>`}`;
     $('#fd-prev').addEventListener('click', () => { foodDay = dayKey(addDays(parseKey(foodDay), -1)); renderFood(); });
     $('#fd-next').addEventListener('click', () => { if (foodDay < today) { foodDay = dayKey(addDays(parseKey(foodDay), 1)); renderFood(); } });
     const rb = $('#fd-recipes'); if (rb) rb.addEventListener('click', () => openRecipes());
@@ -915,33 +950,82 @@
     return { lines, cur, prev };
   }
   // cuadritos de constancia: cada cuadro es un día; verde si entrenaste
-  function heatmap(weeks = 18) {
-    const trained = new Set(finished().map((s) => s.date)), today = dayKey();
-    const start = addDays(mondayOf(new Date()), -7 * (weeks - 1));
-    let cells = '';
-    for (let i = 0; i < weeks * 7; i++) { const k = dayKey(addDays(start, i)); cells += `<i class="${trained.has(k) ? 'on' : ''} ${k === today ? 'today' : ''} ${k > today ? 'fut' : ''}" title="${k}"></i>`; }
-    const n = finished().filter((s) => s.date >= dayKey(start)).length;
-    return `<div class="heat"><div class="lbls"><span>L</span><span></span><span>M</span><span></span><span>V</span><span></span><span></span></div><div class="grid">${cells}</div></div><p class="note">${n} entrenamientos en las últimas ${weeks} semanas</p>`;
+  // ---------- meses ----------
+  const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const monthOf = (k) => k.slice(0, 7);
+  const monthRange = (m) => { const [y, mo] = m.split('-').map(Number); return [dayKey(new Date(y, mo - 1, 1)), dayKey(new Date(y, mo, 0))]; };
+  const addMonth = (m, n) => { const [y, mo] = m.split('-').map(Number); return dayKey(new Date(y, mo - 1 + n, 1)).slice(0, 7); };
+  const monthName = (m, year) => { const [y, mo] = m.split('-').map(Number); return MESES[mo - 1] + (year ? ` ${y}` : ''); };
+  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  function muscleSets(from, to) {
+    const m = {};
+    finished().filter((s) => s.date >= from && s.date <= to).forEach((s) => s.items.forEach((it) => { const mu = exById(it.ex).muscle; if (mu !== 'cardio') m[mu] = (m[mu] || 0) + doneSets(it).length; }));
+    return m;
   }
-  function activityMonthCard() {
-    const m0 = dayKey(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
-    const acts = state.activities.filter((a) => a.date >= m0);
+  // calendario del mes: días con gym, con deporte o con ambos
+  function monthCalendar(m) {
+    const [from, to] = monthRange(m), today = dayKey();
+    const gym = new Set(finished().map((s) => s.date)), act = new Set(actDates());
+    const first = parseKey(from), lead = (first.getDay() + 6) % 7, n = parseKey(to).getDate();
+    let cells = '';
+    for (let i = 0; i < lead; i++) cells += '<i class="pad"></i>';
+    for (let d = 1; d <= n; d++) {
+      const k = `${m}-${pad(d)}`, g = gym.has(k), a = act.has(k);
+      cells += `<i class="${g ? 'gym' : ''} ${a ? 'act' : ''} ${k === today ? 'today' : ''} ${k > today ? 'fut' : ''}">${d}</i>`;
+    }
+    const done = new Set([...gym, ...act].filter((k) => k >= from && k <= to)).size;
+    const goal = Math.round((P().days || 3) * n / 7);
+    return { html: `<div class="mcal-w">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((w) => `<span>${w}</span>`).join('')}</div><div class="mcal">${cells}</div>
+      <div class="mcal-leg"><span><i class="gym"></i>Gym</span><span><i class="act"></i>Deporte</span><span><i class="gym act"></i>Ambos</span></div>`, done, goal };
+  }
+  function activityMonthCard(m) {
+    const [from, to] = monthRange(m || monthOf(dayKey()));
+    const acts = state.activities.filter((a) => a.date >= from && a.date <= to);
     if (!acts.length) return '';
     const by = {}; acts.forEach((a) => { by[a.sport] = (by[a.sport] || 0) + a.min; });
     const rows = Object.entries(by).sort((a, b) => b[1] - a[1]), mx = rows[0][1];
     const km = acts.reduce((s2, a) => s2 + (a.km || 0), 0), kc = acts.reduce((s2, a) => s2 + (a.kcal || 0), 0);
-    return `<div class="sec"><h3>Deportes este mes</h3><span class="small muted">${acts.length} actividades</span></div><div class="card">
+    return `<h3 class="rep-h">Deportes <span>${acts.length} actividades</span></h3><div class="card flat">
       <div class="stat-grid"><div class="stat"><b class="num">${fmtDur(acts.reduce((s2, a) => s2 + a.min, 0))}</b><span>en movimiento</span></div><div class="stat"><b class="num">${fmt(km, 1)}</b><span>km</span></div><div class="stat"><b class="num">${fmt(kc)}</b><span>kcal</span></div></div>
-      ${rows.map(([id, mins]) => `<div class="muscle-row"><span>${sportById(id).ic} ${esc(sportById(id).name)}</span><div class="bar"><i style="width:${(mins / mx) * 100}%"></i></div><span class="num">${Math.round(mins)}'</span></div>`).join('')}</div>`;
+      ${rows.map(([id, mn]) => `<div class="muscle-row"><span>${sportById(id).ic} ${esc(sportById(id).name)}</span><div class="bar"><i style="width:${(mn / mx) * 100}%"></i></div><span class="num">${Math.round(mn)}'</span></div>`).join('')}</div>`;
+  }
+  // reporte del mes: lo que es "resultado" (volumen, series por músculo, deportes)
+  function openMonthReport(m) {
+    const [from, to] = monthRange(m), [pf, pt] = monthRange(addMonth(m, -1));
+    const cur = rangeStats(from, to), prev = rangeStats(pf, pt), cal = monthCalendar(m);
+    const weeks = []; let w = mondayOf(parseKey(from));
+    while (dayKey(w) <= to) { const e = addDays(w, 6); weeks.push({ x: shortDay(dayKey(w)).replace('.', ''), y: Math.round(rangeStats(dayKey(w) < from ? from : dayKey(w), dayKey(e) > to ? to : dayKey(e)).vol) }); w = addDays(w, 7); }
+    const nWeeks = Math.max(1, weeks.length), ms = muscleSets(from, to), rec = { musculo: [10, 20], grasa: [8, 16], mantener: [6, 12], rendimiento: [8, 16] }[P().goal] || [8, 16];
+    const prs = finished().filter((s) => s.date >= from && s.date <= to).flatMap((s) => (s.prs || []).map((x) => ({ s, x })));
+    const bw = state.body.filter((x) => x.date >= from && x.date <= to).sort((a, b) => a.date.localeCompare(b.date));
+    const dl = (a, b) => (b > 0 ? `<div class="delta ${a >= b ? 'up' : 'down'}">${a >= b ? '+' : ''}${fmt(((a - b) / b) * 100)}%</div>` : '');
+    openSheet(`<div class="sheet-head"><h2>Reporte de ${monthName(m, true)}</h2></div>
+      <div class="stat-grid"><div class="stat"><b class="num">${cal.done}</b><span>días activos de ~${cal.goal}</span></div><div class="stat"><b class="num">${cur.n}</b><span>sesiones de gym</span>${dl(cur.n, prev.n)}</div><div class="stat"><b class="num">${cur.prs}</b><span>récords</span></div></div>
+      ${bw.length >= 2 ? `<p class="small" style="margin-top:12px">Peso: <b class="num">${kg(bw[0].weight)} → ${kg(bw[bw.length - 1].weight)}</b> <span class="muted">(${bw[bw.length - 1].weight - bw[0].weight >= 0 ? '+' : '−'}${kg(Math.abs(bw[bw.length - 1].weight - bw[0].weight))})</span></p>` : ''}
+      <h3 class="rep-h">Volumen por semana <span>kg × repeticiones · total ${cur.vol >= 1000 ? fmt(cur.vol / 1000, 1) + 'k' : fmt(cur.vol)} kg</span></h3><div class="card flat">${cur.vol ? barChart(weeks) : '<p class="empty">Sin sesiones de gym este mes.</p>'}</div>
+      <h3 class="rep-h">Series por músculo <span>promedio por semana</span></h3><div class="card flat">${D.MUSCLES.filter(([mu]) => mu !== 'cardio').map(([mu, n]) => { const v = Math.round((ms[mu] || 0) / nWeeks); return `<div class="muscle-row"><span>${n}</span><div class="bar"><i class="${v < rec[0] ? 'low' : ''}" style="width:${Math.min(100, (v / rec[1]) * 100)}%"></i></div><span class="num">${v}</span></div>`; }).join('')}
+        <p class="note">Para tu objetivo se recomiendan entre ${rec[0]} y ${rec[1]} series por músculo a la semana.</p></div>
+      ${prs.length ? `<h3 class="rep-h">Récords del mes</h3><div class="card flat list">${prs.slice(-8).reverse().map(({ s, x }) => `<div class="list-row"><div class="grow"><b>${esc(exById(x.ex || x).name || '')}</b><span>${fmtDay(s.date, { day: 'numeric', month: 'short' })}</span></div></div>`).join('')}</div>` : ''}
+      ${activityMonthCard(m)}`);
+  }
+  function maybeMonthReport() {
+    const last = addMonth(monthOf(dayKey()), -1), seen = localStorage.getItem('sigma-report-seen');
+    if (!seen) { localStorage.setItem('sigma-report-seen', last); return; }
+    if (seen >= last) return;
+    localStorage.setItem('sigma-report-seen', last);
+    const [f, t] = monthRange(last);
+    if (!finished().some((s) => s.date >= f && s.date <= t) && !state.activities.some((a) => a.date >= f && a.date <= t)) return;
+    setTimeout(() => { if (!sheet.open && !document.querySelector('.news-ov, #news:not(.hidden)')) openMonthReport(last); }, 1600);
   }
   let progEx = '';
+  let progMonth = '', progView = 'ex';
   function renderProgress() {
-    const ev = evolutionText();
-    const dpct = (a, b) => (b > 0 ? ((a - b) / b) * 100 : null);
-    const statD = (a, b) => { const d = dpct(a, b); return d === null ? '' : `<div class="delta ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : ''}${fmt(d)}%</div>`; };
-    // volumen semanal
-    const mon = mondayOf(new Date());
-    const weeks = Array.from({ length: 8 }, (_, i) => { const s = addDays(mon, -7 * (7 - i)), e = addDays(s, 6); return { x: shortDay(dayKey(s)).replace('.', ''), y: Math.round(rangeStats(dayKey(s), dayKey(e)).vol) }; });
+    const m = progMonth || monthOf(dayKey()), pm = addMonth(m, -1), isNow = m === monthOf(dayKey());
+    const cal = monthCalendar(m);
+    const [from, to] = monthRange(m), [pf, pt0] = monthRange(pm);
+    const dayN = parseKey(dayKey()).getDate(), pt = isNow ? (dayN < +pt0.slice(8) ? `${pm}-${pad(dayN)}` : pt0) : pt0;
+    const cur = rangeStats(from, to), prev = rangeStats(pf, pt);
+    const dl = (a, b) => { if (!(b > 0)) return '<div class="delta">—</div>'; const d = ((a - b) / b) * 100; return `<div class="delta ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'} ${fmt(Math.abs(d))}%</div>`; };
     // peso corporal
     const bw = state.body.slice().sort((a, b) => a.date.localeCompare(b.date));
     const lastW = bw.length ? bw[bw.length - 1].weight : P().weight;
@@ -950,33 +1034,37 @@
     if (!exIds.includes(progEx)) progEx = exIds[0] || '';
     const ex = progEx && exById(progEx);
     const series = progEx ? finished().filter((s) => s.items.some((it) => it.ex === progEx && doneSets(it).length)).map((s) => ({ x: shortDay(s.date), y: Math.round(itemBest(s.items.find((it) => it.ex === progEx)) * 10) / 10, s })) : [];
-    const ms = muscleSetsWeek(), rec = { musculo: [10, 20], grasa: [8, 16], mantener: [6, 12], rendimiento: [8, 16] }[P().goal];
-    const records = exIds.map((id) => ({ id, best: Math.max(...finished().flatMap((s) => s.items.filter((it) => it.ex === id).map(itemBest))) })).filter((r) => r.best > 0 && exById(r.id).type === 'peso').sort((a, b) => b.best - a.best).slice(0, 8);
+    const best = series.reduce((b, p) => (p.y > (b ? b.y : -1) ? p : b), null);
+    const g = state.goals.weight;
+    const exView = exIds.length ? `<select class="select" id="pg-ex">${exIds.map((id) => `<option value="${id}" ${id === progEx ? 'selected' : ''}>${esc(exById(id).name)}</option>`).join('')}</select>
+        ${best ? `<div class="pr-line"><span>🏆 Tu récord</span><b class="num">${ex.type === 'peso' ? kg(best.y) : ex.type === 'tiempo' ? `${fmt(best.y)} min` : `${fmt(best.y)} reps`}</b><small>${fmtDay(best.s.date, { day: 'numeric', month: 'short' })}</small></div>` : ''}
+        <p class="small muted" style="margin-top:8px">${ex.type === 'peso' ? 'Fuerza estimada (1RM) en cada sesión' : ex.type === 'tiempo' ? 'Minutos por sesión' : 'Máximo de repeticiones por sesión'}</p>
+        ${lineChart(series.slice(-20), ex.name)}`
+      : '<p class="empty">Termina tu primera sesión para ver cómo avanza cada ejercicio.</p>';
+    const wView = `<div class="w-top"><b class="num" style="font-size:26px">${kg(lastW)}</b>${bw.length >= 2 ? ` <span class="small ${bw[bw.length - 1].weight - bw[0].weight > 0 ? 'up' : 'down'}">${bw[bw.length - 1].weight - bw[0].weight > 0 ? '+' : '−'}${kg(Math.abs(bw[bw.length - 1].weight - bw[0].weight))} desde ${shortDay(bw[0].date)}</span>` : ''}<button class="btn sm primary" id="pg-weigh">Registrar</button></div>
+        ${g && g.target ? `<div class="goal" style="margin-top:10px"><div class="goal-top"><span>Meta: ${kg(g.target)}</span><button class="link" id="pg-goal">Editar</button></div><div class="bar"><i style="width:${g.start === g.target ? 100 : clamp(((g.start - lastW) / (g.start - g.target)) * 100, 0, 100)}%"></i></div><p class="small muted">${weightGoalReached() ? '¡Meta lograda! 🎯' : `Te faltan ${kg(Math.abs(g.target - lastW))}`}</p></div>` : '<button class="link" id="pg-goal" style="margin-top:8px">+ Ponerme una meta de peso</button>'}
+        ${bw.length >= 2 ? lineChart(bw.slice(-30).map((x) => ({ x: shortDay(x.date), y: x.weight })), 'peso corporal') : '<p class="empty">Registra tu peso una vez por semana para ver la tendencia.</p>'}`;
     $('#tab-progress').innerHTML = `
-      <div class="card summary"><h2>Tu evolución</h2>${ev.lines.map((l) => `<p>${l}</p>`).join('')}
-        <div class="stat-grid"><div class="stat"><b class="num">${ev.cur.n}</b><span>sesiones</span>${statD(ev.cur.n, ev.prev.n)}</div><div class="stat"><b class="num">${ev.cur.vol >= 1000 ? fmt(ev.cur.vol / 1000, 1) + 'k' : fmt(ev.cur.vol)}</b><span>kg de volumen</span>${statD(ev.cur.vol, ev.prev.vol)}</div><div class="stat"><b class="num">${ev.cur.prs}</b><span>récords</span></div></div>
-        <p class="note">Últimas 4 semanas comparadas con las 4 anteriores.</p></div>
-      ${activityMonthCard()}
-      ${wellnessWeek()}
-      <div class="sec"><h3>Logros</h3><span class="small muted">${Object.keys(state.achievements).length} de ${ACH.length}</span></div>
-      <div class="card">${achievementsHtml()}</div>
-      <div class="sec"><h3>Constancia</h3></div>
-      <div class="card">${heatmap()}</div>
-      <div class="sec"><h3>Peso corporal</h3><button class="link" id="pg-weigh">Registrar</button></div>
-      <div class="card"><b class="num" style="font-size:24px">${kg(lastW)}</b>${bw.length >= 2 ? ` <span class="small ${bw[bw.length - 1].weight - bw[0].weight > 0 ? 'up' : 'down'}">${bw[bw.length - 1].weight - bw[0].weight > 0 ? '+' : '−'}${kg(Math.abs(bw[bw.length - 1].weight - bw[0].weight))} desde ${shortDay(bw[0].date)}</span>` : ''}
-        ${lineChart(bw.slice(-30).map((x) => ({ x: shortDay(x.date), y: x.weight })), 'peso corporal')}</div>
-      <div class="sec"><h3>Por ejercicio</h3></div>
-      <div class="card">${exIds.length ? `<select class="select" id="pg-ex">${exIds.map((id) => `<option value="${id}" ${id === progEx ? 'selected' : ''}>${esc(exById(id).name)}</option>`).join('')}</select>
-        <p class="small muted" style="margin-top:10px">${ex.type === 'peso' ? '1RM estimado por sesión (kg), calculado con tu mejor serie' : ex.type === 'tiempo' ? 'Minutos por sesión' : 'Máximo de repeticiones por sesión'}</p>
-        ${lineChart(series.slice(-20), ex.name)}
-        ${series.slice(-4).reverse().map((p) => { const it = p.s.items.find((x) => x.ex === progEx); return `<div class="list-row"><div class="grow"><b>${fmtDay(p.s.date, { weekday: 'short', day: 'numeric', month: 'short' })}</b><span>${doneSets(it).map((x) => esc(setLabel(ex, x))).join(' · ')}</span></div></div>`; }).join('')}` : '<p class="empty">Termina tu primera sesión para ver la evolución de cada ejercicio.</p>'}</div>
-      <div class="sec"><h3>Volumen por semana</h3><span class="small muted">kg × reps</span></div>
-      <div class="card">${barChart(weeks)}</div>
-      <div class="sec"><h3>Series por músculo</h3><span class="small muted">esta semana</span></div>
-      <div class="card">${D.MUSCLES.filter(([m]) => m !== 'cardio').map(([m, n]) => { const v = ms[m] || 0; return `<div class="muscle-row"><span>${n}</span><div class="bar"><i class="${v < rec[0] ? 'low' : ''}" style="width:${Math.min(100, (v / rec[1]) * 100)}%"></i></div><span class="num">${v}</span></div>`; }).join('')}
-        <p class="note">Para tu objetivo se recomiendan entre ${rec[0]} y ${rec[1]} series por músculo a la semana.</p></div>
-      ${records.length ? `<div class="sec"><h3>Récords</h3><span class="small muted">1RM estimado</span></div><div class="card list">${records.map((r) => `<div class="list-row"><div class="grow"><b>${esc(exById(r.id).name)}</b></div><div class="end num">${kg(r.best)}</div></div>`).join('')}</div>` : ''}`;
-    $('#pg-weigh').addEventListener('click', openWeigh);
+      <div class="card">${ib('calendario')}
+        <div class="mcal-h"><button class="ghost-ic" id="pg-prev" aria-label="Mes anterior">‹</button><div><b>${cap(monthName(m, !isNow))}</b><span>${cal.done} de ~${cal.goal} días entrenados</span></div><button class="ghost-ic" id="pg-next" aria-label="Mes siguiente" ${isNow ? 'disabled' : ''}>›</button></div>
+        ${cal.html}</div>
+      <div class="sec"><h3>${cap(monthName(m))} vs ${monthName(pm)}</h3>${isNow ? `<span class="small muted">al día ${dayN}</span>` : ''}<button class="link" id="pg-report">Ver reporte</button></div>
+      <div class="tiles">
+        <div class="tile">${ib('dias')}<span class="tile-l">Días activos</span><b class="big-n num">${cal.done}<small>/${cal.goal}</small></b><div class="bar"><i style="width:${Math.min(100, (cal.done / Math.max(1, cal.goal)) * 100)}%"></i></div></div>
+        <div class="tile">${ib('sesiones')}<span class="tile-l">Sesiones</span><b class="big-n num">${cur.n}</b>${dl(cur.n, prev.n)}</div>
+        <div class="tile">${ib('volumen')}<span class="tile-l">Volumen</span><b class="big-n num">${cur.vol >= 1000 ? fmt(cur.vol / 1000, 1) + '<small>k kg</small>' : fmt(cur.vol) + '<small> kg</small>'}</b>${dl(cur.vol, prev.vol)}</div>
+        <div class="tile">${ib('records')}<span class="tile-l">Récords</span><b class="big-n num">${cur.prs}</b>${dl(cur.prs, prev.prs)}</div></div>
+      <div class="sec"><h3>Tu avance</h3></div>
+      <div class="card">${ib('avance')}<div class="seg" id="pg-view" style="margin-right:34px"><button data-v="ex" class="${progView === 'ex' ? 'on' : ''}">Ejercicios</button><button data-v="w" class="${progView === 'w' ? 'on' : ''}">Peso corporal</button></div>
+        <div style="margin-top:12px">${progView === 'ex' ? exView : wView}</div></div>
+      <div class="sec"><h3>Logros ${ib('logros')}</h3><span class="small muted">${Object.keys(state.achievements).length} de ${ACH.length}</span></div>
+      <div class="card">${achievementsHtml()}</div>`;
+    $('#pg-prev').addEventListener('click', () => { progMonth = addMonth(m, -1); renderProgress(); });
+    $('#pg-next').addEventListener('click', () => { if (!isNow) { progMonth = addMonth(m, 1); renderProgress(); } });
+    $('#pg-report').addEventListener('click', () => openMonthReport(m));
+    $('#pg-view').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; progView = b.dataset.v; renderProgress(); });
+    const wb = $('#pg-weigh'); if (wb) wb.addEventListener('click', openWeigh);
+    const gb = $('#pg-goal'); if (gb) gb.addEventListener('click', openGoals);
     const sel = $('#pg-ex'); if (sel) sel.addEventListener('change', () => { progEx = sel.value; renderProgress(); });
   }
   function openWeigh() {
@@ -1578,17 +1666,7 @@
     return swipeRow('activities', a.id, `<div class="list-row tap" data-act="${a.id}">${(a.route || []).length > 1 ? `<span class="act-thumb">${routeSvg(a.route)}</span>` : `<span class="act-thumb emo">${s.ic}</span>`}
       <div class="grow"><b>${esc(s.name)}${a.source === 'reloj' ? ' <span class="pr-badge">reloj</span>' : a.source === 'gps' ? ' <span class="pr-badge">GPS</span>' : ''}</b><span>${fmtDay(a.date, { weekday: 'short', day: 'numeric', month: 'short' })} · ${fmtDur(a.min)}${a.km ? ` · ${fmt(a.km, 2)} km` : ''}</span></div><div class="end num">${fmt(a.kcal)} kcal</div></div>`);
   }
-  function activitiesSection() {
-    const list = state.activities.slice().sort((x, y) => (y.date.localeCompare(x.date)) || ((y.start || 0) - (x.start || 0)));
-    return `<div class="sec"><h3>Deportes y actividad</h3><span class="small muted">${list.length} registradas</span></div>
-      <div class="act-actions"><button class="act-btn txt" id="ta-add">Registrar deporte</button><button class="act-btn" id="ta-gps"><svg class="sp-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>Salir con GPS</button><button class="act-btn" id="ta-imp"><svg class="sp-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6" width="11" height="12" rx="3"/><path d="M9 6l.6-3h4.8l.6 3M9 18l.6 3h4.8l.6-3M12 9.5V12l1.8 1.2"/></svg>Importar del reloj</button></div>
-      <div class="card list">${list.length ? list.slice(0, 8).map(activityRow).join('') : '<p class="empty">Fútbol, futbolito, básquet, tenis, trote o bici: todo cuenta para tu semana.</p>'}</div>
-      ${list.length ? '<p class="note">Toca una actividad para ver el detalle, o deslízala hacia la izquierda para eliminarla.</p>' : ''}`;
-  }
-  function bindActivities(root) {
-    const a1 = $('#ta-add', root); if (a1) a1.addEventListener('click', () => openActivityForm());
-    const a2 = $('#ta-gps', root); if (a2) a2.addEventListener('click', startTracking);
-    const a3 = $('#ta-imp', root); if (a3) a3.addEventListener('click', () => {
+  function openImportHelp() {
       openSheet(`<div class="sheet-head"><h2>Importar del reloj</h2></div>
         <p class="muted small">Sube el archivo GPX o TCX de tu entrenamiento. Sigma muestra la ruta, la distancia, el ritmo cardiaco y, en deportes de cancha, el mapa de calor.</p>
         <div class="card flat"><p class="small"><b>Apple Watch:</b> usa una app como HealthFit o RunGap para exportar el entrenamiento como GPX o TCX y guárdalo en Archivos.</p>
@@ -1596,33 +1674,8 @@
         <p class="small" style="margin-top:8px"><b>Garmin Connect:</b> abre la actividad → engranaje → Exportar a TCX o GPX.</p></div>
         ${futureNote('Una app web no puede leer Apple Salud, Garmin ni otros relojes directamente, por eso hoy se importa el archivo del entrenamiento.')}
         <button class="btn primary block" id="im-pick" style="margin-top:12px">Elegir archivo</button>`, (b) => { applySupport(b); $('#im-pick', b).addEventListener('click', () => { closeSheet(); importWatch(); }); });
-    });
-    $$('[data-act]', root).forEach((x) => x.addEventListener('click', () => openActivity(x.dataset.act)));
   }
-
-  // ---------- Bienestar: sueño y ánimo (antes en Deltask) ----------
-  const MOODS = ['', '😞', '😕', '😐', '🙂', '😄'], MOOD_N = ['', 'Mal', 'Bajo', 'Normal', 'Bien', 'Muy bien'];
-  const W = (k = dayKey()) => state.wellness[k] || {};
-  function setWell(k, patch) { state.wellness[k] = { ...W(k), ...patch, u: Date.now() }; save(); }
-  function wellnessCard() {
-    const w = W();
-    return `<div class="sec"><h3>Bienestar</h3><span class="small muted">sueño y ánimo</span></div>
-      <div class="card"><div class="well-row"><span>Dormiste</span><div class="stepper"><button class="plus" data-sleep="-0.5" aria-label="Menos sueño">−</button><b class="num">${w.sleep != null ? `${fmt(w.sleep, 1)} h` : '—'}</b><button class="plus" data-sleep="0.5" aria-label="Más sueño">+</button></div></div>
-        <div class="well-row" style="margin-top:12px"><span>¿Cómo te sientes?</span><div class="moods">${[1, 2, 3, 4, 5].map((m) => `<button data-mood="${m}" class="${w.mood === m ? 'on' : ''}" aria-label="${MOOD_N[m]}">${MOODS[m]}</button>`).join('')}</div></div></div>`;
-  }
-  function bindWellness(root, after) {
-    $$('[data-sleep]', root).forEach((b) => b.addEventListener('click', () => { const cur = W().sleep != null ? W().sleep : 7; setWell(dayKey(), { sleep: clamp(cur + (W().sleep != null ? Number(b.dataset.sleep) : 0), 0, 14) }); after(); }));
-    $$('[data-mood]', root).forEach((b) => b.addEventListener('click', () => { const m = +b.dataset.mood; setWell(dayKey(), { mood: W().mood === m ? null : m }); after(); }));
-  }
-  function wellnessWeek() {
-    const days = Array.from({ length: 7 }, (_, i) => dayKey(addDays(new Date(), i - 6)));
-    const sl = days.map((k) => ({ x: fmtDay(k, { weekday: 'short' }).slice(0, 2), y: W(k).sleep || 0 }));
-    const md = days.map((k) => W(k).mood);
-    if (!sl.some((d) => d.y) && !md.some(Boolean)) return '';
-    return `<div class="sec"><h3>Bienestar</h3><span class="small muted">últimos 7 días</span></div><div class="card">
-      <p class="small muted">Sueño (horas)</p>${barChart(sl)}
-      <p class="small muted" style="margin-top:10px">Ánimo</p><div class="mood-week">${days.map((k, i) => `<div><span>${md[i] ? MOODS[md[i]] : '·'}</span><small>${sl[i].x}</small></div>`).join('')}</div></div>`;
-  }
+  // Bienestar (sueño y ánimo) se quitó en dic 2026; los datos guardados se conservan en state.wellness.
   // traspaso desde Deltask (archivo de respaldo o "exportar salud")
   function importFromPhi() {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json,.json';
@@ -2500,6 +2553,7 @@
     if (window.showNews) showNews({ isNew: !P().onboarded, actions: { community: () => go('community') } });
     checkAchievements(true);
     render(); renderMe();
+    if (P().onboarded) maybeMonthReport();
     if (state.active) showSession();
     resumeTrackingIfAny();
     if (user) { syncNow(); enablePush(true); }
