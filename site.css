@@ -369,3 +369,7 @@ body { font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; 
 .mini.is-soon { cursor: default; }
 .mini.is-soon .soon-tag { font-size: 12px; padding: 6px 10px; background: #EADCC4; color: #6B5435; white-space: nowrap; }
 .tcard .actions .soon-tag { font-size: 14px; background: #EADCC4; color: #6B5435; }
+.desk { margin: 18px 0 4px; border-radius: 12px; overflow: hidden; border: 6px solid #2E2316; border-top-width: 18px; background: #fff; box-shadow: 0 20px 40px -26px rgba(46,35,22,.6); }
+.desk img { display: block; width: 100%; height: auto; }
+.tcards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 860px) { .tcards { grid-template-columns: 1fr; } }
