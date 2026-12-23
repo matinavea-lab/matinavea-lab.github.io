@@ -19,7 +19,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=3">
 <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="pfpanel.css?v=1">
-<link rel="stylesheet" href="style.css?v=25">
+<link rel="stylesheet" href="style.css?v=26">
 <script>
 try { var t = localStorage.getItem('sigma-fit-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
   var light = t === 'light';
@@ -64,10 +64,11 @@ try { var t = localStorage.getItem('sigma-fit-theme'); if (t === 'light' || t ==
     <div class="ses-title"><b id="ses-name"></b><span id="ses-clock" class="muted small">0:00</span></div>
     <button class="btn primary sm" id="ses-finish">Terminar</button>
   </header>
+  <div class="ses-prog" id="ses-prog" aria-label="Avance de la rutina"><div class="ses-pbar"><i id="ses-pfill"></i></div><b id="ses-pct">0%</b></div>
   <div class="session-body" id="ses-body"></div>
   <div class="rest hidden" id="rest">
     <div class="rest-bar"><i id="rest-fill"></i></div>
-    <div class="rest-row"><span>Descanso <b id="rest-left">1:30</b></span>
+    <div class="rest-row"><span class="rest-l">Descanso <b id="rest-left">1:30</b></span>
       <span><button class="chip" data-rest="-15">−15 s</button><button class="chip" data-rest="15">+15 s</button><button class="chip" data-rest="0">Saltar</button></span></div>
   </div>
 </div>
@@ -81,11 +82,11 @@ try { var t = localStorage.getItem('sigma-fit-theme'); if (t === 'light' || t ==
 
 <script src="config.js?v=6"></script>
 <script src="vendor/supabase.js?v=5"></script>
-<script src="data.js?v=5"></script>
+<script src="data.js?v=9"></script>
 <script src="images.js?v=5"></script>
-<script src="news.js?v=10"></script>
+<script src="news.js?v=11"></script>
 <script src="pfpanel.js?v=1"></script>
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 <script>(function(){var t0=Date.now();function go(){setTimeout(function(){var s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(function(){s.remove()},450)}},Math.max(150,1400-(Date.now()-t0)))}if(document.readyState==='complete')go();else addEventListener('load',go)})();</script>
 </body>

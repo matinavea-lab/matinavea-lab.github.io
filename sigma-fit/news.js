@@ -3,6 +3,14 @@
   const APP = 'Novedades de Sigma Fit';
   const SEEN = 'sigma-news-seen';
   const NEWS = [
+    { id: '2026-12-23', title: 'Entrenar más cómodo', items: [
+      ['Avance de la rutina', 'Arriba de tu sesión, una barra con el % de series hechas.'],
+      ['Tipo de serie', 'Toca el número de cada serie para marcarla: σ de trabajo, C calentamiento, D dropset o F al fallo. El calentamiento no suma a tu volumen ni a tus récords.'],
+      ['Tarjetas más limpias', 'Cada ejercicio muestra solo lo necesario: objetivo, descanso y cuántas series llevas.'],
+      ['Descanso', 'Los botones ±15 s ahora responden al tocarlos, y cuando termina el descanso aparece un aviso grande con vibración y sonido.'],
+      ['Tus rutinas en Hoy', 'En dos columnas, listas para empezar.'],
+      ['72 ejercicios nuevos', 'Más variantes de pecho, espalda, hombros, brazos, piernas, glúteos, core y cardio.'],
+    ] },
     { id: '2026-12-22', title: 'Sigma Fit más simple', items: [
       ['Hoy, al grano', 'Tu semana de entrenos en grande, tus rutinas listas para empezar y tu alimentación del día con un botón para agregar comida.'],
       ['Entreno ordenado', 'Dos botones: "Nueva rutina" y "Registrar actividad". Gym y deportes ahora están en un solo historial, con filtro.'],
