@@ -109,7 +109,7 @@
       </div>`;
     loadDaily(APPS.map((x) => x.id));
   }
-  const META = { 'phi-tasks': { name: 'Deltask', color: '#3B82E8' }, 'delta-finance': { name: 'Phinance', color: '#C9A42E' }, 'sigma-fit': { name: 'Sigma Fit', color: '#16B981' }, conference: { name: 'Conference', color: '#E8955A', noAcc: true, noRate: true }, stratapp: { name: 'StratApp', color: '#8A5A2B', noAcc: true, noRate: true, icon: '/stratapp.svg' }, mycelium: { name: 'Mycelium', color: '#2E2E2E', noAcc: true, noRate: true, icon: '/mycelium/icons/logo.svg' } };
+  const META = { 'phi-tasks': { name: 'Deltask', color: '#3B82E8' }, 'delta-finance': { name: 'Phinance', color: '#C9A42E' }, 'sigma-fit': { name: 'Sigma Fit', color: '#16B981' }, conference: { name: 'Conference', color: '#E8955A', noAcc: true, noRate: true }, stratapp: { name: 'StratApp', color: '#8A5A2B', noAcc: true, noRate: true, icon: '/stratapp.svg' }, mycelium: { name: 'Mycelium', color: '#2E2E2E', noAcc: true, noRate: true, icon: '/mycelium/icons/logo.svg' }, thinmap: { name: 'ThinMap', color: '#FF2D95', noAcc: true, noRate: true, icon: '/thinmap.svg' } };
   // visitas por día (últimos 14 días). Si el contador no acepta rangos de fechas, el gráfico no se muestra.
   async function loadDaily(apps) {
     const fig = $('#daily'); if (!fig) return;

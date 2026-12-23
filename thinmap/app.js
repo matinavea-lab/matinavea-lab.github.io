@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const OBJS = [4, 10, 20, 40];
-const WORK = 3072, N = 256, ACCEPT = 0.5, ACCEPT_CAL = 0.6, TILE = 1024;
+const WORK = 3072, N = 256, ACCEPT = 0.62, ACCEPT_CAL = 0.65, TILE = 1024;
 const MIN = { Cpx: '#2ee67f', Opx: '#d4f03c', Ol: '#ffd23c', Amp: '#ff8a2a', Pl: '#14c8ff', Bt: '#c47bff', Mag: '#ff4545', Ilm: '#8fa0ff', Otro: '#ffffff' };
 const SITES = ['Núcleo', 'Intermedio', 'Borde', 'Inclusión', 'Matriz'];
 const HERE = '#ff2d95', PT = '#14c8ff';
@@ -15,6 +15,7 @@ const I = {
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg>',
   target: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>',
   ruler: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg>',
 };
 
@@ -133,7 +134,194 @@ function ramp(t) {
 }
 
 /* ---------- estado ---------- */
-const S = { view: 'home', corte: null, pts: [], scans: {}, tab: 'scope', obj: 10, mode: 'lpp', auto: true, pos: null, status: 'idle', score: null, color: 'mineral' };
+const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
+const S = { view: 'home', corte: null, pts: [], scans: {}, tab: 'scope', obj: 10, mode: 'lpp', auto: true, pos: null, status: 'idle', score: null, color: 'mineral', user: null, fmt: LS.get('tm-fmt', 'square'), sync: { st: 'idle', msg: '' } };
+const NEW_URL = 'https://thinmap-app.github.io/';
+const OLD = location.host === 'matinavea-lab.github.io';
+
+/* ================= CUENTA Y SINCRONIZACIÓN ================= */
+// Mismo servidor y cuenta que tus otras apps. La clave "publishable" es pública: la seguridad la dan las reglas (RLS).
+const CFG = { url: 'https://vlkozhwajjfdrqrermzt.supabase.co', key: 'sb_publishable_GOLZZ8gigevPvxHzzG081g_oUQZpNnQ', bucket: 'thinmap' };
+const Cloud = (() => {
+  if (window.TM_MOCK) return window.TM_MOCK;
+  if (!window.supabase) return null;
+  const c = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'thinmap-auth' } });
+  const chk = r => { if (r.error) throw r.error; return r.data; };
+  const U = u => u ? { id: u.id, email: u.email } : null;
+  return {
+    async user() { const { data } = await c.auth.getSession(); return U(data.session && data.session.user); },
+    async signIn(email, password) { return U(chk(await c.auth.signInWithPassword({ email, password })).user); },
+    async signUp(email, password) { const d = chk(await c.auth.signUp({ email, password, options: { emailRedirectTo: 'https://matinavea-lab.github.io/confirmado/' } })); return { user: d.session ? U(d.user) : null, needsConfirm: !d.session }; },
+    async signOut() { await c.auth.signOut(); },
+    async upsert(t, rows) { if (rows.length) chk(await c.from(t).upsert(rows)); },
+    async since(t, iso) { return chk(await c.from(t).select('*').gt('synced_at', iso).order('synced_at').limit(500)); },
+    async upload(path, blob) { chk(await c.storage.from(CFG.bucket).upload(path, blob, { upsert: true, contentType: 'image/jpeg' })); },
+    async download(path) { return chk(await c.storage.from(CFG.bucket).download(path)); },
+    async remove(paths) { if (paths.length) chk(await c.storage.from(CFG.bucket).remove(paths)); },
+  };
+})();
+const errText = e => {
+  const m = String(e && (e.message || e.error_description || e) || '');
+  if (/invalid login/i.test(m)) return 'Correo o contraseña incorrectos';
+  if (/not confirmed/i.test(m)) return 'Primero confirma tu correo (revisa tu bandeja de entrada)';
+  if (/already registered/i.test(m)) return 'Ese correo ya tiene cuenta: usa "Ingresar"';
+  if (/password/i.test(m) && /6/.test(m)) return 'La contraseña debe tener al menos 6 caracteres';
+  if (/fetch|network/i.test(m)) return 'Sin conexión con el servidor';
+  return m || 'Algo falló';
+};
+// guardar = local primero, y se sube cuando haya cuenta y conexión
+async function saveRec(st, rec) { rec.updated = Date.now(); rec.dirty = 1; await put(st, rec); scheduleSync(); }
+async function delRec(st, id, keys, corte) {
+  await del(st, id); for (const k of keys || []) await del('blobs', k);
+  const t = LS.get('tm-tomb', []); t.push({ st, id, keys: keys || [], corte }); LS.set('tm-tomb', t); scheduleSync();
+}
+async function putBlob(key, blob) { await put('blobs', blob, key); if (S.user) { const k = 'tm-up-' + S.user.id, up = LS.get(k, []); LS.set(k, up.filter(x => x !== key)); } }
+async function delBlob(key) { await del('blobs', key); const r = LS.get('tm-rm', []); r.push(key); LS.set('tm-rm', r); scheduleSync(); }
+function scheduleSync(ms = 2500) { if (!S.user || !Cloud) return; clearTimeout(scheduleSync.t); scheduleSync.t = setTimeout(syncNow, ms); }
+function syncState(st, msg = '') { S.sync = { st, msg }; const el = $('#syncpill'); if (el) el.outerHTML = syncPill(); const b = $('#syncpill'); if (b) b.onclick = settingsSheet; }
+let syncing = false, syncAgain = false;
+async function syncNow() {
+  if (!Cloud || !S.user || !navigator.onLine) return;
+  if (syncing) { syncAgain = true; return; }
+  syncing = true; syncState('busy', 'Sincronizando…');
+  const uid = S.user.id, upK = 'tm-up-' + uid, up = new Set(LS.get(upK, [])), saveUp = () => LS.set(upK, [...up]), pth = k => `${uid}/${k}.jpg`;
+  const TB = { cortes: 'tm_cortes', puntos: 'tm_puntos' };
+  const row = (st, r, extra) => Object.assign({ id: r.id, user_id: uid, updated: r.updated || Date.now() }, st === 'puntos' ? { corte: r.corte } : {}, extra);
+  let changed = false;
+  try {
+    // 1. borrados
+    const tomb = LS.get('tm-tomb', []);
+    for (const t of tomb) {
+      await Cloud.upsert(TB[t.st], [Object.assign({ id: t.id, user_id: uid, data: {}, updated: Date.now(), deleted: true }, t.st === 'puntos' ? { corte: t.corte || '' } : {})]);
+      await Cloud.remove(t.keys.map(pth)); t.keys.forEach(k => up.delete(k));
+    }
+    LS.set('tm-tomb', LS.get('tm-tomb', []).slice(tomb.length));
+    const rm = LS.get('tm-rm', []); if (rm.length) { await Cloud.remove(rm.map(pth)); rm.forEach(k => up.delete(k)); LS.set('tm-rm', LS.get('tm-rm', []).slice(rm.length)); }
+    saveUp();
+    // 2. subir lo nuevo o cambiado (la primera vez, todo)
+    const first = !LS.get('tm-first-' + uid, false);
+    for (const st of ['cortes', 'puntos']) {
+      const recs = (await all(st)).filter(r => r.dirty || first);
+      let i = 0;
+      for (const r of recs) {
+        i++; if (recs.length > 3) syncState('busy', `Subiendo ${st === 'cortes' ? 'cortes' : 'puntos'} ${i}/${recs.length}`);
+        const keys = st === 'cortes' ? ['work-lpp-' + r.id, r.nc ? 'work-nc-' + r.id : null].filter(Boolean) : photosOf(r).map(f => f.key);
+        for (const k of keys) if (!up.has(k)) { const b = await get('blobs', k); if (b) { await Cloud.upload(pth(k), b); up.add(k); saveUp(); } }
+        const data = { ...r }; delete data.dirty; delete data.tiles;
+        await Cloud.upsert(TB[st], [row(st, r, { data, deleted: false })]);
+        const cur = await get(st, r.id); if (cur && cur.updated === r.updated) { delete cur.dirty; await put(st, cur); }
+      }
+    }
+    LS.set('tm-first-' + uid, true);
+    // 3. bajar lo que cambió en otros dispositivos
+    const pk = 'tm-pull-' + uid, pl = LS.get(pk, { cortes: '1970-01-01T00:00:00Z', puntos: '1970-01-01T00:00:00Z' });
+    for (const st of ['cortes', 'puntos']) {
+      for (; ;) {
+        const rows = await Cloud.since(TB[st], pl[st]); if (!rows.length) break;
+        let i = 0;
+        for (const rw of rows) {
+          i++; pl[st] = rw.synced_at > pl[st] ? rw.synced_at : pl[st];
+          const loc = await get(st, rw.id);
+          if (rw.deleted) {
+            if (loc) { await del(st, rw.id); const ks = st === 'cortes' ? ['work-lpp-' + rw.id, 'work-nc-' + rw.id] : photosOf(loc).map(f => f.key); for (const k of ks) await del('blobs', k); if (st === 'cortes') { await dropTiles('lpp', rw.id); await dropTiles('nc', rw.id); } changed = true; }
+            continue;
+          }
+          if (loc && (loc.updated || 0) >= rw.updated) continue;
+          syncState('busy', `Bajando ${st} ${i}/${rows.length}`);
+          const rec = { ...rw.data }; if (st === 'cortes') rec.tiles = (loc && loc.tiles) || {};
+          const keys = st === 'cortes' ? ['work-lpp-' + rec.id, rec.nc ? 'work-nc-' + rec.id : null].filter(Boolean) : photosOf(rec).map(f => f.key);
+          for (const k of keys) if (!(await get('blobs', k))) { try { await put('blobs', await Cloud.download(pth(k)), k); up.add(k); } catch (e) { } }
+          saveUp(); await put(st, rec); changed = true;
+        }
+        LS.set(pk, pl); if (rows.length < 500) break;
+      }
+    }
+    syncState('ok', 'Sincronizado'); LS.set('tm-last-' + uid, Date.now());
+  } catch (e) { console.warn(e); syncState('err', errText(e)); }
+  syncing = false;
+  if (changed) onRemoteChange();
+  if (syncAgain) { syncAgain = false; scheduleSync(400); }
+}
+async function onRemoteChange() {
+  if (S.view === 'home') return home();
+  if (S.view === 'corte' && S.corte) {
+    const c = await get('cortes', S.corte.id); if (!c) { toast('Este corte se eliminó en otro dispositivo'); return home(); }
+    S.pts = (await ptsOf(c.id)).sort((a, b) => a.n - b.n || String(a.name).localeCompare(b.name));
+    if (S.tab !== 'scope') setTab(S.tab);
+  }
+}
+window.addEventListener('online', () => scheduleSync(500));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleSync(800); });
+
+const syncPill = () => {
+  if (!S.user) return `<button class="pill" id="syncpill"><i class="sync-dot err"></i>Sin cuenta</button>`;
+  const s = S.sync, cls = s.st === 'ok' ? 'ok' : s.st === 'busy' ? 'busy' : s.st === 'err' ? 'err' : '';
+  return `<button class="pill" id="syncpill"><i class="sync-dot ${cls}"></i>${esc(s.st === 'idle' ? 'Cuenta' : s.msg)}</button>`;
+};
+
+/* ================= BIENVENIDA ================= */
+function welcome() {
+  S.view = 'welcome';
+  $('#app').innerHTML = `<div class="welcome">
+    <div class="hero"><h1 class="disp">ThinMap</h1><p>Recorre tu corte transparente en el microscopio y ubica cada punto sobre el escaneo completo.</p></div>
+    <div class="card"><h2>Para empezar</h2>
+      <p class="note" style="margin:0 0 14px">Con una cuenta, tus cortes, puntos y fotos quedan respaldados y los recuperas en cualquier dispositivo. Es la misma cuenta de Phinance, Deltask o Sigma Fit.</p>
+      <div class="stack"><button class="btn pri wide" id="wi">Ingresar</button><button class="btn wide" id="wc">Crear cuenta</button><button class="btn ghost wide" id="wn">Continuar sin cuenta</button></div></div>
+  </div>`;
+  $('#wi').onclick = () => authSheet('in'); $('#wc').onclick = () => authSheet('up'); $('#wn').onclick = noAccountSheet;
+}
+function noAccountSheet() {
+  sheet(`<h3>Sin cuenta</h3>
+    <div class="warn"><p style="margin:0 0 8px">Tus cortes, puntos y fotos quedarán guardados <b>solo en este celular</b>.</p>
+    <p class="note" style="margin:0">Si borras la app de la pantalla de inicio, limpias los datos del navegador, cambias o pierdes el celular, se pierden y no se pueden recuperar.</p></div>
+    <p class="note">Puedes crear una cuenta cuando quieras desde "Sin cuenta", arriba en el inicio: todo lo que tengas se subirá en ese momento. Mientras tanto, guarda respaldos de tus cortes (menú ⋯ → Guardar respaldo).</p>
+    <div class="sheet-acts"><button class="btn ghost" id="bk2">Volver</button><button class="btn pri" id="ok">Continuar sin cuenta</button></div>`, () => {
+    $('#bk2').onclick = closeSheet;
+    $('#ok').onclick = () => { LS.set('tm-mode', 'local'); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { } closeSheet(); home(); };
+  });
+}
+function authSheet(mode) {
+  if (!Cloud) return toast('Sin conexión con el servidor de cuentas');
+  sheet(`<h3>${mode === 'in' ? 'Ingresar' : 'Crear cuenta'}</h3>
+    <p class="note" style="margin:0">${mode === 'in' ? 'Usa tu cuenta de ThinMap o la de tus otras apps.' : 'Te enviaremos un correo para confirmar la cuenta.'}</p>
+    <label class="f">Correo</label><input id="ae" type="email" autocomplete="email" inputmode="email" placeholder="tu@correo.cl">
+    <label class="f">Contraseña</label><input id="ap" type="password" autocomplete="${mode === 'in' ? 'current-password' : 'new-password'}" placeholder="${mode === 'in' ? '' : 'Mínimo 6 caracteres'}">
+    <div class="err" id="aerr"></div>
+    <div class="sheet-acts"><button class="btn ghost" id="cx">Cancelar</button><button class="btn pri" id="ok">${mode === 'in' ? 'Ingresar' : 'Crear cuenta'}</button></div>
+    <p class="note" style="text-align:center;margin-top:14px"><button id="sw" style="text-decoration:underline;color:var(--ink2)">${mode === 'in' ? '¿No tienes cuenta? Créala' : '¿Ya tienes cuenta? Ingresa'}</button></p>`, () => {
+    $('#cx').onclick = closeSheet; $('#sw').onclick = () => authSheet(mode === 'in' ? 'up' : 'in');
+    $('#ok').onclick = async () => {
+      const em = $('#ae').value.trim(), pw = $('#ap').value; if (!em || !pw) return $('#aerr').textContent = 'Escribe tu correo y contraseña';
+      const b = $('#ok'); b.disabled = true; b.innerHTML = '<span class="spin"></span>'; $('#aerr').textContent = '';
+      try {
+        if (mode === 'up') {
+          const r = await Cloud.signUp(em, pw);
+          if (r.needsConfirm) { sheet(`<h3>Revisa tu correo</h3><p>Te enviamos un enlace a <b>${esc(em)}</b> para confirmar la cuenta. Después vuelve aquí y toca "Ingresar".</p><div class="sheet-acts"><button class="btn pri" id="ok2">Ingresar</button></div>`, () => $('#ok2').onclick = () => authSheet('in')); return; }
+          S.user = r.user;
+        } else S.user = await Cloud.signIn(em, pw);
+        LS.set('tm-mode', 'cloud'); closeSheet(); home(); toast('Sesión iniciada · sincronizando'); syncNow();
+      } catch (e) { b.disabled = false; b.textContent = mode === 'in' ? 'Ingresar' : 'Crear cuenta'; $('#aerr').textContent = errText(e); }
+    };
+  });
+}
+function settingsSheet() {
+  const u = S.user, last = u && LS.get('tm-last-' + u.id, 0);
+  sheet(`<h3>Ajustes</h3>
+    <div class="box2"><b>Cuenta</b>
+      ${u ? `<p class="note" style="margin:4px 0 10px">${esc(u.email)}<br>${S.sync.st === 'err' ? `<span style="color:var(--red)">${esc(S.sync.msg)}</span>` : last ? 'Última sincronización: ' + new Date(last).toLocaleString('es-CL') : 'Aún no sincroniza'}</p>
+        <div class="row"><button class="btn pri" id="sn" style="flex:1">Sincronizar ahora</button><button class="btn ghost" id="so">Cerrar sesión</button></div>`
+      : `<p class="note" style="margin:4px 0 10px">Estás sin cuenta: tus datos están solo en este celular.</p><div class="row"><button class="btn pri" id="li" style="flex:1">Ingresar</button><button class="btn" id="lc" style="flex:1">Crear cuenta</button></div>`}</div>
+    <div class="box2"><b>Formato de las fotos</b><p class="note" style="margin:4px 0 10px">Siempre se guarda el campo completo del ocular. Elige cómo se muestran y se exportan.</p>
+      <div class="seg" id="fmt"><button data-f="square">Cuadrada</button><button data-f="circle">Circular</button></div></div>
+    <p class="note" style="margin-top:14px">ThinMap · ${OLD ? 'dirección antigua' : esc(location.host)}</p>`, () => {
+    const paint = () => $$('#fmt button').forEach(b => b.classList.toggle('on', b.dataset.f === S.fmt)); paint();
+    $$('#fmt button').forEach(b => b.onclick = () => { S.fmt = b.dataset.f; LS.set('tm-fmt', S.fmt); paint(); toast(S.fmt === 'square' ? 'Fotos cuadradas' : 'Fotos circulares'); });
+    if (u) {
+      $('#sn').onclick = async () => { $('#sn').innerHTML = '<span class="spin"></span>'; await syncNow(); settingsSheet(); };
+      $('#so').onclick = async () => { await Cloud.signOut(); S.user = null; LS.set('tm-mode', 'local'); closeSheet(); toast('Sesión cerrada · tus datos siguen en este celular'); home(); };
+    } else { $('#li').onclick = () => authSheet('in'); $('#lc').onclick = () => authSheet('up'); }
+  });
+}
 
 /* ================= INICIO ================= */
 async function home() {
@@ -141,17 +329,17 @@ async function home() {
   const cs = (await all('cortes')).sort((a, b) => b.created - a.created);
   const counts = {}; for (const p of await all('puntos')) counts[p.corte] = (counts[p.corte] || 0) + 1;
   $('#app').innerHTML = `<div class="home">
-    <div class="brand">${ICON}<h1>ThinMap</h1></div>
-    <div class="ml"></div>
-    <p class="lead">Mira el corte por el celular, sigue en el mapa dónde estás y marca puntos con su foto en luz plana y nícoles cruzados.</p>
+    <div class="bar"><span class="logo">${ICON}ThinMap</span><span class="sp"></span>${syncPill()}<button class="ico" id="set" title="Ajustes">${I.gear}</button></div>
+    ${OLD ? `<div class="banner"><b>ThinMap tiene nueva dirección:</b> <a href="${NEW_URL}">thinmap-app.github.io</a><br><span style="opacity:.8">Si usas cuenta, ingresa allá y tus datos aparecerán. Si no, guarda un respaldo de cada corte y ábrelo allá.</span></div>` : ''}
+    <div class="titlecard"><h1 class="disp">Cortes</h1><p class="note" style="margin:0">Recorre el corte en el microscopio, mira en el mapa dónde estás y marca puntos con sus fotos.</p><div class="ml"></div></div>
     <div class="cards">${cs.length ? cs.map(c => `<button class="corte" data-id="${c.id}">
-        <img src="${c.thumb}" alt=""><div><b>${esc(c.name)}</b><span>${counts[c.id] || 0} punto${(counts[c.id] || 0) === 1 ? '' : 's'} · ${c.nc ? 'LPP y NC' : 'solo LPP'}</span></div></button>`).join('')
+        <img src="${c.thumb}" alt=""><div><b>${esc(c.name)}</b><span>${counts[c.id] || 0} punto${(counts[c.id] || 0) === 1 ? '' : 's'} · ${c.nc ? 'LPP y NC' : 'solo LPP'}${c.mm ? ` · ${c.mm} mm` : ''}</span></div></button>`).join('')
       : `<div class="empty">Aún no tienes cortes.<br>Crea uno con el escaneo completo en luz plana (y si tienes, el de nícoles cruzados).</div>`}</div>
-    <div class="btn wide file ghost" style="margin-top:14px">Abrir un respaldo (.thinmap.zip)<input type="file" accept=".zip,application/zip" id="imp"></div>
-    <p class="note" style="margin-top:18px">Necesitas el celular fijo al ocular con un adaptador. Todo queda guardado solo en este dispositivo; usa los respaldos para pasar un corte a otro equipo.</p>
+    <div class="btn wide file light" style="margin-top:10px">Abrir un respaldo (.thinmap.zip)<input type="file" accept=".zip,application/zip" id="imp"></div>
+    <p class="note" style="margin:16px 6px 0">Necesitas el celular fijo al ocular con un adaptador. ${S.user ? 'Tus datos se respaldan en tu cuenta.' : 'Sin cuenta, tus datos están solo en este celular.'}</p>
   </div>
   <button class="btn pri fab" id="new">${I.plus} Nuevo corte</button>`;
-  $('#new').onclick = newCorte;
+  $('#new').onclick = newCorte; $('#set').onclick = settingsSheet; $('#syncpill').onclick = settingsSheet;
   $('#imp').onchange = e => e.target.files[0] && importBackup(e.target.files[0]);
   $$('.corte').forEach(b => b.onclick = () => openCorte(b.dataset.id));
 }
@@ -191,14 +379,14 @@ function newCorte() {
         const id = uid(), rec = { id, name: $('#nm').value.trim(), created: Date.now(), calib: {}, mm: num($('#mm').value), tiles: {} };
         const L = await decodeImage(f.lpp, WORK);
         rec.lppW = L.ow; rec.lppH = L.oh; rec.thumb = scaled(L.canvas, 160).toDataURL('image/jpeg', 0.7);
-        await put('blobs', await toBlob(L.canvas, 0.92), 'work-lpp-' + id);
+        await putBlob('work-lpp-' + id, await toBlob(L.canvas, 0.92));
         ok.innerHTML = '<span class="spin"></span> Preparando zoom';
         rec.tiles.lpp = await makeTiles('lpp', id, L);
         if (f.nc) {
-          const C = await decodeImage(f.nc, WORK); rec.nc = true; await put('blobs', await toBlob(C.canvas, 0.92), 'work-nc-' + id);
+          const C = await decodeImage(f.nc, WORK); rec.nc = true; await putBlob('work-nc-' + id, await toBlob(C.canvas, 0.92));
           rec.tiles.nc = await makeTiles('nc', id, C);
         }
-        await put('cortes', rec); closeSheet(); openCorte(id);
+        await saveRec('cortes', rec); closeSheet(); openCorte(id);
       } catch (e) { sheet.lock = false; ok.disabled = false; ok.textContent = 'Crear'; toast('No pude leer la imagen: ' + e.message, 5000); }
     };
   });
@@ -220,7 +408,7 @@ async function openCorte(id) {
   $('#app').innerHTML = `<div class="scope" id="scope"><video id="vid" playsinline muted autoplay></video><canvas id="ov"></canvas>
       <div class="startcam" id="startcam"><div class="box"><span class="spin"></span><p class="note">Cargando el escaneo…</p></div></div>
       <div class="mini hide" id="mini"><canvas id="minic"></canvas></div>
-      <button class="ico rulerb hide" id="rul" title="Regla">${I.ruler}</button>
+      <button class="ico dark rulerb hide" id="rul" title="Regla">${I.ruler}</button>
       <div class="ctrl hide" id="ctrl">
         <div class="row" style="justify-content:space-between;margin-bottom:10px"><span class="status" id="st"><i class="dot"></i><span>—</span></span>
           <button class="chip" id="loc">Ubicar</button></div>
@@ -230,9 +418,9 @@ async function openCorte(id) {
           <button class="mark" id="mark">Marcar</button>
         </div></div></div>
     <div id="layer"></div>
-    <div class="top"><button class="ico" id="bk">${I.back}</button><h2>${esc(c.name)}</h2>
+    <div class="top"><div class="bar" style="padding:6px"><button class="ico" id="bk">${I.back}</button><h2>${esc(c.name)}</h2>
       <div class="tabs"><button class="tab" data-t="scope">Vista</button><button class="tab" data-t="map">Mapa</button><button class="tab" data-t="list">Puntos</button></div>
-      <button class="ico" id="mo">${I.more}</button></div>`;
+      <button class="ico" id="mo">${I.more}</button></div></div>`;
   $('#bk').onclick = home; $('#mo').onclick = corteMenu;
   $$('.tab').forEach(b => b.onclick = () => setTab(b.dataset.t));
   $$('[data-o]').forEach(b => b.onclick = () => setObj(+b.dataset.o));
@@ -248,6 +436,7 @@ async function openCorte(id) {
   S.pts = (await ptsOf(id)).sort((a, b) => a.n - b.n || String(a.name).localeCompare(b.name));
   S.scans = {};
   S.scans.lpp = await loadScan('lpp', id);
+  if (!S.scans.lpp) { toast('El escaneo de este corte aún no está en este dispositivo. Espera a que termine de sincronizar.', 5000); return home(); }
   if (c.nc) S.scans.nc = await loadScan('nc', id);
   if (S.corte !== c) return;
   setTab('scope'); paintChips();
@@ -286,22 +475,22 @@ function corteMenu() {
       <div class="btn wide file">${c.nc ? 'Reemplazar' : 'Agregar'} escaneo en nícoles cruzados<input type="file" accept="image/*" id="fnc"></div>
       ${!c.tiles?.lpp ? `<div class="btn wide file">Zoom nítido: subir el escaneo LPP original<input type="file" accept="image/*" id="forig"></div>` : ''}
       <button class="btn wide danger" id="dl">Eliminar corte</button></div>`, () => {
-    $('#sv').onclick = async () => { c.name = $('#nm').value.trim() || c.name; c.mm = num($('#mm').value); c.stageUnit = $('#su').value.trim() || 'mm'; await put('cortes', c); $('.top h2').textContent = c.name; closeSheet(); toast('Guardado'); };
+    $('#sv').onclick = async () => { c.name = $('#nm').value.trim() || c.name; c.mm = num($('#mm').value); c.stageUnit = $('#su').value.trim() || 'mm'; await saveRec('cortes', c); $('.top h2').textContent = c.name; closeSheet(); toast('Guardado'); };
     $('#cal').onclick = () => { closeSheet(); if (!S.running) return toast('Primero activa la cámara'); calibrate(); };
     $('#exp').onclick = () => { closeSheet(); exportZip(); };
     $('#bak').onclick = () => { closeSheet(); exportBackup(); };
     $('#fnc').onchange = async e => {
       const f = e.target.files[0]; if (!f) return; sheet.lock = true; toast('Procesando…', 20000);
-      const C = await decodeImage(f, WORK); await put('blobs', await toBlob(C.canvas, 0.92), 'work-nc-' + c.id);
+      const C = await decodeImage(f, WORK); await putBlob('work-nc-' + c.id, await toBlob(C.canvas, 0.92));
       await dropTiles('nc', c.id); c.tiles.nc = await makeTiles('nc', c.id, C);
-      c.nc = true; await put('cortes', c); S.scans.nc = await loadScan('nc', c.id); closeSheet(); toast('Escaneo NC listo');
+      c.nc = true; await saveRec('cortes', c); S.scans.nc = await loadScan('nc', c.id); closeSheet(); toast('Escaneo NC listo');
     };
     const fo = $('#forig'); if (fo) fo.onchange = async e => {
       const f = e.target.files[0]; if (!f) return; sheet.lock = true; toast('Preparando zoom nítido…', 30000);
       try {
         const L = await decodeImage(f, 400);
         if (Math.abs(L.ow / L.oh - c.lppW / c.lppH) > 0.01) { sheet.lock = false; return toast('Esa imagen no tiene la misma forma que el escaneo del corte', 4000); }
-        c.tiles.lpp = await makeTiles('lpp', c.id, L); c.lppW = L.ow; c.lppH = L.oh; await put('cortes', c); closeSheet();
+        c.tiles.lpp = await makeTiles('lpp', c.id, L); c.lppW = L.ow; c.lppH = L.oh; await saveRec('cortes', c); closeSheet();
         toast(c.tiles.lpp ? 'Zoom nítido listo' : 'La imagen ya estaba a resolución completa');
       } catch (er) { sheet.lock = false; toast('No pude leer la imagen'); }
     };
@@ -309,9 +498,9 @@ function corteMenu() {
       <div class="sheet-acts"><button class="btn ghost" id="no">Cancelar</button><button class="btn danger" id="si">Eliminar</button></div>`, () => {
       $('#no').onclick = closeSheet;
       $('#si').onclick = async () => {
-        for (const p of S.pts) { await del('puntos', p.id); for (const f of photosOf(p)) await del('blobs', f.key); }
-        await del('blobs', 'work-lpp-' + c.id); await del('blobs', 'work-nc-' + c.id); await dropTiles('lpp', c.id); await dropTiles('nc', c.id);
-        await del('cortes', c.id); closeSheet(); home();
+        for (const p of S.pts) await delRec('puntos', p.id, photosOf(p).map(f => f.key), c.id);
+        await dropTiles('lpp', c.id); await dropTiles('nc', c.id);
+        await delRec('cortes', c.id, ['work-lpp-' + c.id, 'work-nc-' + c.id]); closeSheet(); home();
       };
     });
   });
@@ -327,7 +516,7 @@ async function startScope(src) {
   const v = $('#vid');
   try {
     if (src.camera) {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
       v.srcObject = stream;
     } else { v.src = URL.createObjectURL(src.file); v.loop = true; }
     await v.play();
@@ -414,7 +603,7 @@ function calibFor(o) {
 function saveCalib(r) {
   const W0 = S.scans.lpp.w; S.corte.calib[S.obj] = { s: r.s / W0, a: r.a, mir: r.mir }; S.corte.lastObj = S.obj;
   if (T.gray) { const m = median(T.gray); T.lppRef = T.lppRef ? T.lppRef * 0.8 + m * 0.2 : m; S.corte.lppRef = T.lppRef; }
-  clearTimeout(saveCalib.t); saveCalib.t = setTimeout(() => put('cortes', S.corte), 800);
+  clearTimeout(saveCalib.t); saveCalib.t = setTimeout(() => saveRec('cortes', S.corte), 800);
 }
 const fieldD = p => p.s * N / 0.9;
 async function requestLocate(manual, opts = {}) {
@@ -445,7 +634,7 @@ function setStatus(kind, txt) {
 }
 function setObj(o) {
   if (o === S.obj) return;
-  S.obj = o; paintChips(); S.corte.lastObj = o; put('cortes', S.corte);
+  S.obj = o; paintChips(); S.corte.lastObj = o; saveRec('cortes', S.corte);
   const k = calibFor(o);
   if (!k) return S.running && calibrate();
   if (S.pos) { S.pos.s = k.s; S.pos.a = k.a; }
@@ -546,7 +735,7 @@ function mapView(L, opt) {
   const draw = () => {
     const d = devicePixelRatio || 1, g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0);
     const cw = cv.clientWidth, ch = cv.clientHeight;
-    g.fillStyle = '#0b0e13'; g.fillRect(0, 0, cw, ch); g.imageSmoothingQuality = 'high';
+    g.fillStyle = '#e7e8ec'; g.fillRect(0, 0, cw, ch); g.imageSmoothingQuality = 'high';
     const kind = V.nc && S.scans.nc ? 'nc' : 'lpp', S0 = S.scans[kind];
     g.drawImage(V.k < 0.5 ? S0.thumb : S0.canvas, V.x, V.y, sc.w * V.k, sc.h * V.k);
     // mosaico nítido si estamos muy cerca
@@ -711,17 +900,31 @@ async function capturePhoto() {
   const cx = c ? c.cx : v.videoWidth / 2, cy = c ? c.cy : v.videoHeight / 2;
   const x0 = Math.max(0, cx - h), y0 = Math.max(0, cy - h), w = Math.min(v.videoWidth - x0, 2 * h), hh = Math.min(v.videoHeight - y0, 2 * h);
   const o = document.createElement('canvas'); o.width = Math.round(w); o.height = Math.round(hh);
-  const g = o.getContext('2d'); g.drawImage(v, x0, y0, w, hh, 0, 0, o.width, o.height);
-  if (scaleOK()) {   // barra de escala en la foto
-    const um = umPerVideoPx(), L = niceLen(um * o.width * 0.22), px = L / um, s = o.width / 600;
-    const bx = o.width * 0.70 - px / 2, by = o.height * 0.92;
-    g.lineWidth = 9 * s; g.strokeStyle = '#000c'; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + px, by); g.stroke();
+  o.getContext('2d').drawImage(v, x0, y0, w, hh, 0, 0, o.width, o.height);
+  const um = scaleOK() ? umPerVideoPx() : null, blob = await toBlob(o, 0.93);
+  const sq = await renderPhoto(blob, { um }, 'square');
+  return { blob, um, thumb: scaled(sq, 160).toDataURL('image/jpeg', 0.75) };
+}
+// la foto se guarda con el campo circular completo; se muestra y exporta cuadrada (el cuadrado inscrito) o circular
+async function renderPhoto(blob, meta, fmt) {
+  fmt = fmt || S.fmt;
+  const bm = await bitmapOf(blob), W0 = bm.width, H0 = bm.height, o = document.createElement('canvas'), g = o.getContext('2d');
+  if (fmt === 'square') {
+    const r = Math.min(W0, H0) / 2 / 1.02, side = Math.floor(r * Math.SQRT2 * 0.985);
+    o.width = o.height = side; g.drawImage(bm, (W0 - side) / 2, (H0 - side) / 2, side, side, 0, 0, side, side);
+  } else { o.width = W0; o.height = H0; g.drawImage(bm, 0, 0); }
+  if (meta && meta.um) {
+    const um = meta.um, L = niceLen(um * o.width * 0.25), px = L / um, s = o.width / 600;
+    const bx = fmt === 'square' ? o.width * 0.95 - px : o.width / 2 - px / 2, by = fmt === 'square' ? o.height * 0.94 : o.height * 0.88;
+    g.lineCap = 'butt'; g.lineWidth = 9 * s; g.strokeStyle = '#000c'; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + px, by); g.stroke();
     g.lineWidth = 5 * s; g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + px, by); g.stroke();
     g.font = `800 ${Math.round(20 * s)}px system-ui`; g.textAlign = 'center'; g.lineWidth = 5 * s; g.strokeStyle = '#000c';
     g.strokeText(fmtLen(L), bx + px / 2, by - 12 * s); g.fillStyle = '#fff'; g.fillText(fmtLen(L), bx + px / 2, by - 12 * s);
   }
-  return { blob: await toBlob(o, 0.93), thumb: scaled(o, 120).toDataURL('image/jpeg', 0.7) };
+  bm.close && bm.close();
+  return o;
 }
+const photoURL = async (blob, meta) => blob ? URL.createObjectURL(await toBlob(await renderPhoto(blob, meta), 0.9)) : '';
 const chipRow = (name, opts, sel) => `<div class="chips wrap" data-g="${name}">${opts.map(o => `<button class="chip ${o === sel ? 'on' : ''}" data-v="${esc(o)}" ${name === 'mineral' ? `style="--mc:${MIN[o] || MIN.Otro}"` : ''}>${esc(o)}</button>`).join('')}</div>`;
 function bindChips(root, rec) {
   $$('[data-g]', root).forEach(gr => gr.onclick = e => {
@@ -742,9 +945,9 @@ async function markPoint() {
   const rec = { id: uid(), corte: S.corte.id, n, name: 'P-' + String(n).padStart(2, '0'), note: '', obj: S.obj, mineral: last && last.mineral || '', site: '',
     xf: p.x / sc.w, yf: p.y / sc.h, df: fieldD(p) / sc.w, a: p.a, mir: p.mir, score: ok ? S.score : null, t: Date.now(), thumb: first.thumb, photos: [] };
   sheet.lock = true;
-  const url1 = URL.createObjectURL(first.blob);
+  const url1 = await photoURL(first.blob, first);
   const step2 = () => sheet(`<h3>${firstNc ? 'Foto en nícoles cruzados lista' : 'Foto en luz plana lista'}</h3>
-      <img class="photo" src="${url1}" style="max-height:30vh;object-fit:contain">
+      <img class="photo" src="${url1}" style="max-height:32vh;object-fit:contain">
       ${!ok ? '<p class="note" style="color:var(--amber)">Ojo: la ubicación no está confirmada. Revísala en el mapa.</p>' : ''}
       <p>Ahora ${firstNc ? 'saca el analizador (luz plana)' : 'pon el analizador (nícoles cruzados)'} sin mover la platina y toma la segunda foto.</p>
       <p class="note" id="det"></p>
@@ -754,10 +957,11 @@ async function markPoint() {
     const want = firstNc ? 'lpp' : 'nc';
     const watch = () => { const d = $('#det'); if (!d) return; d.textContent = S.auto && S.mode === want ? '✓ Detecté ' + (want === 'nc' ? 'nícoles cruzados' : 'luz plana') : ''; setTimeout(watch, 300); }; watch();
   });
-  const step3 = () => {
+  const step3 = async () => {
     const lpp = firstNc ? second : first, nc = firstNc ? first : second;
+    const uL = lpp ? await photoURL(lpp.blob, lpp) : '', uN = nc ? await photoURL(nc.blob, nc) : '';
     sheet(`<h3>Guardar punto</h3>
-      <div class="pair"><div><img src="${lpp ? URL.createObjectURL(lpp.blob) : ''}"><div class="cap">Luz plana</div></div><div><img src="${nc ? URL.createObjectURL(nc.blob) : ''}"><div class="cap">Nícoles cruzados</div></div></div>
+      <div class="pair"><div><img src="${uL}"><div class="cap">Luz plana</div></div><div><img src="${uN}"><div class="cap">Nícoles cruzados</div></div></div>
       <label class="f">Mineral</label>${chipRow('mineral', Object.keys(MIN), rec.mineral)}
       <label class="f">Posición en el grano</label>${chipRow('site', SITES, rec.site)}
       <label class="f">Nombre</label><input id="pn" value="${rec.name}">
@@ -767,9 +971,9 @@ async function markPoint() {
       $('#cn').onclick = closeSheet;
       $('#sv').onclick = async () => {
         rec.name = $('#pn').value.trim() || rec.name; rec.note = $('#pt').value.trim();
-        for (const [ph, kind] of [[lpp, 'lpp'], [nc, 'nc']]) if (ph) { const key = `p-${rec.id}-${kind}`; await put('blobs', ph.blob, key); rec.photos.push({ key, kind, obj: rec.obj, t: Date.now() }); }
+        for (const [ph, kind] of [[lpp, 'lpp'], [nc, 'nc']]) if (ph) { const key = `p-${rec.id}-${kind}`; await putBlob(key, ph.blob); rec.photos.push({ key, kind, obj: rec.obj, t: Date.now(), um: ph.um }); }
         rec.thumb = (lpp || nc).thumb;
-        await put('puntos', rec); S.pts.push(rec); closeSheet();
+        await saveRec('puntos', rec); S.pts.push(rec); closeSheet();
         toast(S.mode === 'nc' && !S.auto ? `${rec.name} guardado · vuelve a luz plana para seguir ubicándote` : `${rec.name} guardado`, 3000);
       };
     });
@@ -794,7 +998,7 @@ function traverseSheet(a, b, done) {
         const f = i / (k - 1), x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f;
         const p = { id: uid(), corte: S.corte.id, n: n0, name: base + abc(i), note: $('#nt').value.trim(), obj: S.obj, mineral: rec.mineral, site: i === 0 ? 'Núcleo' : i === k - 1 ? 'Borde' : 'Intermedio',
           xf: x / sc.w, yf: y / sc.h, df: Math.min(0.004, Math.hypot(b.x - a.x, b.y - a.y) / sc.w / k * 0.6), a: S.pos ? S.pos.a : 0, mir: false, score: null, t: Date.now(), traverse: tid, photos: [] };
-        await put('puntos', p); S.pts.push(p);
+        await saveRec('puntos', p); S.pts.push(p);
       }
       closeSheet(); toast(`Perfil ${base} creado con ${k} puntos`); done();
     };
@@ -827,7 +1031,7 @@ const stageOf = (p, A) => A ? A.f(p.xf * S.corte.lppW, p.yf * S.corte.lppH) : nu
 /* ================= LISTA Y DETALLE ================= */
 function listView(L) {
   const A = stageFit();
-  L.innerHTML = `<div class="list">${S.pts.length ? S.pts.map(p => `<button class="pt" data-id="${p.id}">${p.thumb ? `<img src="${p.thumb}" alt="">` : `<span class="noimg" style="--mc:${minColor(p)}">${esc(p.mineral || '·')}</span>`}
+  L.innerHTML = `<div class="list"><h1 class="disp">Puntos</h1>${S.pts.length ? S.pts.map(p => `<button class="pt" data-id="${p.id}">${p.thumb ? `<img src="${p.thumb}" alt="">` : `<span class="noimg" style="--mc:${minColor(p)}">${esc(p.mineral || '·')}</span>`}
       <div><b>${esc(p.name)}</b> <span class="note">${[p.mineral, p.site, p.obj + 'x', photosOf(p).length ? photosOf(p).length + ' foto' + (photosOf(p).length > 1 ? 's' : '') : '', p.res ? 'con análisis' : '', p.ref ? 'referencia' : ''].filter(Boolean).join(' · ')}</span><span class="note">${esc(p.note || '')}</span></div></button>`).join('')
     : '<div class="empty">Todavía no marcas puntos. En la vista del ocular toca "Marcar", o crea un perfil en el mapa.</div>'}
     <div style="display:grid;gap:8px;margin-top:8px">
@@ -840,7 +1044,7 @@ function listView(L) {
 }
 async function pointDetail(p) {
   const ph = photosOf(p), urls = [];
-  for (const f of ph) { const b = await get('blobs', f.key); urls.push(b ? URL.createObjectURL(b) : ''); }
+  for (const f of ph) { const b = await get('blobs', f.key); urls.push(await photoURL(b, f)); }
   const sc = S.scans.lpp, d = p.df * sc.w, half = Math.max(d * 1.6, sc.w * 0.02);
   const cut = document.createElement('canvas'); cut.width = cut.height = 260;
   const g = cut.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 260, 260);
@@ -866,24 +1070,24 @@ async function pointDetail(p) {
     $$('.gal img', s).forEach(im => im.onclick = () => { const w = window.open(); if (w) w.document.write(`<body style="margin:0;background:#000"><img src="${im.src}" style="width:100%">`); });
     $$('[data-del]', s).forEach(b => b.onclick = async () => {
       if (b.dataset.c !== '1') { b.dataset.c = '1'; b.textContent = '¿seguro?'; return; }
-      const f = ph[+b.dataset.del]; p.photos = ph.filter(x => x !== f); await del('blobs', f.key);
-      if (!p.photos.length) p.thumb = ''; await put('puntos', p); pointDetail(p);
+      const f = ph[+b.dataset.del]; p.photos = ph.filter(x => x !== f); await delBlob(f.key);
+      if (!p.photos.length) p.thumb = ''; await saveRec('puntos', p); pointDetail(p);
     });
     $$('[data-add]', s).forEach(b => b.onclick = async () => {
       const shot = await capturePhoto(), kind = b.dataset.add, key = `p-${p.id}-${kind}-${uid()}`;
-      await put('blobs', shot.blob, key); p.photos = [...ph, { key, kind, obj: S.obj, t: Date.now() }];
-      if (!p.thumb) p.thumb = shot.thumb; await put('puntos', p); toast('Foto agregada'); pointDetail(p);
+      await putBlob(key, shot.blob); p.photos = [...ph, { key, kind, obj: S.obj, t: Date.now(), um: shot.um }];
+      if (!p.thumb) p.thumb = shot.thumb; await saveRec('puntos', p); toast('Foto agregada'); pointDetail(p);
     });
     $('#sv').onclick = async () => {
       p.name = $('#pn').value.trim() || p.name; p.note = $('#pt').value.trim(); p.mineral = rec.mineral; p.site = rec.site;
       const rx = num($('#rx').value), ry = num($('#ry').value); p.ref = rx != null && ry != null ? { x: rx, y: ry } : null;
       if (!p.photos) p.photos = ph;
-      await put('puntos', p); closeSheet(); if (S.tab === 'list') setTab('list');
+      await saveRec('puntos', p); closeSheet(); if (S.tab === 'list') setTab('list');
       const A2 = stageFit(); if (p.ref) toast(A2 ? `Microsonda lista (${A2.n} referencias)` : refPts().length >= 3 ? 'Las referencias están casi en línea: agrega una fuera de esa línea' : `Referencia guardada · faltan ${3 - refPts().length}`, 3500);
     };
     $('#dl').onclick = async () => {
       if ($('#dl').dataset.c !== '1') { $('#dl').dataset.c = '1'; $('#dl').textContent = '¿Seguro? Toca otra vez'; return; }
-      await del('puntos', p.id); for (const f of ph) await del('blobs', f.key);
+      await delRec('puntos', p.id, ph.map(f => f.key), p.corte);
       S.pts = S.pts.filter(q => q.id !== p.id); closeSheet(); setTab(S.tab);
     };
   });
@@ -921,9 +1125,9 @@ async function importResults(file) {
   for (const r of body) {
     const p = matchOf(r[best]); if (!p) continue;
     p.res = {}; for (const j of numCols) if (isNum(r[j])) p.res[head[j] || `col${j + 1}`] = num(r[j]);
-    await put('puntos', p); n++;
+    await saveRec('puntos', p); n++;
   }
-  S.corte.resCols = numCols.map(j => head[j] || `col${j + 1}`); await put('cortes', S.corte);
+  S.corte.resCols = numCols.map(j => head[j] || `col${j + 1}`); await saveRec('cortes', S.corte);
   toast(`${n} de ${body.length} análisis unidos a puntos · ${numCols.length} columnas`, 4500);
   setTab(S.tab);
 }
@@ -979,7 +1183,7 @@ async function exportZip() {
   const tnames = {}; for (const p of S.pts) if (p.traverse) tnames[p.traverse] = tnames[p.traverse] || p.name.replace(/[a-z]+\d*$/, '');
   for (const p of S.pts) {
     const nm = safe(p.name), fl = [];
-    for (const f of photosOf(p)) { const b = await get('blobs', f.key); if (!b) continue; let fn = `fotos/${nm}_${f.kind.toUpperCase()}.jpg`, i = 2; while (files.some(x => x.name === fn)) fn = `fotos/${nm}_${f.kind.toUpperCase()}_${i++}.jpg`; files.push({ name: fn, data: await bytes(b) }); fl.push(fn); }
+    for (const f of photosOf(p)) { const b = await get('blobs', f.key); if (!b) continue; let fn = `fotos/${nm}_${f.kind.toUpperCase()}.jpg`, i = 2; while (files.some(x => x.name === fn)) fn = `fotos/${nm}_${f.kind.toUpperCase()}_${i++}.jpg`; files.push({ name: fn, data: await bytes(await toBlob(await renderPhoto(b, f), 0.93)) }); fl.push(fn); }
     const st = stageOf(p, A);
     rows.push([p.name, p.mineral || '', p.site || '', p.note || '', p.obj + 'x', Math.round(p.xf * c.lppW), Math.round(p.yf * c.lppH), Math.round(p.df * c.lppW),
       c.mm ? (p.xf * c.mm).toFixed(3) : '', c.mm ? (p.yf * c.lppH / c.lppW * c.mm).toFixed(3) : '', st ? st[0].toFixed(4) : '', st ? st[1].toFixed(4) : '',
@@ -988,6 +1192,24 @@ async function exportZip() {
   }
   const csv = '\ufeff' + rows.map(r => r.map(v => /[",;\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n');
   files.unshift({ name: 'puntos.csv', data: new TextEncoder().encode(csv) });
+  const leeme = [`ThinMap · ${c.name}`, `Exportado: ${new Date().toLocaleString('es-CL')}`, '',
+    'puntos.csv          Tabla con un punto por fila (se abre en Excel o PyGeoChem).',
+    'mapa_puntos.jpg     Escaneo del corte en luz plana con todos los puntos y sus nombres.',
+    `fotos/              Fotos de cada punto (${S.fmt === 'square' ? 'cuadradas: el cuadrado inscrito en el campo del ocular' : 'circulares: el campo completo del ocular'}), con barra de escala si el corte tiene su ancho en mm.`,
+    '                    Nombre: <punto>_LPP.jpg (luz plana), _NC.jpg (nícoles cruzados), _EXT.jpg (extinción), _OTRA.jpg.', '',
+    'Columnas de puntos.csv',
+    '  punto, mineral, posicion, nota, objetivo',
+    `  x_px, y_px            Posición en el escaneo original (${c.lppW} × ${c.lppH} px), desde la esquina superior izquierda.`,
+    '  diametro_campo_px     Diámetro del campo del ocular, en px del escaneo.',
+    '  x_mm, y_mm            Lo mismo en milímetros (si el corte tiene su ancho en mm).',
+    `  microsonda_x/y        Coordenadas en la platina de la microsonda (${u}), calculadas con las referencias.`,
+    '  referencia            X ; Y que anotaste en los puntos usados como referencia.',
+    '  perfil                Perfil al que pertenece el punto (P-02a, P-02b… forman el perfil P-02).',
+    '  rotacion_grados       Giro entre la cámara y el escaneo.',
+    '  coincidencia          Calidad de la ubicación (0 a 1; la app solo acepta desde 0,62; vacío = sin confirmar).',
+    '  fecha, fotos          Cuándo se marcó y qué fotos tiene.',
+    ...(cols.length ? [`  ${cols.join(', ')}    Resultados importados de la microsonda.`] : []), ''].join('\r\n');
+  files.splice(1, 0, { name: 'LEEME.txt', data: new TextEncoder().encode(leeme) });
   const m = scaled(sc.canvas, 3072), g = m.getContext('2d');
   const ec = S.pts.map(p => ({ x: p.xf * m.width, y: p.yf * m.height, r: Math.max(m.width / (p.traverse ? 300 : 120), p.df * m.width / 2), label: p.name + (p.mineral ? ' ' + p.mineral : ''), col: minColor(p) }));
   for (const q of ec) ring(g, q.x, q.y, q.r, q.col, Math.max(3, m.width / 450));
@@ -1012,14 +1234,21 @@ async function importBackup(file) {
     const c = { ...meta.corte, id, created: Date.now() };
     if ((await all('cortes')).some(x => x.name === c.name)) c.name += ' (copia)';
     for (const [name, data] of Object.entries(z)) if (name.startsWith('blobs/')) {
-      const k = name.slice(6).replace(/\.jpg$/, ''); await put('blobs', new Blob([data], { type: 'image/jpeg' }), rk(k));
+      const k = name.slice(6).replace(/\.jpg$/, ''); await putBlob(rk(k), new Blob([data], { type: 'image/jpeg' }));
     }
-    for (const p of meta.puntos) { const np = { ...p, corte: id, id: pmap[p.id] }; np.photos = photosOf(p).map(f => ({ ...f, key: rk(f.key) })); await put('puntos', np); }
-    await put('cortes', c); $('#toast').hidden = true; toast(`"${c.name}" importado con ${meta.puntos.length} puntos`); home();
+    for (const p of meta.puntos) { const np = { ...p, corte: id, id: pmap[p.id] }; np.photos = photosOf(p).map(f => ({ ...f, key: rk(f.key) })); await saveRec('puntos', np); }
+    await saveRec('cortes', c); $('#toast').hidden = true; toast(`"${c.name}" importado con ${meta.puntos.length} puntos`); home();
   } catch (e) { toast('No pude abrir el respaldo: ' + e.message, 5000); }
 }
 
 /* ---------- inicio ---------- */
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && S.running && !wake) { try { wake = await navigator.wakeLock?.request('screen'); } catch (e) { } } });
-home();
+async function boot() {
+  try { S.user = Cloud ? await Cloud.user() : null; } catch (e) { S.user = null; }
+  const mode = LS.get('tm-mode', null);
+  if (S.user) { home(); syncNow(); }
+  else if (mode === 'local' || (await all('cortes')).length) home();
+  else welcome();
+}
+boot();
