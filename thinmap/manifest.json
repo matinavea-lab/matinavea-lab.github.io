@@ -1,2 +1,0 @@
-{"name":"ThinMap","short_name":"ThinMap","description":"Ubica la vista del microscopio sobre el corte transparente escaneado y marca puntos de análisis.","start_url":"./","scope":"./","display":"standalone","background_color":"#e7e8ec","theme_color":"#e7e8ec","lang":"es",
-"icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
