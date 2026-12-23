@@ -179,3 +179,37 @@ revoke all on function public.sigma_transfer_put(text, text) from public;
 revoke all on function public.sigma_transfer_get(text) from public;
 grant execute on function public.sigma_transfer_put(text, text) to anon, authenticated;
 grant execute on function public.sigma_transfer_get(text) to anon, authenticated;
+
+-- Sigma Fit: sugerencias de ejercicios que faltan (se puede correr más de una vez)
+create table if not exists public.sigma_suggestions (
+  id bigint generated always as identity primary key,
+  name text not null check (length(name) between 3 and 80),
+  muscle text not null default '' check (length(muscle) <= 20),
+  note text not null default '' check (length(note) <= 300),
+  user_id uuid,
+  created_at timestamptz not null default now()
+);
+alter table public.sigma_suggestions enable row level security;
+revoke all on public.sigma_suggestions from anon, authenticated;
+
+-- quiénes reciben el aviso (tú). Ver el paso 2 abajo.
+create table if not exists public.sigma_admins (user_id uuid primary key);
+alter table public.sigma_admins enable row level security;
+revoke all on public.sigma_admins from anon, authenticated;
+
+create or replace function public.sigma_suggest(sname text, smuscle text, snote text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if (select count(*) from sigma_suggestions where created_at > now() - interval '1 day') >= 100 then
+    raise exception 'Demasiadas sugerencias por hoy, intenta mañana';
+  end if;
+  insert into sigma_suggestions(name, muscle, note, user_id) values (left(trim(sname), 80), left(coalesce(smuscle, ''), 20), left(coalesce(snote, ''), 300), auth.uid());
+  insert into scheduled_pushes(user_id, app, send_at, title, body, tag)
+    select a.user_id, 'sigma', now(), 'Sugerencia de ejercicio', left('“' || trim(sname) || '”' || case when coalesce(smuscle, '') <> '' then ' · ' || smuscle else '' end, 200), 'sigma-sug'
+    from sigma_admins a;
+end $$;
+revoke all on function public.sigma_suggest(text, text, text) from public;
+grant execute on function public.sigma_suggest(text, text, text) to anon, authenticated;
+
+-- PASO 2 (solo una vez): agrégate como administrador. Cambia el correo por el tuyo y corre esta línea:
+-- insert into public.sigma_admins select id from auth.users where email = 'TU_CORREO@ejemplo.com' on conflict do nothing;

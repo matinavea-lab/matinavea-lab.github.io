@@ -3,6 +3,12 @@
   const APP = 'Novedades de Sigma Fit';
   const SEEN = 'sigma-news-seen';
   const NEWS = [
+    { id: '2026-12-23b', title: 'Dibujos propios de cada ejercicio', items: [
+      ['Monitos animados', 'Los 128 ejercicios tienen ahora un dibujo del mismo estilo que muestra el movimiento, con la parte que trabaja en verde.'],
+      ['Mapa muscular', 'Toca un ejercicio para ver qué músculos trabaja, de frente y de espalda: el principal en verde fuerte y los secundarios en verde suave.'],
+      ['Explorar ejercicios', 'Al final de Entreno puedes ver todos los ejercicios, buscarlos y filtrarlos por zona, sin crear una rutina.'],
+      ['¿Falta alguno?', 'Desde el explorador puedes sugerir un ejercicio que no esté y lo agregamos.'],
+    ] },
     { id: '2026-12-23', title: 'Entrenar más cómodo', items: [
       ['Avance de la rutina', 'Arriba de tu sesión, una barra con el % de series hechas.'],
       ['Tipo de serie', 'Toca el número de cada serie para marcarla: σ de trabajo, C calentamiento, D dropset o F al fallo. El calentamiento no suma a tu volumen ni a tus récords.'],

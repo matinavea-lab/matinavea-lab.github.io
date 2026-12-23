@@ -426,7 +426,22 @@
   // =====================================================================
   // ---------- Entreno ----------
   // =====================================================================
-  let histFilter = 'all';
+  let histFilter = 'all', xpQ = '', xpG = '';
+  // sugerir un ejercicio que falta: queda guardado y le llega un aviso al administrador
+  function openSuggest() {
+    openSheet(`<div class="sheet-head"><h2>Sugerir un ejercicio</h2></div>
+      <label class="field"><span>Nombre del ejercicio</span><input id="sg-name" maxlength="80" placeholder="Ej.: remo Gironda"></label>
+      <label class="field"><span>Zona</span><select id="sg-mus" class="select">${D.MUSCLES.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></label>
+      <label class="field"><span>Comentario (opcional)</span><textarea id="sg-note" maxlength="300" placeholder="Máquina que usas, cómo se hace…"></textarea></label>
+      <button class="btn primary block" id="sg-ok">Enviar sugerencia</button>`, (b) => {
+      $('#sg-ok', b).addEventListener('click', async () => {
+        const name = $('#sg-name', b).value.trim(); if (name.length < 3) { toast('Escribe el nombre del ejercicio'); return; }
+        const btn = $('#sg-ok', b); btn.disabled = true;
+        try { if (!api || !api.suggestExercise) throw new Error('Sin conexión'); await api.suggestExercise(name, $('#sg-mus', b).value, $('#sg-note', b).value.trim()); closeSheet(); toast('¡Gracias! Recibimos tu sugerencia'); }
+        catch (e) { btn.disabled = false; toast(errText(e)); }
+      });
+    });
+  }
   function renderTrain() {
     const ss = finished().map((x) => ({ t: 'gym', d: x.date, at: x.start, x }));
     const as = state.activities.map((x) => ({ t: 'act', d: x.date, at: x.start || 0, x }));
@@ -439,11 +454,25 @@
       <div class="sec"><h3>Historial</h3><span class="small muted">${ss.length + as.length} registros</span></div>
       <div class="seg" id="t-hf">${[['all', 'Todo'], ['gym', 'Gym'], ['act', 'Deportes']].map(([v, n]) => `<button data-v="${v}" class="${histFilter === v ? 'on' : ''}">${n}</button>`).join('')}</div>
       <div class="card list" style="margin-top:10px">${all.length ? all.slice(0, 30).map((h) => h.t === 'act' ? activityRow(h.x) : swipeRow('sessions', h.x.id, `<div class="list-row tap" data-sess="${h.x.id}"><span class="act-thumb emo">🏋️</span><div class="grow"><b>${esc(h.x.name)}${(h.x.prs || []).length ? `<span class="pr-badge">${h.x.prs.length} récord${h.x.prs.length > 1 ? 's' : ''}</span>` : ''}</b><span>${fmtDay(h.x.date, { weekday: 'short', day: 'numeric', month: 'short' })} · ${mins(h.x.end - h.x.start)} · ${sessionSets(h.x)} series</span></div><div class="end num">${fmt(sessionVolume(h.x))} kg</div></div>`)).join('') : '<p class="empty">Tus entrenamientos y deportes terminados aparecerán aquí.</p>'}</div>
-      ${all.length ? '<p class="note">Toca un registro para ver el detalle, o deslízalo hacia la izquierda para eliminarlo.</p>' : ''}`;
+      ${all.length ? '<p class="note">Toca un registro para ver el detalle, o deslízalo hacia la izquierda para eliminarlo.</p>' : ''}
+      <div class="sec"><h3>Explorar ejercicios</h3><span class="small muted">${D.EX.length} ejercicios</span></div>
+      <input class="search" id="xp-q" placeholder="Buscar ejercicio" value="${esc(xpQ)}" autocomplete="off">
+      <div class="chips xp-chips" id="xp-g">${[['', 'Todos']].concat(D.MUSCLES).map(([v, n]) => `<button data-v="${v}" class="chip ${xpG === v ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <div class="card list" id="xp-list" style="margin-top:10px"></div>
+      <div class="xp-miss"><b>¿Falta algún ejercicio?</b><span>Cuéntanos cuál y lo agregamos.</span><button class="btn sm" id="xp-suggest">Sugerir un ejercicio</button></div>`;
     const rs = $('#t-resume'); if (rs) rs.addEventListener('click', showSession);
     $('#t-new').addEventListener('click', openNewRoutine);
     $('#t-act').addEventListener('click', openNewActivity);
     $('#t-free').addEventListener('click', () => (state.active ? showSession() : startSession(null)));
+    const xpRender = () => {
+      const q = xpQ.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const items = D.EX.filter((e) => (!xpG || e.muscle === xpG) && (!q || e.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q)));
+      $('#xp-list').innerHTML = items.length ? items.map((e) => `<div class="list-row tap" data-exinfo="${e.id}">${thumbHtml(e.id)}<div class="grow"><b>${esc(e.name)}</b><span>${muscleName(e.muscle)} · ${esc(e.equip)}</span></div></div>`).join('') : '<p class="empty">No encontramos ese ejercicio. Sugiérelo abajo y lo agregamos.</p>';
+    };
+    xpRender();
+    $('#xp-q').addEventListener('input', (e) => { xpQ = e.target.value; xpRender(); });
+    $('#xp-g').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; xpG = b.dataset.v; $$('#xp-g button').forEach((x) => x.classList.toggle('on', x === b)); xpRender(); });
+    $('#xp-suggest').addEventListener('click', openSuggest);
     $('#t-hf').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; histFilter = b.dataset.v; renderTrain(); });
     bindRoutineRows($('#tab-train'));
     $$('[data-act]', $('#tab-train')).forEach((x) => x.addEventListener('click', () => openActivity(x.dataset.act)));
@@ -1283,19 +1312,18 @@
   }
 
   // =====================================================================
-  // ---------- Fotos de ejercicios (wger.de, CC BY-SA) ----------
+  // ---------- Dibujos de ejercicios: monito propio + mapa muscular ----------
   // =====================================================================
-  const IMG = window.SIGMA_IMG || { base: '', ex: {} };
-  const exThumb = (id) => (IMG.ex[id] ? IMG.base + IMG.ex[id].t : '');
+  const FIG = window.SIGMA_FIG || { has: () => false, svg: () => '' }, MUS = window.SIGMA_MUS;
   function thumbHtml(id, cls = 'ex-thumb') {
-    const u = exThumb(id), ex = exById(id);
-    return u ? `<img class="${cls}" src="${u}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'${cls} ph',textContent:'${esc(muscleName(ex.muscle)).charAt(0)}'}))">`
-      : `<span class="${cls} ph">${esc(muscleName(ex.muscle)).charAt(0)}</span>`;
+    const ex = exById(id);
+    return FIG.has(id) ? `<span class="${cls} fxw">${FIG.svg(id, { still: 1, label: ex.name })}</span>` : `<span class="${cls} ph">${esc(muscleName(ex.muscle)).charAt(0)}</span>`;
   }
   function openExercise(id) {
-    const ex = exById(id), im = IMG.ex[id];
+    const ex = exById(id), mt = MUS ? MUS.text(id, ex.muscle) : { p: [], s: [] };
     openSheet(`<div class="sheet-head"><h2>${esc(ex.name)}</h2></div><p class="muted small">${muscleName(ex.muscle)} · ${esc(ex.equip || 'propio')}</p>
-      ${im ? `<div class="ex-gallery">${im.i.map((f) => `<img src="${IMG.base + f}" alt="${esc(ex.name)}" loading="lazy">`).join('')}</div><p class="note">Imagen: ${im.a ? esc(im.a) + ' · ' : ''}wger.de · licencia CC BY-SA</p>` : '<p class="empty">Este ejercicio aún no tiene imagen de referencia.</p>'}`);
+      <div class="exfig-box"><div class="exfig-anim">${FIG.svg(id, { label: ex.name })}</div><div class="exfig-map">${MUS ? MUS.svg(id, ex.muscle) : ''}</div></div>
+      <div class="mm-leg"><span><i></i>Principal: ${esc(mt.p.join(', ') || muscleName(ex.muscle))}</span>${mt.s.length ? `<span><i class="s"></i>Secundarios: ${esc(mt.s.join(', '))}</span>` : ''}</div>`);
   }
   document.addEventListener('click', (e) => { const t = e.target.closest('[data-exinfo]'); if (t) { e.stopPropagation(); openExercise(t.dataset.exinfo); } }, true);
 
@@ -2006,6 +2034,7 @@
       async countCopy(pid) { await c.rpc('count_copy', { pid }); },
       async deleteAccount() { chk(await c.rpc('delete_account')); await c.auth.signOut(); },
       async notify(body) { await c.functions.invoke(CFG.notifyFunction || 'notify', { body }); },
+      async suggestExercise(name, muscle, note) { chk(await c.rpc('sigma_suggest', { sname: name, smuscle: muscle, snote: note || '' })); },
       async savePush(sub) { chk(await c.from('push_subscriptions').upsert({ user_id: user.id, app: 'sigma', ...sub }, { onConflict: 'endpoint' })); },
       async deletePush(endpoint) { await c.from('push_subscriptions').delete().eq('endpoint', endpoint); },
     };

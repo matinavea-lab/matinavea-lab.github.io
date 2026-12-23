@@ -789,3 +789,35 @@ h2.grp + .sec, h2.grp + .card { margin-top: 10px; }
 .rcard .btn { margin-top: 10px; width: 100%; }
 .rcard.is-next { border-color: color-mix(in srgb, var(--c-train, var(--accent)) 45%, transparent); }
 #tab-home .rcard { --accent: var(--c-train); --on-accent: var(--on-train); }
+
+/* ---------- monitos de ejercicios y mapa muscular ---------- */
+.fx { display: block; width: 100%; height: 100%; stroke: none; }
+.fx path, .fx circle { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.fx-b { stroke: var(--text); stroke-width: 6; }
+.fx-t { stroke-width: 8.5; }
+.fx-far { stroke: var(--muted); }
+.fx-hi { stroke: var(--c-train, #3EDC97); stroke-width: 6.5; }
+.fx-hi.fx-far { opacity: .55; }
+.fx-head { fill: var(--text) !important; stroke: none; }
+.fx-eq { stroke: var(--faint); stroke-width: 4; }
+.fx-cab { stroke: var(--faint); stroke-width: 1.6; }
+.fx-tool { fill: var(--surface-2) !important; stroke: var(--faint); stroke-width: 3; }
+.fx-floor { stroke: var(--line); stroke-width: 2; }
+.ex-thumb.fxw { display: inline-block; background: var(--surface-2); padding: 2px; box-sizing: border-box; }
+.ex-thumb.fxw .fx-floor { display: none; }
+.exfig-box { display: grid; grid-template-columns: 1.15fr 1fr; gap: 10px; align-items: center; background: var(--surface-2); border-radius: 18px; padding: 12px; margin-top: 10px; }
+.exfig-anim { aspect-ratio: 1; }
+.mm { width: 100%; height: auto; display: block; stroke: none; }
+.mm * { stroke: none; }
+.mm-n { fill: #2F3633; } :root[data-theme="light"] .mm-n { fill: #D9DEDB; } .mm-p { fill: var(--c-train, #3EDC97); } .mm-s { fill: var(--c-train, #3EDC97); fill-opacity: .4; }
+.mm-l { fill: var(--muted); font-size: 8px; text-anchor: middle; }
+.mm-leg { display: grid; gap: 4px; margin-top: 10px; font-size: 14px; color: var(--muted); }
+.mm-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--c-train, #3EDC97); margin-right: 6px; vertical-align: -1px; }
+.mm-leg i.s { opacity: .4; }
+.xp-chips { margin-top: 10px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.xp-chips::-webkit-scrollbar { display: none; }
+.xp-chips button { flex: none; }
+#xp-list { max-height: 520px; overflow-y: auto; }
+.xp-miss { display: grid; justify-items: center; gap: 4px; text-align: center; margin: 18px 0 8px; padding: 18px; border: 1px dashed var(--line); border-radius: 18px; }
+.xp-miss span { font-size: 14px; color: var(--muted); }
+.xp-miss .btn { margin-top: 8px; }
