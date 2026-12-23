@@ -22,6 +22,7 @@
   const shortDay = (k) => parseKey(k).toLocaleDateString('es-CL', { day: 'numeric', month: 'short' });
   const mins = (ms) => { const m = Math.round(ms / 60000); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${pad(m % 60)} min`; };
   const clock = (s) => `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}`;
+  const clockL = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${pad(Math.floor((s % 3600) / 60))} min` : clock(s));
 
   // ---------- Estado ----------
   // Las actualizaciones solo agregan campos: lo que ya registraste nunca se borra.
@@ -33,7 +34,7 @@
     routines: [], plan: [], sessions: [], active: null,
     body: [], foodLog: [], water: {}, customFoods: [], customEx: [],
     goals: { weight: null, weeks: 0, weeksStart: '' }, achievements: {}, activities: [], wellness: {}, savedRecipes: [],
-    deleted: {}, meta: { updatedAt: 0, lastSync: 0, owner: null },
+    exNotes: {}, deleted: {}, meta: { updatedAt: 0, lastSync: 0, owner: null },
   });
   function migrate(p) {
     const d = defaults();
@@ -83,6 +84,7 @@
   sheet.addEventListener('close', () => { const f = sheetClose; sheetClose = null; if (f) f(); });
   const ICON = {
     check: '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+    note: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="12" height="16" rx="2"/><path d="M8 8h6M8 11.5h6M8 15h3"/><path d="M14.5 19.5l5.2-5.2a1.4 1.4 0 0 0-2-2l-5.2 5.2-.6 2.6z"/></svg>',
     dots: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>',
     up: '<svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg>',
     down: '<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>',
@@ -371,6 +373,7 @@
     sesiones: ['Sesiones', 'Entrenamientos de gym terminados en el mes. La flecha compara con el mes anterior completo.'],
     volumen: ['Volumen', 'Todo el peso que moviste: kilos × repeticiones de cada serie, sumado. Sirve para ver si estás entrenando más o menos que el mes anterior; no mide fuerza por sí solo.'],
     records: ['Récords', 'Veces que superaste tu mejor marca estimada (1RM) en un ejercicio durante el mes.'],
+    rutinas: ['Mis rutinas', 'Elige una rutina y mira cómo cambia cada vez que la haces: Series (cuántas series terminaste), Kilos (volumen: peso × repeticiones de todas las series de trabajo) o Duración (cuánto te tomó la rutina, de principio a fin).'],
     avance: ['Tu avance', 'Ejercicios: tu fuerza estimada (1RM, el máximo que podrías levantar una vez) en cada sesión, calculada con tu mejor serie. Peso corporal: tu tendencia; lo ideal es pesarte una vez por semana a la misma hora.'],
     logros: ['Logros', 'Se desbloquean solos al cumplir hitos: sesiones, semanas seguidas cumpliendo tu meta, récords, deportes y más.'],
   };
@@ -620,7 +623,7 @@
     $('#session').classList.remove('hidden'); document.body.classList.add('locked');
     renderSession();
     clearInterval(clockT);
-    clockT = setInterval(() => { if (state.active) $('#ses-clock').textContent = clock((Date.now() - state.active.start) / 1000); }, 1000);
+    clockT = setInterval(() => { if (state.active) $('#ses-clock').textContent = clockL((Date.now() - state.active.start) / 1000); }, 1000);
   }
   function hideSession() { $('#session').classList.add('hidden'); document.body.classList.remove('locked'); clearInterval(clockT); render(); }
   $('#ses-min').addEventListener('click', hideSession);
@@ -628,17 +631,33 @@
     const ex = exById(item.ex), last = lastFor(item.ex);
     return last ? `Última vez (${shortDay(last.session.date)}): ${last.sets.map((s) => setLabel(ex, s)).join(', ')}` : 'Primera vez con este ejercicio';
   }
+  // nota de un ejercicio (por ejemplo, otra máquina u otro gimnasio); queda para las próximas veces
+  const exNote = (id) => { const n = state.exNotes && state.exNotes[id]; return n && n.t ? n.t : ''; };
+  function openExNote(id, after) {
+    const ex = exById(id), n = (state.exNotes || {})[id];
+    openSheet(`<div class="sheet-head"><h2>Nota · ${esc(ex.name)}</h2></div>
+      <p class="small muted">Queda guardada para este ejercicio y la verás cada vez que lo hagas.</p>
+      <label class="field"><span>Nota</span><textarea id="xn-t" rows="4" maxlength="400" placeholder="Ej: en el gym nuevo uso la máquina del fondo, asiento en 4">${esc(n && n.t || '')}</textarea></label>
+      ${n && n.t ? `<p class="small muted">Última edición: ${fmtDay(dayKey(new Date(n.u)), { day: 'numeric', month: 'short', year: 'numeric' })}</p>` : ''}
+      <div class="row-btns" style="margin-top:10px">${n && n.t ? '<button class="btn danger" id="xn-del">Borrar nota</button>' : ''}<button class="btn primary" id="xn-ok">Guardar</button></div>`, (b) => {
+      const put = (t) => { state.exNotes = state.exNotes || {}; state.exNotes[id] = { t, u: Date.now() }; save(); closeSheet(); if (after) after(); };
+      $('#xn-ok', b).addEventListener('click', () => { const t = $('#xn-t', b).value.trim(); put(t); toast(t ? 'Nota guardada' : 'Nota borrada'); });
+      const d = $('#xn-del', b); if (d) d.addEventListener('click', () => { put(''); toast('Nota borrada'); });
+      setTimeout(() => $('#xn-t', b).focus(), 250);
+    });
+  }
   function renderSession() {
     const a = state.active; if (!a) return;
     $('#ses-name').textContent = a.name;
-    $('#ses-clock').textContent = clock((Date.now() - a.start) / 1000);
+    $('#ses-clock').textContent = clockL((Date.now() - a.start) / 1000);
+    const curI = a.items.findIndex((x) => x.sets.some((y) => !y.done));
     $('#ses-body').innerHTML = a.items.map((it, i) => {
-      const ex = exById(it.ex), last = lastFor(it.ex), hint = overloadHint(it);
+      const ex = exById(it.ex), last = lastFor(it.ex), hint = overloadHint(it), note = exNote(it.ex);
       const cols = ex.type === 'tiempo' ? ['', 'Min'] : ex.type === 'corporal' ? ['+kg', 'Reps'] : ['kg', 'Reps'];
       const nDone = it.sets.filter((x) => x.done).length;
       let wn = 0;
-      return `<div class="ex-card ${nDone === it.sets.length && nDone ? 'all-done' : ''}" data-item="${i}"><div class="ex-head"><span data-exinfo="${it.ex}">${thumbHtml(it.ex)}</span><div class="grow"><b>${esc(ex.name)}</b><span class="ex-meta">${[it.reps ? `${esc(it.reps)} ${ex.type === 'tiempo' ? 'min' : 'reps'}` : '', it.rest ? `${it.rest} s` : '', `${nDone}/${it.sets.length}`].filter(Boolean).join(' · ')}</span>
-        ${hint ? `<span class="hint">${esc(hint)}</span>` : ''}</div><button class="ic-btn" data-exmenu="${i}" aria-label="Opciones">${ICON.dots}</button></div>
+      return `<div class="ex-card ${nDone === it.sets.length && nDone ? 'all-done' : ''} ${i === curI ? 'current' : ''}" data-item="${i}"><div class="ex-head"><span data-exinfo="${it.ex}">${thumbHtml(it.ex)}</span><div class="grow"><b>${esc(ex.name)}</b><span class="ex-meta">${[it.reps ? `${esc(it.reps)} ${ex.type === 'tiempo' ? 'min' : 'reps'}` : '', it.rest ? `${it.rest} s` : '', `${nDone}/${it.sets.length}`].filter(Boolean).join(' · ')}</span>
+        ${hint ? `<span class="hint">${esc(hint)}</span>` : ''}${note ? `<span class="ex-note">${esc(note)}</span>` : ''}</div><button class="ic-btn note-btn ${note ? 'has' : ''}" data-exnote="${i}" aria-label="${note ? 'Ver o editar la nota' : 'Agregar una nota'} de ${esc(ex.name)}">${ICON.note}</button><button class="ic-btn" data-exmenu="${i}" aria-label="Opciones">${ICON.dots}</button></div>
         <table class="sets"><thead><tr><th>Serie</th><th>Anterior</th>${cols[0] ? `<th>${cols[0]}</th>` : ''}<th>${cols[1]}</th><th></th></tr></thead><tbody>
         ${it.sets.map((s, j) => { const pv = last && last.sets[j]; const st = SET_T.find((x) => x[0] === (s.t || '')) || SET_T[0]; const lbl = st[0] === '' ? `σ<small>${++wn}</small>` : st[1]; return `<tr class="${s.done ? 'done' : ''}"><td class="n"><button class="stype t-${st[0] || 'w'}" data-stype="${i}:${j}" aria-label="${st[2]} · toca para cambiar el tipo">${lbl}</button></td><td class="prev">${pv ? esc(setLabel(ex, pv)) : '—'}</td>
           ${cols[0] ? `<td><input inputmode="decimal" data-w="${i}:${j}" value="${s.w === '' ? '' : s.w}" placeholder="${pv && pv.w ? fmt(pv.w, 1) : ex.type === 'corporal' ? '0' : ''}" aria-label="Peso serie ${j + 1}"></td>` : ''}
@@ -677,10 +696,13 @@
       save(); sesProgress();
       const card = b.closest('.ex-card'), nd = it.sets.filter((x) => x.done).length;
       card.classList.toggle('all-done', nd === it.sets.length);
+      const ci = a.items.findIndex((x) => x.sets.some((y) => !y.done));
+      $$('.ex-card', body).forEach((c) => c.classList.toggle('current', +c.dataset.item === ci));
       const meta = $('.ex-meta', card); if (meta) meta.textContent = meta.textContent.replace(/\d+\/\d+$/, `${nd}/${it.sets.length}`);
     }));
     $$('[data-addset]', body).forEach((b) => b.addEventListener('click', () => { const it = a.items[+b.dataset.addset]; const l = it.sets[it.sets.length - 1] || {}; it.sets.push({ w: l.w ?? '', r: '', done: false }); save(); renderSession(); }));
     $$('[data-delset]', body).forEach((b) => b.addEventListener('click', () => { a.items[+b.dataset.delset].sets.pop(); save(); renderSession(); }));
+    $$('[data-exnote]', body).forEach((b) => b.addEventListener('click', () => openExNote(a.items[+b.dataset.exnote].ex, renderSession)));
     $$('[data-exmenu]', body).forEach((b) => b.addEventListener('click', () => {
       const i = +b.dataset.exmenu;
       openSheet(`<div class="sheet-head"><h2>${esc(exById(a.items[i].ex).name)}</h2></div><div class="opt-list">
@@ -789,19 +811,34 @@
     openSheet(`<div class="party"><div class="big">¡Sesión lista!</div><p class="muted">${esc(a.name)} · ${fmtDay(a.date)}</p></div>
       <div class="stat-grid"><div class="stat"><b class="num">${mins(a.end - a.start)}</b><span>duración</span></div><div class="stat"><b class="num">${sessionSets(a)}</b><span>series</span></div><div class="stat"><b class="num">${fmt(vol)}</b><span>kg de volumen</span>${dv !== null ? `<div class="delta ${dv >= 0 ? 'up' : 'down'}">${dv >= 0 ? '+' : ''}${fmt(dv)}% vs la anterior</div>` : ''}</div></div>
       ${a.prs.length ? `<div class="card flat"><h3>Récords nuevos</h3>${a.prs.map((p) => { const ex = exById(p.ex); return `<div class="list-row"><div class="grow"><b>${esc(ex.name)}</b><span>${ex.type === 'peso' ? `1RM estimado ${kg(p.before)} → ${kg(p.now)}` : `${fmt(p.before)} → ${fmt(p.now)} reps`}</span></div><span class="pr-badge">Récord</span></div>`; }).join('')}</div>` : '<p class="note" style="text-align:center">Cada sesión registrada hace más precisa tu evolución.</p>'}
-      ${shareP ? '<p class="small muted share-note" id="fs-share">Compartiendo con quienes te siguen… <button class="link" id="fs-unshare">No compartir</button></p>' : ''}
+      ${canShare() ? '<p class="small muted share-note" id="fs-share"></p>' : ''}
       <button class="btn primary block" id="fs-ok" style="margin-top:12px">Listo</button>`, (b) => {
       $('#fs-ok', b).addEventListener('click', closeSheet);
-      if (shareP) {
-        shareP.then((id) => { const n = $('#fs-share', b); if (!n) return; if (!id) { n.textContent = 'No se pudo compartir ahora.'; return; }
-          n.firstChild.textContent = 'Compartido con quienes te siguen · ';
-          $('#fs-unshare', b).addEventListener('click', async () => { try { await api.deletePost(id); comm.loaded = false; n.textContent = 'Listo, no se compartió.'; } catch (e) { toast(errText(e)); } }); });
-      }
+      const n = $('#fs-share', b); if (n) shareControl(n, a, shareP);
     });
   }
   // publica el entrenamiento terminado para quienes te siguen (se puede apagar en el perfil)
-  function shareWorkout(a) {
-    if (!api || !user || !profile || P().shareWorkouts === false) return null;
+  const canShare = () => !!(api && user && profile);
+  // botón para compartir o dejar de compartir una sesión, que siempre permite cambiar de opinión
+  function shareControl(n, s, pending) {
+    const paint = () => {
+      n.innerHTML = s.postId ? 'Compartido con quienes te siguen · <button class="link" data-sh="off">No compartir</button>'
+        : `${s.unshared ? 'No se compartió · ' : ''}<button class="link" data-sh="on">Compartir en Comunidad</button>`;
+      const btn = $('[data-sh]', n); if (!btn) return;
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        try {
+          if (btn.dataset.sh === 'off') { await api.deletePost(s.postId); s.postId = null; s.unshared = true; comm.loaded = false; }
+          else { const id = await shareWorkout(s, true); if (!id) { toast('No se pudo compartir ahora'); btn.disabled = false; return; } s.postId = id; s.unshared = false; }
+          touch(s); save(); paint();
+        } catch (e) { toast(errText(e)); btn.disabled = false; }
+      });
+    };
+    if (pending) { n.textContent = 'Compartiendo con quienes te siguen…'; pending.then((id) => { if (id) { s.postId = id; touch(s); save(); } else s.unshared = true; paint(); }); }
+    else paint();
+  }
+  function shareWorkout(a, force) {
+    if (!canShare() || (!force && P().shareWorkouts === false)) return null;
     const items = a.items.map((it) => { const ex = exById(it.ex); return { ex: it.ex, name: ex.name, muscle: ex.muscle, type: ex.type, rest: it.rest, reps: it.reps, done: it.sets.map((x) => ({ w: num(x.w) || 0, r: num(x.r) || 0 })) }; });
     const routine = { kind: 'entreno', date: a.date, min: Math.round((a.end - a.start) / 60000), sets: sessionSets(a), vol: Math.round(sessionVolume(a)), prs: (a.prs || []).length, items };
     return api.publish({ title: a.name.slice(0, 60), body: '', routine }).then((r) => { comm.loaded = false; return r && r.id; }).catch(() => null);
@@ -810,7 +847,9 @@
     const s = state.sessions.find((x) => x.id === id);
     openSheet(`<div class="sheet-head"><h2>${esc(s.name)}</h2></div><p class="muted small">${fmtDay(s.date)} · ${mins(s.end - s.start)} · ${fmt(sessionVolume(s))} kg de volumen</p>
       ${s.items.map((it) => { const ex = exById(it.ex), pr = (s.prs || []).some((p) => p.ex === it.ex); return `<div class="card flat" style="padding:12px"><b>${esc(ex.name)}</b>${pr ? '<span class="pr-badge">Récord</span>' : ''}<p class="small muted" style="margin-top:4px">${it.sets.map((x) => esc(setLabel(ex, x))).join(' · ')}</p></div>`; }).join('')}
+      ${canShare() ? '<div class="card flat share-row"><p class="small muted share-note" id="sd-share"></p></div>' : ''}
       <button class="btn block danger" id="sd-del" style="margin-top:10px">Eliminar sesión</button>`, (b) => {
+      const sh = $('#sd-share', b); if (sh) shareControl(sh, s, null);
       $('#sd-del', b).addEventListener('click', () => { if (!confirm('¿Eliminar esta sesión del historial?')) return; remove('sessions', id); save(); closeSheet(); render(); });
     });
   }
@@ -1107,7 +1146,24 @@
     setTimeout(() => { if (!sheet.open && !document.querySelector('.news-ov, #news:not(.hidden)')) openMonthReport(last); }, 1600);
   }
   let progEx = '';
-  let progMonth = '', progView = 'ex';
+  let progMonth = '', progView = 'ex', progRt = '', progRtM = 'vol';
+  // evolución de una rutina en cada vez que la hiciste: series, kilos (volumen) o duración
+  function routineStatsHtml() {
+    const done = finished().filter((s) => s.routine), ids = [];
+    done.forEach((s) => { if (!ids.includes(s.routine)) ids.push(s.routine); });
+    const nameOf = (id) => { const r = state.routines.find((x) => x.id === id); if (r) return r.name; const s = done.filter((x) => x.routine === id).pop(); return s ? s.name : 'Rutina'; };
+    if (!ids.length) return '<p class="empty">Termina una rutina para ver cómo evoluciona cada vez que la haces.</p>';
+    if (!ids.includes(progRt)) progRt = ids[ids.length - 1];
+    const ss = done.filter((s) => s.routine === progRt).slice(-20);
+    const M = { sets: ['Series', 'series hechas', (s) => sessionSets(s)], vol: ['Kilos', 'kg de volumen (peso × repeticiones)', (s) => Math.round(sessionVolume(s))], dur: ['Duración', 'minutos de la rutina', (s) => Math.round((s.end - s.start) / 60000)] };
+    const m = M[progRtM], pts = ss.map((s) => ({ x: shortDay(s.date), y: m[2](s) })), last = pts[pts.length - 1], prev = pts[pts.length - 2];
+    const lastTxt = !last ? '—' : progRtM === 'dur' ? fmtDur(last.y) : progRtM === 'vol' ? kg(last.y) : `${last.y} series`;
+    const d = prev && prev.y ? ((last.y - prev.y) / prev.y) * 100 : null;
+    return `<select class="select" id="pg-rt">${ids.map((id) => `<option value="${id}" ${id === progRt ? 'selected' : ''}>${esc(nameOf(id))}</option>`).join('')}</select>
+      <div class="seg" id="pg-rtm" style="margin-top:10px">${Object.entries(M).map(([k, v]) => `<button data-m="${k}" class="${k === progRtM ? 'on' : ''}">${v[0]}</button>`).join('')}</div>
+      <div class="pr-line" style="margin-top:10px"><span>Última vez</span><b class="num">${lastTxt}</b>${d !== null ? `<small class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : '−'}${fmt(Math.abs(d))}% vs la anterior</small>` : `<small>${ss.length} vez</small>`}</div>
+      <p class="small muted" style="margin-top:8px">${cap(m[1])} en cada una de las ${ss.length} veces</p>${lineChart(pts, m[1])}`;
+  }
   function renderProgress() {
     const m = progMonth || monthOf(dayKey()), pm = addMonth(m, -1), isNow = m === monthOf(dayKey());
     const cal = monthCalendar(m);
@@ -1146,6 +1202,8 @@
       <div class="sec"><h3>Tu avance</h3></div>
       <div class="card">${ib('avance')}<div class="seg" id="pg-view" style="margin-right:34px"><button data-v="ex" class="${progView === 'ex' ? 'on' : ''}">Ejercicios</button><button data-v="w" class="${progView === 'w' ? 'on' : ''}">Peso corporal</button></div>
         <div style="margin-top:12px">${progView === 'ex' ? exView : wView}</div></div>
+      <div class="sec"><h3>Mis rutinas</h3></div>
+      <div class="card">${ib('rutinas')}<div style="margin-right:34px">${routineStatsHtml()}</div></div>
       <div class="sec"><h3>Logros ${ib('logros')}</h3><span class="small muted">${Object.keys(state.achievements).length} de ${ACH.length}</span></div>
       <div class="card">${achievementsHtml()}</div>`;
     $('#pg-prev').addEventListener('click', () => { progMonth = addMonth(m, -1); renderProgress(); });
@@ -1155,6 +1213,8 @@
     const wb = $('#pg-weigh'); if (wb) wb.addEventListener('click', openWeigh);
     const gb = $('#pg-goal'); if (gb) gb.addEventListener('click', openGoals);
     const sel = $('#pg-ex'); if (sel) sel.addEventListener('change', () => { progEx = sel.value; renderProgress(); });
+    const rs = $('#pg-rt'); if (rs) rs.addEventListener('change', () => { progRt = rs.value; renderProgress(); });
+    const rm = $('#pg-rtm'); if (rm) rm.addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (!b) return; progRtM = b.dataset.m; renderProgress(); });
   }
   function openWeigh() {
     const bw = state.body.slice().sort((a, b) => b.date.localeCompare(a.date));
@@ -2102,6 +2162,7 @@
     out.deleted = del;
     ['routines', 'sessions', 'body', 'foodLog', 'customFoods', 'customEx', 'activities', 'savedRecipes'].forEach((k) => { out[k] = mergeById(local[k], remote[k], del); });
     out.wellness = { ...(remote.wellness || {}) }; Object.entries(local.wellness || {}).forEach(([k, v]) => { if (!out.wellness[k] || (v.u || 0) > (out.wellness[k].u || 0)) out.wellness[k] = v; });
+    out.exNotes = { ...(remote.exNotes || {}) }; Object.entries(local.exNotes || {}).forEach(([k, v]) => { if (!out.exNotes[k] || (v.u || 0) > (out.exNotes[k].u || 0)) out.exNotes[k] = v; });
     out.water = { ...older.water }; Object.entries(newer.water || {}).forEach(([k, v]) => { out.water[k] = Math.max(out.water[k] || 0, v); });
     out.achievements = { ...newer.achievements }; Object.entries(older.achievements || {}).forEach(([k, v]) => { if (!out.achievements[k] || v < out.achievements[k]) out.achievements[k] = v; });
     out.active = local.active;
@@ -2307,7 +2368,7 @@
     const pr = p.profiles || {}, who = esc(pr.display_name || pr.username), likes = (p.post_likes || []).length, liked = (p.post_likes || []).some((l) => l.user_id === user.id);
     const nc = (p.post_comments && p.post_comments[0] && p.post_comments[0].count) || 0, r = p.routine || {}, items = r.items || [], wk = isWorkout(p);
     const line = wk ? `<b>${who}</b> hizo <b>${esc(p.title)}</b> ${dayWord(r.date)}` : `<b>${who}</b> compartió la rutina <b>${esc(p.title)}</b>`;
-    const meta = wk ? [r.min ? `${r.min} min` : '', r.sets ? `${r.sets} series` : '', r.vol ? `${fmt(r.vol)} kg` : ''].filter(Boolean).join(' · ') : `${items.length} ejercicios`;
+    const meta = wk ? [r.min ? fmtDur(r.min) : '', r.sets ? `${r.sets} series` : '', r.vol ? `${fmt(r.vol)} kg` : ''].filter(Boolean).join(' · ') : `${items.length} ejercicios`;
     return `<article class="card post wk" data-post="${p.id}">
       <header class="post-h" data-prof="${p.user_id}">${avatar(pr.display_name || pr.username, 'av', pr.avatar)}<div><p class="wk-line">${line}</p><span>@${esc(pr.username)} · ${ago(p.created_at)}</span></div></header>
       <p class="wk-meta">${esc(meta)}${r.prs ? ` <span class="pr-badge">${r.prs} ${r.prs === 1 ? 'récord' : 'récords'}</span>` : ''}</p>
@@ -2322,7 +2383,7 @@
       return `${it.sets}×${esc(it.reps)}`;
     };
     openSheet(`<div class="sheet-head"><h2>${esc(p.title)}</h2></div>
-      <p class="muted small">${wk ? `@${esc(pr.username)} · ${dayWord(r.date)}${r.min ? ` · ${r.min} min` : ''}${r.vol ? ` · ${fmt(r.vol)} kg de volumen` : ''}` : `Rutina de @${esc(pr.username)}`}</p>
+      <p class="muted small">${wk ? `@${esc(pr.username)} · ${dayWord(r.date)}${r.min ? ` · ${fmtDur(r.min)}` : ''}${r.vol ? ` · ${fmt(r.vol)} kg de volumen` : ''}` : `Rutina de @${esc(pr.username)}`}</p>
       <div class="card flat wk-list">${items.map((it) => `<div class="list-row">${thumbHtml(it.ex, 'pe-img')}<div class="grow"><b>${esc(it.name || exById(it.ex).name)}</b><span>${setsTxt(it)}</span></div></div>`).join('')}</div>
       ${mine ? '<button class="btn block danger" id="wv-del" style="margin-top:12px">Borrar publicación</button>'
         : `<div class="row-btns" style="margin-top:12px"><button class="btn primary" id="wv-now">Copiar y entrenar ahora</button><button class="btn" id="wv-save">Copiar y guardar</button></div>${p.copies ? `<p class="small muted" style="margin-top:6px;text-align:center">Copiada ${p.copies} ${p.copies === 1 ? 'vez' : 'veces'}</p>` : ''}`}`, (b) => {

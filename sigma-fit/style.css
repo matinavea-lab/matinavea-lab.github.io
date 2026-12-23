@@ -821,3 +821,33 @@ h2.grp + .sec, h2.grp + .card { margin-top: 10px; }
 .xp-miss { display: grid; justify-items: center; gap: 4px; text-align: center; margin: 18px 0 8px; padding: 18px; border: 1px dashed var(--line); border-radius: 18px; }
 .xp-miss span { font-size: 14px; color: var(--muted); }
 .xp-miss .btn { margin-top: 8px; }
+
+/* ---- sesión: tarjetas más bajas, fondo de foliación con porfiroclasto σ y ejercicio actual destacado ---- */
+#ses-body .ex-card { position: relative; overflow: hidden; padding: 10px 12px 8px; margin: 8px 0; isolation: isolate; }
+#ses-body .ex-card::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .045;
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22360%22%20height%3D%22140%22%20viewBox%3D%220%200%20360%20140%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-linecap%3D%22round%22%3E%0A%3Cg%20stroke-width%3D%221%22%20opacity%3D%22.55%22%3E%0A%3Cpath%20d%3D%22M0%2018%20C60%2012%20110%2024%20170%2017%20S290%2010%20360%2016%22/%3E%3Cpath%20d%3D%22M0%2040%20C70%2033%20120%2046%20175%2039%20S300%2031%20360%2038%22/%3E%0A%3Cpath%20d%3D%22M0%20104%20C70%2098%20125%20110%20185%20102%20S300%2095%20360%20101%22/%3E%3Cpath%20d%3D%22M0%20126%20C60%20120%20115%20132%20172%20125%20S292%20118%20360%20124%22/%3E%0A%3Cpath%20d%3D%22M0%2062%20C40%2060%2070%2066%20105%2064%20C140%2062%20160%2050%20205%2060%20C235%2067%20255%2066%20290%2062%20S340%2058%20360%2061%22/%3E%0A%3Cpath%20d%3D%22M0%2082%20C35%2084%2070%2079%20110%2080%20C150%2082%20175%2092%20215%2080%20C250%2071%20280%2078%20315%2080%20S345%2082%20360%2081%22/%3E%3C/g%3E%0A%3Cg%20stroke-width%3D%221.4%22%20opacity%3D%22.9%22%3E%3Cpath%20d%3D%22M150%2071%20C150%2060%20172%2054%20186%2058%20C200%2062%20206%2072%20200%2079%20C194%2086%20170%2088%20160%2083%20C153%2079%20150%2076%20150%2071Z%22/%3E%0A%3Cpath%20d%3D%22M150%2071%20C130%2076%20112%2082%2084%2083%20M200%2079%20C222%2072%20242%2064%20270%2063%22/%3E%3C/g%3E%3C/svg%3E") right -40px top -6px / 360px 140px no-repeat; }
+:root[data-theme="light"] #ses-body .ex-card::before { filter: invert(1); opacity: .06; }
+#ses-body .ex-card .ex-head { gap: 10px; align-items: center; }
+#ses-body .ex-thumb { width: 42px; height: 42px; border-radius: 10px; }
+#ses-body .ex-head .ic-btn { min-width: 34px; min-height: 34px; width: 34px; height: 34px; }
+#ses-body .ex-card .ex-head b { font-size: 14.5px; line-height: 1.2; }
+#ses-body .ex-card .ex-head .ex-meta { font-size: 11.5px; margin-top: 1px; }
+#ses-body .ex-card .hint { font-size: 11px; margin-top: 2px; }
+#ses-body .ex-note { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-style: italic; }
+#ses-body .sets { margin-top: 6px; }
+#ses-body .sets th { font-size: 10px; padding-bottom: 2px; }
+#ses-body .sets td { padding: 2px; }
+#ses-body .sets input { padding: 6px 4px; font-size: 15px; border-radius: 9px; }
+#ses-body .chk { width: 32px; height: 32px; }
+#ses-body .chk svg { width: 16px; height: 16px; }
+#ses-body .stype { height: 24px; }
+#ses-body .ex-actions { justify-content: flex-end; margin-top: 4px; gap: 4px; }
+#ses-body .ex-actions .chip { padding: 4px 10px; font-size: 12px; min-height: 0; }
+#ses-body .ex-card.current { border-color: var(--c-train, var(--accent)); box-shadow: 0 0 0 1px var(--c-train, var(--accent)), 0 10px 28px rgba(62,220,151,.16); background: color-mix(in srgb, var(--c-train, var(--accent)) 6%, var(--card)); }
+#ses-body .ex-card.current::before { opacity: .07; }
+#ses-body .ex-card.current .ex-head b { color: var(--c-train, var(--accent)); }
+#ses-body .ex-card.all-done { opacity: .78; }
+.note-btn svg { fill: none; stroke: var(--faint); stroke-width: 1.6; }
+.note-btn.has svg { stroke: var(--c-train, var(--accent)); stroke-width: 2.4; }
+.share-row { padding: 10px 14px; margin-top: 10px; }
+#pg-rt ~ .pr-line b { white-space: nowrap; font-size: 22px; }

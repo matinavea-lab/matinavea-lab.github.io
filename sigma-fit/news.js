@@ -3,6 +3,14 @@
   const APP = 'Novedades de Sigma Fit';
   const SEEN = 'sigma-news-seen';
   const NEWS = [
+    { id: '2026-12-24', title: 'Entrenar y ver tu avance', items: [
+      ['Tarjetas más compactas', 'Los ejercicios de la sesión ocupan menos alto de pantalla, con un fondo tenue de foliación y un porfiroclasto σ.'],
+      ['El ejercicio que estás haciendo', 'La tarjeta del ejercicio en curso se destaca con un borde verde hasta que terminas todas sus series.'],
+      ['Notas por ejercicio', 'Toca el ícono de la libreta, junto a los tres puntos, para anotar algo del ejercicio (por ejemplo, otra máquina u otro gimnasio). Se pone verde cuando tiene nota y la verás cada vez que lo hagas.'],
+      ['Mis rutinas', 'En Progreso, elige una rutina y mira cómo evoluciona cada vez que la haces: series, kilos o duración.'],
+      ['Duración en horas', 'Pasados los 60 minutos, el tiempo de la sesión se muestra en horas y minutos.'],
+      ['Compartir cuando quieras', 'Si tocas "No compartir" por error, puedes volver a compartir. Y desde el historial de Entreno puedes compartir cualquier sesión en la Comunidad.'],
+    ] },
     { id: '2026-12-23b', title: 'Dibujos propios de cada ejercicio', items: [
       ['Monitos animados', 'Los 128 ejercicios tienen ahora un dibujo del mismo estilo que muestra el movimiento, con la parte que trabaja en verde.'],
       ['Mapa muscular', 'Toca un ejercicio para ver qué músculos trabaja, de frente y de espalda: el principal en verde fuerte y los secundarios en verde suave.'],
