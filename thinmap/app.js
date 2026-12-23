@@ -1,4 +1,4 @@
-/* Ocular · ubica la vista del ocular sobre el corte transparente escaneado */
+/* ThinMap · ubica la vista del ocular sobre el corte transparente escaneado */
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -94,7 +94,7 @@ async function home() {
   const cs = (await all('cortes')).sort((a, b) => b.created - a.created);
   const counts = {}; for (const p of await all('puntos')) counts[p.corte] = (counts[p.corte] || 0) + 1;
   $('#app').innerHTML = `<div class="home">
-    <div class="brand">${ICON}<h1>Ocular</h1></div>
+    <div class="brand">${ICON}<h1>ThinMap</h1></div>
     <div class="ml"></div>
     <p class="lead">Mira el corte por el celular, sigue en el mapa dónde estás y marca puntos con su foto en luz plana y nícoles cruzados.</p>
     <div class="cards">${cs.length ? cs.map(c => `<button class="corte" data-id="${c.id}">
