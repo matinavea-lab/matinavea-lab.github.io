@@ -372,15 +372,43 @@ function drawMini() {
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.drawImage(S.mode === 'nc' && S.scans.nc ? S.scans.nc.thumb : th, 0, 0, Wd, Hd);
   const k = Wd / sc.w;
-  g.fillStyle = '#5fd39a';
+  g.fillStyle = PT;
   for (const p of S.pts) { g.beginPath(); g.arc(p.xf * Wd, p.yf * Hd, 2.2, 0, 7); g.fill(); }
   if (S.pos) {
-    const r = Math.max(7, fieldD(S.pos) / 2 * k), x = S.pos.x * k, y = S.pos.y * k, col = S.status === 'ok' ? '#f2b33d' : '#ffffff';
-    g.lineWidth = 4; g.strokeStyle = '#000a'; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
-    g.lineWidth = 2; g.strokeStyle = col; g.setLineDash(S.status === 'ok' ? [] : [3, 3]);
-    g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.setLineDash([]);
+    const r = Math.max(7, fieldD(S.pos) / 2 * k), x = S.pos.x * k, y = S.pos.y * k, col = S.status === 'ok' ? HERE : '#ffffff';
+    ring(g, x, y, r, col, 2, S.status === 'ok' ? [] : [3, 3]);
     g.fillStyle = col; g.beginPath(); g.arc(x, y, 1.8, 0, 7); g.fill();
   }
+}
+
+
+/* ---------- círculos y etiquetas legibles sobre el escaneo ---------- */
+const HERE = '#ff2d95', PT = '#14c8ff';
+function ring(g, x, y, r, col, w, dash) {
+  g.setLineDash(dash || []); g.lineWidth = w + 3; g.strokeStyle = '#000000b0'; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
+  g.lineWidth = w; g.strokeStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.setLineDash([]);
+}
+// circs: [{x,y,r,label}] -> dibuja etiquetas fuera de los círculos y sin chocar entre ellas
+function labels(g, circs, fs, col, obst = []) {
+  g.font = `700 ${fs}px system-ui`; g.textAlign = 'left'; g.textBaseline = 'middle';
+  const placed = [], pad = fs * 0.35, h = fs + pad * 1.4;
+  const hitC = (b, c) => { const nx = Math.max(b.x, Math.min(c.x, b.x + b.w)), ny = Math.max(b.y, Math.min(c.y, b.y + b.h)); return Math.hypot(nx - c.x, ny - c.y) < c.r + 2; };
+  const hitB = (a, b) => a.x < b.x + b.w + 3 && b.x < a.x + a.w + 3 && a.y < b.y + b.h + 3 && b.y < a.y + a.h + 3;
+  for (const c of circs) {
+    const w = g.measureText(c.label).width + pad * 2, d = c.r * 0.72 + 4, gap = 5;
+    const cands = [
+      { x: c.x + d, y: c.y - d - h }, { x: c.x - w / 2, y: c.y - c.r - gap - h }, { x: c.x + c.r + gap, y: c.y - h / 2 },
+      { x: c.x - d - w, y: c.y - d - h }, { x: c.x + d, y: c.y + d }, { x: c.x - w / 2, y: c.y + c.r + gap },
+      { x: c.x - c.r - gap - w, y: c.y - h / 2 }, { x: c.x - d - w, y: c.y + d },
+      { x: c.x + c.r + gap, y: c.y - c.r - h * 1.6 }, { x: c.x + c.r + gap, y: c.y + c.r + h * 0.6 },
+    ].map(b => ({ ...b, w, h }));
+    let b = cands.find(b => !circs.concat(obst).some(o => hitC(b, o)) && !placed.some(q => hitB(b, q))) || cands.find(b => !placed.some(q => hitB(b, q))) || cands[0];
+    placed.push(b);
+    g.fillStyle = '#0b0e13e6'; g.fillRect(b.x, b.y, b.w, b.h);
+    g.fillStyle = col; g.fillRect(b.x, b.y, Math.max(2, fs * 0.18), b.h);
+    g.fillStyle = '#fff'; g.fillText(c.label, b.x + pad + fs * 0.1, b.y + b.h / 2 + 0.5);
+  }
+  g.textBaseline = 'alphabetic';
 }
 
 /* ================= MAPA ================= */
@@ -400,20 +428,18 @@ function mapView(L, opt) {
     const img = V.nc && S.scans.nc ? S.scans.nc.canvas : sc.canvas;
     g.drawImage(V.k < 0.5 ? (V.nc && S.scans.nc ? S.scans.nc.thumb : sc.thumb) : img, V.x, V.y, sc.w * V.k, sc.h * V.k);
     const P = (x, y) => [V.x + x * V.k, V.y + y * V.k];
-    g.font = '600 12px system-ui'; g.textAlign = 'center';
-    for (const p of S.pts) {
-      const [x, y] = P(p.xf * sc.w, p.yf * sc.h), r = Math.max(5, p.df * sc.w / 2 * V.k);
-      g.strokeStyle = '#5fd39a'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
-      g.fillStyle = '#000c'; const tw = g.measureText(p.name).width + 10; g.fillRect(x - tw / 2, y - r - 20, tw, 17);
-      g.fillStyle = '#5fd39a'; g.fillText(p.name, x, y - r - 7);
-    }
+    const circs = S.pts.map(p => { const [x, y] = P(p.xf * sc.w, p.yf * sc.h); return { x, y, r: Math.max(6, p.df * sc.w / 2 * V.k), label: p.name }; });
+    for (const c of circs) ring(g, c.x, c.y, c.r, PT, 2.5);
     const c = calib ? calib.c : S.pos;
+    let here = null;
     if (c) {
-      const [x, y] = P(c.x, c.y), r = (calib ? calib.d / 2 : fieldD(c) / 2) * V.k;
-      g.strokeStyle = '#f2b33d'; g.lineWidth = 2.5; g.setLineDash(calib || S.status === 'ok' ? [] : [6, 5]);
-      g.beginPath(); g.arc(x, y, Math.max(6, r), 0, 7); g.stroke(); g.setLineDash([]);
-      if (calib) { g.fillStyle = '#f2b33d22'; g.fill(); }
+      const [x, y] = P(c.x, c.y), r = Math.max(7, (calib ? calib.d / 2 : fieldD(c) / 2) * V.k);
+      if (calib) { g.fillStyle = '#ff2d9533'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+      ring(g, x, y, r, HERE, 3, calib || S.status === 'ok' ? [] : [7, 5]);
+      g.fillStyle = HERE; g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fill();
+      here = { x, y, r, label: '' };
     }
+    labels(g, circs, 13, PT, here ? [here] : []);
   };
   V.draw = draw; mapView.V = V;
   // gestos
@@ -564,7 +590,7 @@ async function pointDetail(p) {
   const cut = document.createElement('canvas'); cut.width = cut.height = 260;
   const g = cut.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 260, 260);
   g.drawImage(sc.canvas, p.xf * sc.w - half, p.yf * sc.h - half, 2 * half, 2 * half, 0, 0, 260, 260);
-  g.strokeStyle = '#f2b33d'; g.lineWidth = 3; g.beginPath(); g.arc(130, 130, 130 * d / 2 / half, 0, 7); g.stroke();
+  ring(g, 130, 130, 130 * d / 2 / half, HERE, 3);
   sheet(`<h3>${esc(p.name)}</h3><p class="note">Objetivo ${p.obj}x · ${new Date(p.t).toLocaleString('es-CL')}${p.score ? ` · coincidencia ${p.score.toFixed(2)}` : ' · ubicación sin confirmar'}</p>
     <div class="pair"><div><img src="${A ? URL.createObjectURL(A) : ''}"><div class="cap">Luz plana</div></div><div><img src="${B ? URL.createObjectURL(B) : ''}"><div class="cap">Nícoles cruzados</div></div></div>
     <div style="margin-top:8px"><img src="${cut.toDataURL('image/jpeg', .85)}" style="width:130px;border-radius:10px;float:left;margin-right:10px"><p class="note">Ubicación en el escaneo: x ${Math.round(p.xf * S.corte.lppW)} px, y ${Math.round(p.yf * S.corte.lppH)} px${S.corte.mm ? ` (${(p.xf * S.corte.mm).toFixed(2)} × ${(p.yf * S.corte.lppH / S.corte.lppW * S.corte.mm).toFixed(2)} mm)` : ''}.</p></div>
@@ -619,13 +645,9 @@ async function exportZip() {
   files.unshift({ name: 'puntos.csv', data: enc.encode(csv) });
   // mapa con los puntos
   const m = scaled(sc.canvas, 3072), k = m.width / sc.w, g = m.getContext('2d');
-  g.font = `700 ${Math.round(m.width / 70)}px system-ui`; g.textAlign = 'center'; g.lineWidth = Math.max(2, m.width / 500);
-  for (const p of S.pts) {
-    const x = p.xf * m.width, y = p.yf * m.height, r = Math.max(m.width / 120, p.df * m.width / 2);
-    g.strokeStyle = '#e8203a'; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
-    g.fillStyle = '#ffffffd8'; const tw = g.measureText(p.name).width + 12, th = m.width / 55; g.fillRect(x - tw / 2, y - r - th - 4, tw, th);
-    g.fillStyle = '#b0102a'; g.fillText(p.name, x, y - r - 8);
-  }
+  const ec = S.pts.map(p => ({ x: p.xf * m.width, y: p.yf * m.height, r: Math.max(m.width / 120, p.df * m.width / 2), label: p.name }));
+  for (const q of ec) ring(g, q.x, q.y, q.r, HERE, Math.max(3, m.width / 450));
+  labels(g, ec, Math.round(m.width / 75), HERE);
   files.splice(1, 0, { name: 'mapa_puntos.jpg', data: new Uint8Array(await (await toBlob(m, 0.9)).arrayBuffer()) });
   const zip = await makeZip(files), fname = `${safe(c.name)}_puntos.zip`;
   const file = new File([zip], fname, { type: 'application/zip' });
