@@ -7,6 +7,6 @@ window.DELTA_CONFIG = {
   // nombre (slug) de la función de avisos en Supabase → Edge Functions
   notifyFunction: 'quick-handler',
   // Deltask se mudó a https://deltask-app.github.io/: aviso en la dirección antigua hasta esta fecha; después, bloqueo
-  moveBy: '2026-12-31T23:59:00-03:00',
+  moveBy: '2027-01-31T23:59:00-03:00',
   vapidPublicKey: 'BIHNsdFPlGK5jNIAM1mQdDu9pp3nPPGSztA1lMDX_zNcZFzTXnENQb7mEVSVaaEpvLBzHnxDHa5oVdQj_ZOTM7E',
 };
