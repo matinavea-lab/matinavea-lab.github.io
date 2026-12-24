@@ -6,7 +6,7 @@ window.CollabInit = (D) => {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = D.esc;
-  const LINK = 'https://matinavea-lab.github.io/phi-tasks/';
+  const LINK = 'https://deltask-app.github.io/';
   const ST = { todo: 'Por hacer', doing: 'En curso', done: 'Lista' };
   const view = $('#collab-view');
   let data = { projects: [], members: {}, tasks: [] }, open = null, filter = 'all', loading = false, loadedAt = 0;

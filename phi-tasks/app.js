@@ -1635,7 +1635,7 @@
       <p class="ob-sub">${ob.editing ? 'Ajusta la app a cómo trabajas.' : 'Organiza tus tareas, tu foco y tu salud en un solo lugar. Te haré unas preguntas rápidas para adaptarla a ti.'}</p>
       <label class="ob-label">¿Cómo te llamas?</label>
       <input id="ob-name" class="ob-input" placeholder="Tu nombre" maxlength="30" value="${esc(ob.name)}" autocomplete="given-name">
-      ${ob.editing ? '' : '<button type="button" class="link-btn" id="ob-import" style="margin-top:14px">¿Usabas esta app en la dirección anterior? Importa tu respaldo</button>'}`;
+      ${ob.editing ? '' : `${OLD_HOME ? '' : '<button type="button" class="link-btn" id="ob-code" style="margin-top:14px;display:block">Tengo un código de traspaso</button>'}<button type="button" class="link-btn" id="ob-import" style="margin-top:10px;display:block">Importar un archivo de respaldo</button>`}`;
     if (step === 'occupation') body = `
       <h2>¿A qué te dedicas?</h2>
       <p class="ob-sub">Así te sugiero etiquetas para clasificar tus tareas.</p>
@@ -1665,6 +1665,7 @@
       ${ob.editing ? '' : '<p class="ob-sub small">Consejo: mantén presionada una tarea para cambiar su prioridad y deslízala a la izquierda para borrarla.</p>'}
       <p class="ob-sub small">Próximamente: crea tu cuenta y recibe un informe semanal en tu correo.</p>`;
     setTimeout(() => { const b = $('#ob-import'); if (b) b.onclick = () => $('#import').click(); }, 0);
+    setTimeout(() => { const b = $('#ob-code'); if (b) b.onclick = openReceiveTransfer; }, 0);
     setTimeout(() => { const b = $('#ob-login'); if (b) b.onclick = () => authDialog('login'); }, 0);
     const last = ob.step === STEPS.length - 1;
     el.innerHTML = `
@@ -2004,6 +2005,8 @@
       async signIn(email, password) { return toUser(chk(await c.auth.signInWithPassword({ email, password })).user); },
       async signOut() { await c.auth.signOut(); },
       async resetPassword(email) { chk(await c.auth.resetPasswordForEmail(email, { redirectTo: 'https://matinavea-lab.github.io/delta-finance/' })); },
+      async transferPut(id, body) { chk(await c.rpc('sigma_transfer_put', { tid: id, tbody: body })); },
+      async transferGet(id) { return chk(await c.rpc('sigma_transfer_get', { tid: id })); },
       async getBackup() { return chk(await c.from('app_backups').select('data').eq('app', 'phi-tasks').maybeSingle()); },
       async putBackup(data) { chk(await c.from('app_backups').upsert({ user_id: user.id, app: 'phi-tasks', data, updated_at: new Date().toISOString() })); },
       async getOther() { const a = await c.from('app_backups').select('data').eq('app', 'sigma-fit').maybeSingle(); if (a.data) return a.data; const b = await c.from('backups').select('data').maybeSingle(); return b.data; },
@@ -2177,6 +2180,87 @@
       if (state.profile.onboarded && $('#onboard').classList.contains('on') && !(ob && ob.editing)) { closeOnboarding(); renderAll(); } }
   })();
   document.addEventListener('visibilitychange', () => { if (!document.hidden && user) syncNow(); });
+
+  // ---------- Traspaso a la dirección nueva (deltask-app.github.io) ----------
+  // Los datos viajan cifrados: el servidor guarda texto ilegible; la llave va solo en el código.
+  const NEW_HOME = 'https://deltask-app.github.io/';
+  const OLD_HOME = location.host === 'matinavea-lab.github.io';
+  const T_KEYS = [KEY, 'delta-theme', 'phi-news-seen'];
+  const b64u = (u8) => { let t = ''; for (let i = 0; i < u8.length; i += 0x8000) t += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const unb64u = (t) => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4)), (c) => c.charCodeAt(0));
+  async function gz(txt, inflate) {
+    const cs = inflate ? new DecompressionStream('gzip') : new CompressionStream('gzip');
+    return new Uint8Array(await new Response(new Blob([txt]).stream().pipeThrough(cs)).arrayBuffer());
+  }
+  async function makeTransferCode() {
+    if (!api) throw new Error('Sin conexión al servidor');
+    const data = {}; T_KEYS.forEach((k) => { const v = localStorage.getItem(k); if (v != null) data[k] = v; });
+    const raw = await gz(JSON.stringify(data));
+    const key = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const ck = await crypto.subtle.importKey('raw', key, 'AES-GCM', false, ['encrypt']);
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, ck, raw));
+    const body = new Uint8Array(12 + ct.length); body.set(iv); body.set(ct, 12);
+    const id = b64u(crypto.getRandomValues(new Uint8Array(12)));
+    await api.transferPut(id, b64u(body));
+    return `${id}.${b64u(key)}`;
+  }
+  async function useTransferCode(code) {
+    const m = String(code || '').trim().match(/^([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{22})$/);
+    if (!m) throw new Error('Ese código no es válido: cópialo completo');
+    if (!api) throw new Error('Sin conexión al servidor');
+    const body = await api.transferGet(m[1]);
+    if (!body) throw new Error('El código ya venció o no existe');
+    const u = unb64u(body), ck = await crypto.subtle.importKey('raw', unb64u(m[2]), 'AES-GCM', false, ['decrypt']);
+    let raw; try { raw = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, ck, u.slice(12))); } catch (e) { throw new Error('El código no coincide'); }
+    const data = JSON.parse(new TextDecoder().decode(await gz(raw, true)));
+    if (!data[KEY]) throw new Error('El código no trae datos');
+    try { const cur = localStorage.getItem(KEY); if (cur) localStorage.setItem(`${KEY}-antes-del-traspaso-${Date.now()}`, cur); } catch (e) {}
+    Object.entries(data).forEach(([k, v]) => localStorage.setItem(k, v));
+  }
+  function openReceiveTransfer() {
+    openX(`<h2 style="margin:4px 0 6px">Traer mis datos</h2>
+      <p class="small muted" style="margin:0 0 4px">Pega el código que te dio Deltask en su dirección antigua (botón "Copiar mi código de traspaso"). Si tenías cuenta no lo necesitas: solo inicia sesión.</p>
+      <label class="x-lab">Código de traspaso<input id="tr-code" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Pega aquí el código"></label>
+      <div class="x-acts"><button type="button" class="btn" id="tr-ok">Traer mis datos</button></div><p class="small" id="tr-err" style="color:var(--danger)"></p>`, (b) => {
+      $('#tr-ok', b).onclick = async () => {
+        const btn = $('#tr-ok', b); btn.disabled = true; btn.textContent = 'Trayendo…';
+        try { await useTransferCode($('#tr-code', b).value); toast('¡Listo! Tus datos llegaron'); setTimeout(() => location.reload(), 700); }
+        catch (e) { $('#tr-err', b).textContent = e.message || 'No se pudo traer'; btn.disabled = false; btn.textContent = 'Traer mis datos'; }
+      };
+    });
+  }
+  let movedShownAt = 0;
+  // En la dirección antigua: aviso de cambio. Hasta CFG.moveBy se puede cerrar; después bloquea.
+  function showMoved() {
+    if (!((CFG.moved || CFG.moveBy) && (OLD_HOME || window.DELTASK_FORCE_MOVED))) return false;
+    if (!state.profile.onboarded && !state.tasks.length) { location.replace(NEW_HOME); return true; }
+    const end = CFG.moveBy ? new Date(CFG.moveBy) : null, soft = end && Date.now() < end.getTime();
+    const left = soft ? Math.max(1, Math.round((parseKey(dayKey(end)) - parseKey(dayKey())) / 864e5)) : 0;
+    const el = document.createElement('div'); el.className = 'moved';
+    el.innerHTML = `<div class="moved-in"><img src="icons/icon-192.png" alt="" class="mv-logo"><h2>Deltask se cambió de dirección</h2>
+      <p>Ahora vive en su propio link: <b>deltask-app.github.io</b>. Así sus avisos ya no se mezclan con los de otras apps.</p>
+      ${soft ? `<p class="mv-warn">Este enlace antiguo dejará de funcionar el <b>${end.toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' })}</b> (${left === 1 ? 'queda 1 día' : `quedan ${left} días`}).</p>` : '<p class="mv-warn">Este enlace antiguo ya no se usa.</p>'}
+      <div class="mv-steps"><b>Cómo cambiarte</b>
+        <ol>${user ? '' : '<li>Toca <b>"Copiar mi código de traspaso"</b> (abajo).</li>'}<li>Toca <b>"Abrir la nueva dirección"</b>.</li>
+        <li><b>iPhone:</b> ábrela en Safari → Compartir → "Agregar a inicio". <b>Android:</b> en Chrome → menú ⋮ → "Instalar app".</li>
+        <li>${user ? 'Toca "Iniciar sesión" con tu mismo correo: tus tareas aparecen solas.' : 'En la app nueva toca "Tengo un código de traspaso" y pega el código.'}</li>
+        <li>Borra el ícono antiguo de tu pantalla de inicio.</li></ol></div>
+      ${user ? '' : '<button type="button" class="btn block" id="mv-code">Copiar mi código de traspaso</button><p class="mv-out" id="mv-out"></p>'}
+      <a class="btn ${user ? '' : 'ghost'} block" href="${NEW_HOME}" style="margin-top:10px">Abrir la nueva dirección</a>
+      ${soft ? '<button type="button" class="btn ghost block" id="mv-stay" style="margin-top:8px">Seguir aquí por ahora</button>' : ''}
+      <button type="button" class="link-btn" id="mv-backup" style="margin-top:12px">Descargar respaldo por si acaso</button></div>`;
+    document.body.appendChild(el); document.body.classList.add('locked');
+    const mc = $('#mv-code', el); if (mc) mc.onclick = async () => {
+      mc.disabled = true; mc.textContent = 'Preparando…';
+      try { const code = await makeTransferCode(); $('#mv-out', el).innerHTML = `<code>${esc(code)}</code>`; try { await navigator.clipboard.writeText(code); mc.textContent = 'Código copiado ✓'; } catch (e) { mc.textContent = 'Cópialo de abajo'; } }
+      catch (e) { mc.disabled = false; mc.textContent = 'Reintentar'; toast(e.message || 'No se pudo crear el código'); }
+    };
+    movedShownAt = Date.now();
+    const st = $('#mv-stay', el); if (st) st.onclick = () => { el.remove(); document.body.classList.remove('locked'); movedShownAt = Date.now(); };
+    $('#mv-backup', el).onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' })); a.download = `deltask-respaldo-${dayKey()}.json`; a.click(); };
+    return !soft;
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && OLD_HOME && !$('.moved') && Date.now() - movedShownAt > 20 * 60000) showMoved(); });
 
   // ---------- Inicio ----------
   // =================== NOVEDADES 2026-12-24 ===================
@@ -2505,6 +2589,7 @@
     });
   }
   function maybeMonthReport() {
+    if (OLD_HOME && (CFG.moved || CFG.moveBy)) return;
     const now = new Date(), py = now.getMonth() ? now.getFullYear() : now.getFullYear() - 1, pm = now.getMonth() ? now.getMonth() - 1 : 11, id = `${py}-${z(pm + 1)}`;
     if (state.reportSeen === id) return;
     const d = monthData(py, pm);
@@ -2526,8 +2611,11 @@
   showTab('tasks');
   maybeMonthReport();
   renderMe();
-  if (!state.profile.onboarded) openOnboarding(false);
-  if (window.showNews) showNews({ isNew: !state.profile.onboarded });
+  const movedNow = (CFG.moved || CFG.moveBy) && OLD_HOME;
+  if (!showMoved()) {
+    if (!state.profile.onboarded) openOnboarding(false);
+    if (window.showNews && !movedNow) showNews({ isNew: !state.profile.onboarded });
+  }
   $('#see-news').addEventListener('click', () => { const d = $('#see-news').closest('dialog'); if (d && d.open) d.close(); setTimeout(() => window.showNews && showNews({ all: true }), 80); });
 
   let lastDay = dayKey();
