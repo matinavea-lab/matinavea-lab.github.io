@@ -373,3 +373,4 @@ body { font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; 
 .desk img { display: block; width: 100%; height: auto; }
 .tcards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 860px) { .tcards { grid-template-columns: 1fr; } }
+.theme-thinmap { --ground: #E7E8EC; --paper: #FFFFFF; --ink: #23252C; --ink-soft: #5F636E; --rule: #D3D5DC; --garnet: #33363F; --garnet-ink: #fff; --star: #B8862A; color-scheme: light; }
