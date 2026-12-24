@@ -3,6 +3,15 @@
   const APP = 'Novedades de Deltask';
   const SEEN = 'phi-news-seen';
   const NEWS = [
+    { id: '2026-12-24', title: 'Deltask renovado', items: [
+      ['Escribe todo de una vez', 'Pon fecha, hora, etiqueta y duración en el mismo texto: "revisar capítulo mañana 10:00 #tesis 45 min". Debajo ves cómo se va a guardar. Con el micrófono puedes dictarla.'],
+      ['Agenda del día', 'Con "Agenda" ves tu día por horas: las tareas con hora quedan fijas y el resto se acomoda en los huecos. Toca un bloque para darle hora.'],
+      ['Más tarde y plantillas', 'En el detalle de una tarea: "Más tarde" la mueve a mañana, al lunes o a otra fecha. Si tiene subtareas, guárdala como plantilla y créala de nuevo con "Desde una plantilla".'],
+      ['Hitos', 'En Metas marca tus entregas importantes con fecha (un capítulo, un congreso) y asígnales tareas para ver su avance.'],
+      ['Revisión semanal e informe del mes', 'En Resumen: repasa la semana y ordena lo pendiente en 5 minutos. Al empezar cada mes verás el informe del anterior.'],
+      ['Tu foco por etiqueta', 'Resumen muestra a qué etiquetas y tareas le dedicaste tus pomodoros, y si tus estimaciones de tiempo son acertadas.'],
+      ['Más claro', 'Títulos en español, un color por sección, números más grandes y botones (i) con las explicaciones.'],
+    ] },
     { id: '2026-12-21', title: 'Tu perfil, más ordenado', items: [
       ['Una cinta con las secciones', 'Al tocar tu inicial arriba se abre una cinta a la derecha con todas las secciones del perfil.'],
       ['Una ventana por sección', 'Toca una sección para abrir solo esa. Con "‹ Perfil" vuelves a la lista, y deslizando la cinta hacia la derecha la cierras.'],

@@ -19,7 +19,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=4">
 <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="pfpanel.css?v=1">
-<link rel="stylesheet" href="style.css?v=202612211900">
+<link rel="stylesheet" href="style.css?v=202612241500">
 <script>/* aplicar el tema antes de dibujar, para evitar parpadeo */
 try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
   var light = t === 'light' || (t !== 'dark' && matchMedia('(prefers-color-scheme: light)').matches);
@@ -36,7 +36,7 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
   <button id="btn-menu" class="round" aria-label="Menú">
     <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
   </button>
-  <h1 id="title">Tasks</h1>
+  <h1 id="title">Tareas</h1>
   <button id="btn-month" class="pill-btn" aria-label="Cambiar vista del calendario">
     <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
     <span id="month-label">Ver mes</span>
@@ -57,8 +57,11 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
     <button data-go="inbox">Bandeja sin fecha</button>
     <button data-go="habits">Hábitos</button>
     <button data-go="goals">Metas y desafíos</button>
-    <button data-go="focus">Pomodoro</button>
+    <button data-go="focus">Foco (pomodoro)</button>
     <button data-go="summary">Resumen</button>
+    <button data-go="review">Revisión semanal</button>
+    <button data-go="monthrep">Informe del mes</button>
+    <button data-go="templates">Plantillas</button>
     <hr>
     <button data-go="settings">Perfil</button>
     <button data-go="report" class="report-link">Reporte del día</button>
@@ -83,29 +86,34 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
         <p id="greeting" class="greeting"></p>
         <h2 id="day-title"></h2>
         <p id="day-sub" class="muted small"></p>
+        <div id="day-prog" class="day-prog"></div>
       </div>
+      <button type="button" class="ib" data-ib="dia" aria-label="Qué significa">i</button>
     </div>
+    <button type="button" id="review-banner" class="review-banner" hidden>Toca tu revisión semanal: 5 minutos para ordenar la semana</button>
     <p id="day-end" class="day-end"></p>
     <button type="button" id="carry" class="carry"></button>
     <div id="workday" class="workday"></div>
 
     <form id="task-form" class="task-form">
       <div class="add-row">
-        <input id="task-input" placeholder="Nueva tarea…" autocomplete="off" maxlength="120">
+        <input id="task-input" placeholder="Nueva tarea… (ej. revisar capítulo mañana 10:00 #tesis)" autocomplete="off" maxlength="160">
+        <button type="button" class="mic-btn" id="task-mic" aria-label="Dictar la tarea" onmousedown="event.preventDefault()"><svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M6 11.5a6 6 0 0 0 12 0M12 17.5V21"/></svg></button>
         <select id="task-est" aria-label="Tiempo estimado"></select>
         <button class="add-btn" type="submit" aria-label="Agregar" onmousedown="event.preventDefault()">+</button>
       </div>
+      <div class="qp" id="qp"></div>
       <div class="chip-row" id="proj-pick"></div>
       <button type="button" class="ai-link" id="ai-open" onmousedown="event.preventDefault()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Pegar pasos desde la IA</button>
+      <button type="button" class="ai-link tpl-link" id="tpl-open" onmousedown="event.preventDefault()"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>Desde una plantilla</button>
     </form>
 
     <div class="chip-row filter" id="proj-filter"></div>
 
+    <div id="agenda" class="card agenda" hidden></div>
     <ul id="task-list" class="tasks"></ul>
     <div id="collab-today"></div>
-    <p class="hint muted small" id="drag-hint">Consejo: mantén presionada una tarea para cambiar su prioridad, o deslízala a la izquierda para borrarla.</p>
 
-    <p class="hint muted small" id="sched-note">Las horas se calculan desde ahora (o desde tu inicio de jornada) sumando el tiempo estimado de cada tarea, en el orden de la lista.</p>
   </section>
 
   <!-- HABITS -->
@@ -195,6 +203,7 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
 
   <!-- SUMMARY -->
   <section id="tab-summary" class="tab">
+    <div class="card review-card" id="review-card"></div>
     <div class="card">
       <div class="cal-head">
         <button class="ghost-ic" id="sum-prev" aria-label="Mes anterior">‹</button>
@@ -205,10 +214,12 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
       <div id="hcal-dots" class="hcal-dots"></div>
     </div>
     <div class="card" id="week-card"></div>
+    <div class="card" id="focus-tags"></div>
     <div class="card" id="trend-card"></div>
-    <div class="stats" id="month-stats"></div>
-    <div class="card" id="proj-summary"></div>
+    <div class="stats" id="month-stats" hidden></div>
+    <div class="card" id="proj-summary" hidden></div>
     <div class="card" id="day-detail"></div>
+    <button type="button" class="btn ghost big block" id="month-rep">Informe del mes</button>
   </section>
 
   <!-- REPORTE -->
@@ -216,6 +227,7 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
   <section id="tab-collab" class="tab"><div id="collab-view"></div></section>
 
   <section id="tab-goals" class="tab">
+    <div id="ms-box"></div>
     <div class="card level-card" id="level-card"></div>
     <div id="goals-active"></div>
     <button class="btn big goal-new" id="goal-new">Nueva meta</button>
@@ -233,27 +245,28 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
 </main>
 
 <nav class="tabbar">
-  <button data-tab="tasks" class="on" aria-label="Tasks">
-    <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span>Tasks</span>
+  <button data-tab="tasks" class="on" aria-label="Tareas">
+    <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span>Tareas</span>
   </button>
-  <button data-tab="focus" aria-label="Focus">
-    <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 3h5"/></svg><span>Focus</span>
+  <button data-tab="focus" aria-label="Foco">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 3h5"/></svg><span>Foco</span>
   </button>
-  <button data-tab="habits" aria-label="Habits">
-    <svg viewBox="0 0 24 24"><path d="M5 19c0-7 4-12 14-14-1 9-6 14-14 14z"/><path d="M5 19l7-7"/></svg><span>Habits</span>
+  <button data-tab="habits" aria-label="Hábitos">
+    <svg viewBox="0 0 24 24"><path d="M5 19c0-7 4-12 14-14-1 9-6 14-14 14z"/><path d="M5 19l7-7"/></svg><span>Hábitos</span>
   </button>
-  <button data-tab="goals" aria-label="Goals">
-    <svg viewBox="0 0 24 24"><path d="M6 21V4M6 4h11l-2.5 4L17 12H6"/></svg><span>Goals</span>
+  <button data-tab="goals" aria-label="Metas">
+    <svg viewBox="0 0 24 24"><path d="M6 21V4M6 4h11l-2.5 4L17 12H6"/></svg><span>Metas</span>
   </button>
   <button data-tab="collab" aria-label="Proyectos">
     <svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3"/><circle cx="16.5" cy="9.5" r="2.3"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M14.8 14.3c.5-.2 1.1-.3 1.7-.3 2.2 0 3.8 1.5 4.3 4"/></svg><span>Proyectos</span>
   </button>
-  <button data-tab="summary" aria-label="Summary">
-    <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span>Summary</span>
+  <button data-tab="summary" aria-label="Resumen">
+    <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span>Resumen</span>
   </button>
 </nav>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<dialog id="x-sheet" class="sheet x-sheet"><div class="settings" id="x-body"></div></dialog>
 
 <dialog id="goal-wiz" class="sheet">
   <form method="dialog" class="settings goal-wiz">
@@ -472,9 +485,9 @@ try { var t = localStorage.getItem('delta-theme'); if (t === 'light' || t === 'd
 <script src="config.js?v=1"></script>
 <script src="vendor/supabase.js?v=1"></script>
 <script src="pfpanel.js?v=1"></script>
-<script src="news.js?v=13"></script>
+<script src="news.js?v=202612241500"></script>
 <script src="collab.js?v=2"></script>
-<script src="app.js?v=202612211900"></script>
+<script src="app.js?v=202612241500"></script>
 <script>(function(){var t0=Date.now();function go(){setTimeout(function(){var s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(function(){s.remove()},450)}},Math.max(150,1400-(Date.now()-t0)))}if(document.readyState==='complete')go();else addEventListener('load',go)})();</script>
 </body>
 </html>
